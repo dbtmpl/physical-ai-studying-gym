@@ -313,7 +313,7 @@ export const labR4ParticleFiltersSmcLocalization: LabDefinition<LabR4Sim> = {
       id: "intro-1",
       kicker: "Multimodal Localization",
       title: "1. Three Identical Doors & the Unimodal Trap",
-      body: "Imagine waking up blindfolded in a `12`-meter hallway with three identical doors at `2`, `6`, and `9` meters plus one unique end wall at `11.4` meters. Sensing \"doorway\" creates a **multimodal** belief with three separated peaks. On the left, the hallway spans `0` to `12` m with amber bands (`D1`, `D2`, `D3`), a purple `Wall`, and a green robot triangle.\n\nA standard **Extended Kalman Filter (EKF)** (extending [Lab R.1](#lab=hmm-forward-backward-kalman-rts) with one bell curve) fails here because one Gaussian can hold only one peak, stranding the orange curve `3.96 m` off (an estimator failure, not a physical robot jump). A **Particle Filter** (**Sequential Monte Carlo / SMC**) solves this with a **nonparametric** blue particle cloud and histogram covering all three doors at once. Right bars compare `SMC Error` and `EKF Error` against green truth alongside `Eff Sample Ratio`. Next, we see how each tick updates those particles.",
+      body: "Imagine waking up blindfolded in a `12`-meter hallway with three identical doors at `2`, `6`, and `9` meters plus one unique end wall at `11.4` meters. Sensing \"doorway\" creates a **multimodal** belief with three separated peaks. On the left, the hallway spans `0` to `12` m with amber bands (`D1`, `D2`, `D3`), a purple `Wall`, and a green robot triangle.\n\nA standard **Extended Kalman Filter (EKF)** (extending [Lab R.1](#lab=hmm-forward-backward-kalman-rts) with one bell curve) fails here because one Gaussian can hold only one peak, stranding the orange curve `3.96 m` off (an estimator failure, not a physical robot jump). A **Particle Filter** (**Sequential Monte Carlo / SMC**) solves this with a **nonparametric** empirical posterior $p(x_t \\mid y_{1:t}) \\approx \\sum_{i=1}^N w_t^{(i)} \\delta(x_t - x_t^{(i)})$, drawing a blue cloud and histogram covering all three doors at once while right bars compare `SMC Error`, `EKF Error`, and `Eff Sample Ratio`. Next, we see how each tick updates those particles.",
       callout: "A nonparametric cloud of weighted particles tracks multiple separated doorway hypotheses simultaneously where a single Gaussian fails.",
       presetPatch: { view: "corridor", stepCount: 1, numParticles: 120, motionNoise: 0.18, sensorNoise: 0.35, resampleThreshold: 0.5 }
     },
@@ -321,7 +321,7 @@ export const labR4ParticleFiltersSmcLocalization: LabDefinition<LabR4Sim> = {
       id: "intro-2",
       kicker: "Importance Sampling",
       title: "2. Predict, Weight, and Normalize",
-      body: "Slide 1 tracked multimodal belief with $N$ weighted samples $(x_t^{(i)}, w_t^{(i)})$, where $x_t^{(i)}$ is particle $i$'s guessed coordinate at step $t$ and $w_t^{(i)}$ is its weight (summing to `1`). Every tick runs a three-stage **predict-weight-normalize loop**.\n\nFirst, **predict**: each particle advances by the robot's **odometry** step (`0.85 m`) plus wheel-slip jitter from $p(x_t \\mid x_{t-1}^{(i)})$. Second, **weight**: each particle multiplies its old weight by the **sensor likelihood** $p(y_t \\mid x_t^{(i)})$ scoring how well coordinate $x_t^{(i)}$ explains reading $y_t$ (open hall, door, or wall). Third, **normalize**: divide every weight by the sum so the cloud stays a valid probability distribution. At step `6` on screen, asymmetric door spacing (`4 m` between `D1` and `D2` vs `3 m` between `D2` and `D3`) already locks blue particles onto the robot. Yet repeating this loop without pruning causes a hidden collapse we uncover next.",
+      body: "Slide 1 tracked multimodal belief with $N$ weighted samples $(x_t^{(i)}, w_t^{(i)})$, where $x_t^{(i)}$ is particle $i$'s guessed coordinate at step $t$ and $w_t^{(i)}$ is its weight (summing to `1`). Every tick runs a three-stage **predict-weight-normalize loop**.\n\nFirst, **predict**: each particle advances by the robot's **odometry** step (`0.85 m`) plus wheel-slip jitter drawn from $p(x_t \\mid x_{t-1}^{(i)})$. Second, **weight**: each particle updates via Bayes' rule $w_t^{(i)} \\propto w_{t-1}^{(i)}\\, p(y_t \\mid x_t^{(i)})$, multiplying its old weight by the **sensor likelihood** of reading $y_t$ (open hall, door, or wall). Third, **normalize**: divide every weight by the sum so $\\sum_i w_t^{(i)} = 1$. At step `6` on screen, asymmetric door spacing (`4 m` between `D1` and `D2` vs `3 m` between `D2` and `D3`) already locks blue particles onto the robot. Yet repeating this loop without pruning causes a hidden collapse we uncover next.",
       callout: "Every step advances particles via noisy odometry, reweights them by sensor likelihood, and renormalizes weights to sum to one.",
       presetPatch: { view: "corridor", stepCount: 6, numParticles: 120, motionNoise: 0.18, sensorNoise: 0.35, resampleThreshold: 0.5 }
     },
@@ -337,7 +337,7 @@ export const labR4ParticleFiltersSmcLocalization: LabDefinition<LabR4Sim> = {
       id: "intro-4",
       kicker: "Symmetry Breaking",
       title: "4. Resampling, Jitter & Landmark Collapse",
-      body: "Slide 3 showed how unpruned weights collapse $N_{\\mathrm{eff}}$ toward `1`. Whenever the effective sample ratio $N_{\\mathrm{eff}} / N$ dips below the adaptive trigger line, **systematic resampling** fixes degeneracy by laying an evenly spaced $N$-pointer comb across cumulative weights `[0, 1]`. High-weight winners get duplicated in proportion to their weight, dead particles get dropped, and every survivor resets to equal weight $1/N$.\n\nCopying particles onto exact duplicate coordinates introduces a second artifact called **sample impoverishment**, where the entire cloud collapses onto a few discrete spikes. Adding **motion roughening jitter** spreads offspring slightly across each active peak to keep the cloud healthy and diverse. Look at the hallway at step `12`: once the robot reaches the unique purple `Wall` at `11.4 m`, **symmetry breaking** wipes out every false hypothesis because no other spot matches the wall. SMC locks cleanly onto the green robot at `0.00 m` error while the orange EKF still lags `0.55 m` behind. Next, you will take the controls across all four phenomena.",
+      body: "Slide 3 showed how unpruned weights collapse $N_{\\mathrm{eff}}$ toward `1`. Whenever $N_{\\mathrm{eff}} / N$ dips below the adaptive trigger, **systematic resampling** lays an evenly spaced comb $u_j = u_0 + (j - 1)/N$ ($u_0 \\sim \\mathcal{U}[0, 1/N)$) across cumulative weights `[0, 1]`, duplicating strong particles, dropping dead ones, and resetting weights to $1/N$.\n\nCopying exact coordinates creates a second artifact called **sample impoverishment**, collapsing the cloud onto discrete spikes; adding **motion roughening jitter** spreads offspring locally to preserve diversity. At step `12` on screen, reaching the unique purple `Wall` (`11.4 m`) triggers **symmetry breaking**, wiping out false modes so SMC locks onto the green robot at `0.00 m` error while the orange EKF still lags `0.55 m` behind. Next, you will test all four phenomena directly.",
       callout: "Adaptive systematic resampling plus motion roughening keeps particles healthy until a unique landmark collapses global ambiguity.",
       presetPatch: { view: "corridor", stepCount: 12, numParticles: 120, motionNoise: 0.18, sensorNoise: 0.35, resampleThreshold: 0.5 }
     }
@@ -347,17 +347,17 @@ export const labR4ParticleFiltersSmcLocalization: LabDefinition<LabR4Sim> = {
     {
       id: "step-1",
       title: "Multimodal Belief Under Doorway Ambiguity",
-      body: "Let us watch global localization unfold from complete initial ignorance on the 12-meter corridor from Slide 1. Right now at step `0`, the green robot sits at `1.20 m` while all `120` blue particles start spread uniformly across the hallway (`4.80 m` initial error for both SMC and the orange EKF).\n\nAdvance the robot forward along the corridor past Door `D1` while staying before the purple end wall (by dragging the green robot handle rightward or moving the rollout control). At step `1` (`D1`), watch the blue histogram split into `3` competing doorway peaks (`D1`, `D2`, `D3`) while the single-peaked orange EKF stays `3.96 m` off. Continue toward Door `D2` (`6.30 m`) to watch the asymmetric spacing between doors eliminate the false peaks for SMC (`0.00 m` error) while the EKF remains stranded `3.08 m` behind.",
-      tryPrompt: "Move the robot forward along the corridor past the first identical doorway (before reaching the end wall) to observe multimodal doorway hypotheses and asymmetric disambiguation.",
+      body: "Slide 1 introduced global localization on a `12`-meter corridor with three identical doors (`D1` at `2 m`, `D2` at `6 m`, `D3` at `9 m`) and one unique end wall at `11.4 m`. Right now at step `0`, the green robot sits at `1.20 m` under uniform initial ignorance (`4.80 m` error for both SMC and the orange EKF).\n\nA classmate claims that because all three doors look identical to the sensor, neither SMC nor the EKF can narrow down the robot's location until it hits the unique purple end wall at `11.4 m`. Test that claim by driving the robot into the multi-doorway interior (past step `0` and before the end wall) and comparing how the blue particle cloud and orange EKF handle both the first doorway and subsequent motion.",
+      tryPrompt: "Test the classmate's claim in Corridor Belief view by advancing the robot into the multi-doorway corridor interior (before the end wall) and comparing SMC against the EKF.",
       presetPatch: { view: "corridor", stepCount: 0, numParticles: 120, motionNoise: 0.18, sensorNoise: 0.35, resampleThreshold: 0.5 },
       visibleControls: ["stepCount", "sensorNoise", "numParticles"],
       visibleLayers: ["corridor"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "You just saw why nonparametric clouds outclass unimodal Gaussians in symmetric environments. Because all three doors emit identical sensor likelihoods, Bayes' rule concentrates blue particle weights around `2`, `6`, and `9 m` simultaneously without averaging them into empty space. Once subsequent odometry steps match the unique `4 m` gap between `D1` and `D2`, surviving particles lock onto the true robot while the unimodal EKF stays trapped.",
-      takeaway: "Particle filters carry competing multimodal hypotheses forward simultaneously instead of prematurely averaging them into one wrong Gaussian.",
+      whyExplanation: "You just saw why nonparametric clouds defeat unimodal Gaussians in symmetric corridors and refuted the classmate's claim. At step `1` (`D1`), identical doorway likelihoods split blue particles into `3` competing peaks (`2`, `6`, and `9 m`) simultaneously without averaging into empty space, while the single-peaked orange EKF strands `3.96 m` off. Moving onward toward `D2` (`6.30 m`) exploits **metric asymmetry** (`4 m` from `D1` to `D2` vs `3 m` from `D2` to `D3`), locking SMC onto the robot (`0.00 m` error) even before the end wall while the EKF remains `3.08 m` behind. The tradeoff is computational cost: carrying $N$ particles scales linearly in $N$ and poorly in high state dimensions.",
+      takeaway: "Particle filters preserve competing multimodal doorway hypotheses simultaneously and exploit asymmetric landmark spacing where unimodal EKFs stay trapped.",
       goal: {
-        prompt: "Advance the robot into the multi-doorway corridor region in Corridor Belief view (past initialization and before the final end wall).",
-        hint: "Drag the green robot handle rightward or advance the Rollout Step slider past step `0` to see the three doorway peaks appear at `D1` and evolve past `D2`.",
+        prompt: "Advance the robot into the multi-doorway interior of the corridor in Corridor Belief view (past initialization and before the end wall).",
+        hint: "How does moving from `D1` (`2 m`) toward `D2` (`6 m`) let a multimodal filter test the asymmetric `4 m` versus `3 m` door spacing even before reaching the end wall?",
         check: (sim: LabR4Sim) => sim.view === "corridor" && sim.stepCount >= 1 && sim.stepCount <= 8,
         progressText: (sim: LabR4Sim) => {
           const res = computeParticleFilterSmcCorridor({
@@ -378,41 +378,41 @@ export const labR4ParticleFiltersSmcLocalization: LabDefinition<LabR4Sim> = {
         citations: ["gordon1993bootstrap"]
       },
       microCheck: {
-        question: "At step `1`, the hallway robot detects a doorway identical to `D1`, `D2`, and `D3`. Why does the Extended Kalman Filter suffer a huge `3.96 m` error right away?",
+        question: "At step `1`, the hallway likelihood $p(y_1 \\mid x)$ has three equal peaks at `2`, `6`, and `9 m`. Why does first-order Taylor linearization inside an Extended Kalman Filter fail so severely here?",
         options: [
-          "The EKF runs out of floating-point precision after multiplying two numbers",
-          "A single Gaussian belief has only one peak, forcing the EKF onto a single wrong guess or an empty average between doors",
-          "The EKF requires infinitely many particles to integrate linear hallway motion",
-          "The EKF ignores odometry motion commands whenever a door is detected"
+          "The EKF cannot integrate constant-velocity odometry steps in 1D.",
+          "An EKF linearizes $h(x)$ only around its single Gaussian mean $\\hat{x}_{t\\mid t-1}$, seeing local slope near one spot while remaining blind to separated peaks and collapsing onto one unimodal guess.",
+          "An EKF divides every doorway likelihood by particle count $N$, causing underflow.",
+          "An EKF forbids updating covariance $P_t$ whenever sensor noise is below `0.5 m`."
         ],
         correctIndex: 1,
-        hint: "Count how many probability peaks a single Gaussian bell curve can represent compared with three separated doors.",
-        explanation: "Because a Gaussian density is strictly unimodal, the EKF cannot maintain three separated doorway peaks at once. It either averages across empty hallway or commits prematurely to the wrong door."
+        hint: "At how many locations does the EKF evaluate the measurement Jacobian $H_t = \\partial h / \\partial x$, and how many peaks can one Gaussian posterior hold?",
+        explanation: "An EKF maintains a single Gaussian $(\\hat{x}, P)$ and linearizes the measurement model locally at $\\hat{x}_{t\\mid t-1}$. On a non-convex, three-peaked doorway likelihood, local linearization misses distant modes completely and forces a single overconfident wrong estimate."
       }
     },
     {
       id: "step-2",
       title: "Weight Degeneracy & Effective Sample Size",
-      body: "Step 1 kept `120` particles healthy because adaptive resampling was turned on. Now inspect what breaks when resampling is disabled. Switch to the **Degeneracy Trace** view to see the blue effective sample ratio $N_{\\mathrm{eff}} / N$ across steps `0` through `9` alongside the dashed orange resampling threshold (currently keeping the final ratio healthy at `65%`).\n\nShut off adaptive resampling by pulling the threshold down into the disabled regime near the bottom of the chart. Watch the blue curve plunge below `25%` into red warning dots (collapsing to `6%`, or only `6.7` effective particles out of `120` at step `9`), diagnosing severe weight degeneracy directly.",
-      tryPrompt: "Switch to Degeneracy Trace view and disable adaptive resampling until the effective sample ratio plunges into red degeneracy dots below `10%`.",
+      body: "Step 1 kept `120` particles healthy at step `9` (`Eff Sample Ratio = 65%`) because adaptive resampling was enabled (`Resample Threshold = 0.6`). A colleague argues that resampling is unnecessary overhead because `120` particles is already plenty for multiplicative Bayes reweighting $w_t^{(i)} \\propto w_{t-1}^{(i)} p(y_t \\mid x_t^{(i)})$ to keep most particles contributing across `9` steps.\n\nSwitch to the **Degeneracy Trace** view to inspect $N_{\\mathrm{eff}} / N$ over time, and falsify their claim by suppressing adaptive resampling to see what actually happens to effective sample count.",
+      tryPrompt: "Switch to Degeneracy Trace view and falsify the 'no resampling needed' claim by suppressing adaptive resampling across `9` steps.",
       presetPatch: { view: "corridor", stepCount: 9, numParticles: 120, motionNoise: 0.18, sensorNoise: 0.35, resampleThreshold: 0.6 },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Sample Health",
           title: "Measuring Particle Weight Collapse",
-          body: "In Step 1, you saw particles reweight around matching doorways. What happens if you run `9` consecutive likelihood updates without ever pruning weak particles? On every step, each particle multiplies its old weight by a new sensor likelihood, so even tiny mismatches compound exponentially across time.\n\nSoon one lucky trajectory hoards nearly all probability mass while the remaining $N - 1$ particles become dead weight. SMC diagnoses this collapse using the **Effective Sample Size** $N_{\\mathrm{eff}} = 1 / \\sum_{i=1}^N (w_t^{(i)})^2$: uniform weights give $N_{\\mathrm{eff}} = N$, whereas one dominant weight drives $N_{\\mathrm{eff}}$ down toward `1` (ratio `1 / N`). Next, switch to the trace plot and trigger this collapse deliberately.",
+          body: "In Step 1, particles reweighted around matching doorways. What happens if you run `9` consecutive likelihood updates without ever pruning weak trajectories? On every step, each particle multiplies its old weight by a new sensor likelihood, so even tiny mismatches compound exponentially across time.\n\nSMC diagnoses this collapse with **Effective Sample Size** $N_{\\mathrm{eff}} = 1 / \\sum_{i=1}^N (w_t^{(i)})^2$: uniform weights give $N_{\\mathrm{eff}} = N$, whereas one dominant weight drives $N_{\\mathrm{eff}}$ down toward `1` (ratio `1 / N`). Next, enter the trace view and test whether `120` unpruned particles actually stay healthy across `9` ticks.",
           callout: "Effective sample size exposes when multiplicative reweighting has silently starved almost the entire particle cloud."
         }
       ],
       visibleControls: ["view", "resampleThreshold", "stepCount", "numParticles"],
       visibleLayers: ["neff"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "You just triggered classic sequential importance sampling degeneracy. Dropping the adaptive threshold near zero keeps systematic resampling turned off across all nine ticks, allowing multiplicative likelihood factors to compound unpruned. A handful of lucky particles capture nearly unit weight, inflating $\\sum_i (w_t^{(i)})^2$ and collapsing effective sample count toward one.",
+      whyExplanation: "You just refuted the colleague's claim and triggered classic sequential importance sampling degeneracy. Suppressing the adaptive resampling trigger lets multiplicative likelihood updates compound unpruned across all nine ticks, so a tiny handful of lucky particles hoard almost all probability mass. That inflates $\\sum_i (w_t^{(i)})^2$, crashing `Eff Sample Ratio` from `65%` down to `6%` (`6.7 / 120` effective particles, turning dots red below `25%`). The tradeoff with resampling is variance injection, which is why adaptive gating only triggers when $N_{\\mathrm{eff}} / N$ drops below a threshold.",
       takeaway: "Monitoring effective sample size catches weight degeneracy immediately when unpruned likelihood multiplications starve the particle cloud.",
       goal: {
-        prompt: "Switch to Degeneracy Trace view and turn off adaptive resampling to trigger severe weight degeneracy.",
-        hint: "Select Degeneracy Trace in View Mode, then drag the threshold handle down (or lower Resample Threshold near zero) so the blue curve dives into red dots.",
+        prompt: "In Degeneracy Trace view, suppress adaptive resampling to trigger severe particle weight degeneracy.",
+        hint: "Which view plots $N_{\\mathrm{eff}} / N$ across time, and what adaptive threshold regime prevents resampling from ever firing during the `9`-step rollout?",
         check: (sim: LabR4Sim) => sim.view === "neff" && sim.resampleThreshold <= 0.1,
         progressText: (sim: LabR4Sim) => {
           const res = computeParticleFilterSmcCorridor({
@@ -432,41 +432,41 @@ export const labR4ParticleFiltersSmcLocalization: LabDefinition<LabR4Sim> = {
         citations: ["gordon1993bootstrap", "bishop2006prml"]
       },
       microCheck: {
-        question: "While debugging a robot localization run with $N = 120$ particles, you observe the effective sample ratio $N_{\\mathrm{eff}} / N$ plunge close to $1 / N$. What has happened to the particle cloud?",
+        question: "In a `100`-particle filter, suppose `4` particles each carry weight `0.25` while the remaining `96` particles carry weight `0`. What are the Effective Sample Size $N_{\\mathrm{eff}}$ and effective sample ratio $N_{\\mathrm{eff}} / N$?",
         options: [
-          "All `120` particles hold identical uniform weights $1 / 120$",
-          "The particle filter has converged cleanly to three balanced doorway peaks",
-          "Nearly `100%` of the weight has collapsed onto a single particle, leaving the other `119` particles as dead weight",
-          "Physical sensor noise in the hallway has dropped to zero"
+          "$N_{\\mathrm{eff}} = 25$ (`25%` of the cloud is active).",
+          "$N_{\\mathrm{eff}} = 1$ (`1%` of the cloud is active).",
+          "$N_{\\mathrm{eff}} = 4$ (`4%` of the cloud is active), since $\\sum w_i^2 = 4(0.25)^2 = 0.25$ and $1 / 0.25 = 4$.",
+          "$N_{\\mathrm{eff}} = 100$ (`100%` of the cloud is active) because the four surviving weights are equal."
         ],
         correctIndex: 2,
-        hint: "Evaluate $1 / \\sum_{i=1}^N w_i^2$ when one weight equals `1` and all other weights equal `0`.",
-        explanation: "When one particle holds weight $w_1 \\approx 1$ and the rest sit near `0`, $\\sum w_i^2 \\approx 1$, driving $N_{\\mathrm{eff}} \\approx 1$ and ratio $N_{\\mathrm{eff}} / N \\approx 1 / N$."
+        hint: "Compute $\\sum_{i=1}^{100} w_i^2 = 4 \\times (0.25)^2$ and take its reciprocal; what exact integer do you get?",
+        explanation: "With four equal weights of `0.25`, $\\sum w_i^2 = 4(0.0625) = 0.25$, yielding $N_{\\mathrm{eff}} = 1 / 0.25 = 4$ (exactly the number of surviving equal-weight particles, or `4%` of `100`)."
       }
     },
     {
       id: "step-3",
       title: "Systematic Resampling & Rejuvenation Jitter",
-      body: "Step 2 showed that turning off resampling causes weight degeneracy. Yet turning resampling back on creates a subtle second failure mode whenever motion noise is nearly zero. Look at the corridor right now at step `9` with `80` particles: resampling is disabled (`Eff Sample Ratio` is collapsed at `5%`) and motion jitter sits at its tiny floor (`0.02 m`). If you turn resampling on without adding motion spread, duplicated survivors pile onto identical coordinates (**sample impoverishment**).\n\nFix both failure modes simultaneously: activate a healthy adaptive resampling threshold AND add sufficient motion roughening jitter so cloned offspring fan out across the active peak. Watch `Eff Sample Ratio` rebound cleanly above `60%` while `SMC Error` tightens to `0.00 m`.",
-      tryPrompt: "Cure both weight degeneracy and sample impoverishment by enabling active adaptive resampling and adding healthy motion roughening jitter until Eff Sample Ratio rebounds above `60%`.",
+      body: "Step 2 showed that suppressing resampling causes weight degeneracy. Look at the corridor right now at step `9` with `80` particles: `Eff Sample Ratio` is collapsed at `5%`, and motion jitter sits at its tiny floor (`0.02 m`).\n\nA student argues that simply turning resampling back on while leaving motion jitter at `0.02 m` completely solves particle collapse because every particle returns to equal weight $1/N$. Explore why resampling alone risks **sample impoverishment** (exact coordinate duplicates), and find a parameter regime that cures BOTH weight degeneracy and spatial impoverishment simultaneously.",
+      tryPrompt: "Find a parameter regime at step `9` that resolves both weight degeneracy and sample impoverishment, restoring a healthy, spatially diverse particle cloud.",
       presetPatch: { view: "corridor", stepCount: 9, numParticles: 80, motionNoise: 0.02, sensorNoise: 0.35, resampleThreshold: 0.0 },
       bridgePages: [
         {
           id: "bridge-3",
           kicker: "Sample Impoverishment",
           title: "Why Resampling Needs Roughening Jitter",
-          body: "In Step 2, unpruned weights collapsed effective sample size. **Systematic (stratified) resampling** fixes that efficiently: it draws one random offset $u_0 \\in [0, 1/N)$ and lays an evenly spaced $N$-pointer comb $u_j = u_0 + (j - 1)/N$ over cumulative weights `[0, 1]`. Strong particles are duplicated, dead ones vanish, and weights reset uniformly to $1/N$ with minimal Monte Carlo variance.\n\nHowever, duplicating a particle copies its exact coordinate, shrinking the number of unique locations (**sample impoverishment**). If motion noise is near zero, every clone moves in lockstep onto one brittle spike. Pairing systematic resampling with **motion roughening jitter** spreads offspring gently across each active peak, protecting diversity without blurring the belief.",
+          body: "In Step 2, unpruned weights collapsed effective sample size. **Systematic (stratified) resampling** fixes that efficiently: it draws one random offset $u_0 \\in [0, 1/N)$ and steps an evenly spaced comb $u_j = u_0 + (j - 1)/N$ over cumulative weights `[0, 1]`, duplicating strong particles and resetting weights to $1/N$ with minimal variance.\n\nHowever, duplicating a particle copies its exact coordinate, shrinking the number of unique locations (**sample impoverishment**). If motion noise is near zero, every clone moves in lockstep onto brittle spikes. Next, find the joint regime that restores balanced weights without collapsing spatial diversity.",
           callout: "Systematic resampling restores uniform weights, while motion roughening jitter prevents clones from collapsing onto identical points."
         }
       ],
       visibleControls: ["view", "resampleThreshold", "motionNoise", "numParticles"],
       visibleLayers: ["corridor", "neff"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "You just balanced the twin failure modes of Sequential Monte Carlo. Raising the adaptive trigger activates low-variance systematic resampling whenever $N_{\\mathrm{eff}} / N$ dips, restoring uniform weights and lifting `Eff Sample Ratio` from `5%` back above `60%`. Raising motion jitter injects local rejuvenation noise after duplication so clones explore the neighborhood instead of collapsing onto single discrete coordinates.",
+      whyExplanation: "You just resolved the twin failure modes of Sequential Monte Carlo. Enabling an active adaptive resampling trigger (`>= 0.5`) invokes low-variance systematic resampling whenever $N_{\\mathrm{eff}} / N$ dips, restoring uniform weights and lifting `Eff Sample Ratio` from `5%` back above `60%`. Pairing it with sufficient motion roughening jitter (`>= 0.16 m`) spreads duplicated offspring locally across the active mode so clones do not lock onto identical discrete coordinates. The tradeoff is over-roughening: excessive jitter blurs posterior precision.",
       takeaway: "Healthy particle filters pair adaptive systematic resampling (to prevent weight degeneracy) with motion roughening jitter (to prevent sample impoverishment).",
       goal: {
-        prompt: "Restore a healthy, diverse particle cloud by enabling adaptive systematic resampling and adding sufficient motion roughening jitter.",
-        hint: "Raise Resample Threshold into the upper half of its range so resampling triggers regularly, and raise Motion Jitter well above its near-zero floor so cloned particles spread across the mode.",
+        prompt: "Restore a healthy, spatially diverse `80`-particle cloud by resolving both weight degeneracy and sample impoverishment.",
+        hint: "If systematic resampling restores equal weights $1/N$ by duplicating particles at identical coordinates, what second physical spread parameter must also stay non-negligible so clones explore the mode?",
         check: (sim: LabR4Sim) => sim.resampleThreshold >= 0.5 && sim.motionNoise >= 0.16,
         progressText: (sim: LabR4Sim) => {
           const res = computeParticleFilterSmcCorridor({
@@ -486,41 +486,41 @@ export const labR4ParticleFiltersSmcLocalization: LabDefinition<LabR4Sim> = {
         citations: ["gordon1993bootstrap"]
       },
       microCheck: {
-        question: "A student turns on frequent systematic resampling while setting motion jitter almost to zero. After several steps, every particle has equal weight $1/N$, yet the filter misses the moving robot. Which failure occurred?",
+        question: "After running frequent resampling with zero motion noise, an engineer checks $N_{\\mathrm{eff}} / N = 100\\%$ and concludes the particle cloud is completely healthy and diverse. Why is $N_{\\mathrm{eff}}$ blind to sample impoverishment?",
         options: [
-          "Particle weights turned negative during normalization",
-          "Sample impoverishment: repeated exact copying collapsed the entire cloud onto a handful of identical coordinates with no diversity left",
-          "The EKF covariance became multimodal and overwrote the particles",
-          "The effective sample size dropped to zero permanently"
+          "Because $N_{\\mathrm{eff}}$ only measures sensor noise variance, not particle weights.",
+          "Because $N_{\\mathrm{eff}} = 1 / \\sum w_i^2$ inspects only the *weights* (which resampling resets to $1/N$), so `80` exact copies stacked on a single coordinate still report $N_{\\mathrm{eff}} / N = 100\\%$.",
+          "Because systematic resampling makes $N_{\\mathrm{eff}}$ strictly negative when motion noise is zero.",
+          "Because sample impoverishment only occurs when resampling is turned off."
         ],
         correctIndex: 1,
-        hint: "Ask how many distinct $x$ positions remain after repeatedly copying high-weight particles with near-zero noise.",
-        explanation: "Resampling resets weights to $1/N$ (making $N_{\\mathrm{eff}} = N$ look healthy), yet without motion jitter all duplicated particles occupy identical spots, starving spatial diversity (**sample impoverishment**)."
+        hint: "Does the formula $N_{\\mathrm{eff}} = 1 / \\sum_{i=1}^N (w_t^{(i)})^2$ depend anywhere on the particle coordinates $x_t^{(i)}$?",
+        explanation: "The effective sample size depends strictly on the weight vector $w_t$. If `80` particles collapse onto one identical point $x_t^{(1)} = \\dots = x_t^{(80)}$ with reset weights $1/80$, $N_{\\mathrm{eff}}$ reads `80` (`100%`) even though spatial diversity has dropped to a single point."
       }
     },
     {
       id: "step-4",
       title: "Symmetry Breaking at the Unique End Wall",
-      body: "Steps 1 through 3 built a healthy, diverse particle cloud that tracks multimodal doorway beliefs without degenerating. Now watch how global localization finishes the job when the robot encounters an unmistakable landmark. Right now at step `6`, the robot sits near Door `D2` (`6.30 m`), where SMC already tracks the green triangle at `0.00 m` error while the orange EKF lags `3.08 m` behind.\n\nDrive the robot all the way to the purple `Wall` at the far right end of the 12-meter corridor in **Corridor Belief** view. Confirming this unique end wall collapses any residual ambiguity cleanly onto the true robot (`0.00 m` SMC error), decisively beating the lagging orange EKF (`0.55 m`).",
-      tryPrompt: "Advance the robot to the unique purple end wall in Corridor Belief view to trigger final symmetry breaking and lock SMC onto the true pose.",
+      body: "Steps 1 through 3 built a healthy particle cloud that tracks multimodal doorway beliefs without degenerating. Right now at step `6`, the robot sits near Door `D2` (`6.30 m`), where SMC already tracks the green triangle at `0.00 m` error while the orange EKF trails `3.08 m` behind.\n\nA teammate predicts that once the robot finally reaches the unmistakable purple `Wall` at the far end of the corridor (`11.4 m`), the strong wall measurement will snap both estimators to identical zero error. Test that prediction by advancing the robot to the hallway's far boundary in **Corridor Belief** view and comparing `SMC Error` against `EKF Error`.",
+      tryPrompt: "Test the teammate's end-wall prediction in Corridor Belief view by bringing the robot to the unique hallway end wall and comparing SMC and EKF error.",
       presetPatch: { view: "corridor", stepCount: 6, numParticles: 120, motionNoise: 0.18, sensorNoise: 0.35, resampleThreshold: 0.5 },
       bridgePages: [
         {
           id: "bridge-4",
           kicker: "Global Localization",
           title: "Collapsing Ambiguity with a Unique Landmark",
-          body: "In perfectly repetitive corridors, even an exact Bayesian filter must stay uncertain until a distinctive clue appears. The purple `Wall` at `11.4 m` supplies that **symmetry-breaking** observation because it exists at only one coordinate along the entire `12`-meter map.\n\nWhen the robot's sensor detects the wall, its likelihood peaks near `1.0` around `11.4 m` and drops roughly a hundredfold to `0.01` everywhere else. Because SMC preserved particles along the true trajectory while keeping the cloud diverse through resampling and jitter, normalization and resampling snap the entire cloud onto the green robot with virtually zero error.",
+          body: "In perfectly repetitive corridors, even an exact Bayesian filter must stay uncertain until a distinctive clue appears. The purple `Wall` at `11.4 m` supplies that **symmetry-breaking** observation because it exists at only one coordinate along the entire `12`-meter map.\n\nWhen the robot detects the wall, its likelihood peaks near `1.0` around `11.4 m` and drops roughly a hundredfold to `0.01` everywhere else. Next, drive the robot to that unique boundary and test whether the unimodal EKF can fully recover from its earlier doorway mismatch.",
           callout: "A single distinctive landmark assigns near-zero likelihood to false modes, snapping global localization onto the true pose."
         }
       ],
       visibleControls: ["view", "stepCount", "resampleThreshold", "sensorNoise"],
       visibleLayers: ["corridor"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "You just completed full global localization from uniform ignorance to a sharp unimodal lock. At the unique purple wall (`11.4 m`), the measurement likelihood rewards only particles adjacent to the hallway end and suppresses every other location by roughly `100x`. Because SMC kept particles alive on the true trajectory all along, it locks cleanly at `0.00 m` error while the unimodal EKF still lags `0.55 m` behind.",
-      takeaway: "Preserving competing modes until a unique symmetry-breaking landmark arrives allows SMC to achieve global localization where unimodal filters lag.",
+      whyExplanation: "You just completed global localization and falsified the teammate's claim that both estimators snap to identical zero error. At the unique purple wall (`11.4 m`), the `100:1` likelihood ratio confirms SMC's already-healthy cluster on the true trajectory, locking `SMC Error` at `0.00 m`. Meanwhile, the orange EKF is still recovering from its earlier unimodal doorway commitment and finite Kalman gain, lagging `0.55 m` behind. The systems caveat for SMC is **mode extinction**: if particle count $N$ is too small, random resampling can accidentally kill the true mode before symmetry breaks.",
+      takeaway: "Preserving competing modes until a unique symmetry-breaking landmark arrives allows SMC to achieve exact global localization where unimodal filters still lag.",
       goal: {
-        prompt: "Reach the unique purple end wall in Corridor Belief view so symmetry breaking locks SMC onto the true robot pose ahead of the EKF.",
-        hint: "Drag the green robot handle all the way to the purple Wall at the far right of the corridor (or advance Rollout Step to the final step).",
+        prompt: "Reach the unique purple end wall in Corridor Belief view and verify whether SMC locks onto the true robot pose ahead of the EKF.",
+        hint: "Which final rollout step places the robot directly at the unique `11.4 m` purple wall where no other corridor location can explain the measurement?",
         check: (sim: LabR4Sim) => {
           const res = computeParticleFilterSmcCorridor({
             numParticles: sim.numParticles,
@@ -550,16 +550,16 @@ export const labR4ParticleFiltersSmcLocalization: LabDefinition<LabR4Sim> = {
         citations: ["gordon1993bootstrap", "bishop2006prml"]
       },
       microCheck: {
-        question: "Why does the Particle Filter lock onto the true robot pose with `0.00 m` error at the end wall while the EKF still lags behind?",
+        question: "Once all active modes are well-populated, suppose you quadruple particle count from $N = 50$ to $N = 200$. How do both the Monte Carlo standard error of the posterior mean estimate and the per-step CPU cost scale?",
         options: [
-          "The Particle Filter carried a healthy cluster on the true trajectory all along, so the unique wall likelihood confirmed it immediately",
-          "The EKF stopped integrating odometry motion commands halfway down the corridor",
-          "The particle count automatically doubled when the wall was sensed",
-          "Reaching the end wall converted the hallway into a linear-Gaussian measurement model"
+          "Standard error drops by `2x` (scaling as $O(1/\\sqrt{N})$), while per-step compute rises by `4x` (scaling linearly as $O(N)$).",
+          "Standard error drops by `4x` ($O(1/N)$), while per-step compute stays constant $O(1)$.",
+          "Standard error drops by `16x`, while per-step compute grows quadratically as $O(N^2)$.",
+          "Neither standard error nor compute changes once $N > 50$."
         ],
         correctIndex: 0,
-        hint: "Think about which hypotheses were still alive inside the blue cloud versus inside the single orange Gaussian before step `12`.",
-        explanation: "Because SMC never collapsed prematurely onto a single wrong door, particles on the true path survived until the unique wall observation suppressed every competing location and snapped the estimate onto the true robot."
+        hint: "If Monte Carlo variance of the empirical mean scales as $O(1/N)$, what factor changes the *standard error* (square root of variance) when $N$ increases by `4x`?",
+        explanation: "Monte Carlo mean-squared error scales as $O(1/N)$, so the root-mean-square standard error shrinks as $O(1/\\sqrt{N})$: quadrupling $N$ halves standard error while costing `4x` as many particle predict-weight-resample operations per tick."
       }
     }
   ],
@@ -567,78 +567,78 @@ export const labR4ParticleFiltersSmcLocalization: LabDefinition<LabR4Sim> = {
   masteryQuiz: [
     {
       id: "quiz-1",
-      title: "Why Unimodal EKF Fails in Symmetric Hallways",
-      kicker: "Non-Gaussian Filtering",
-      question: "A warehouse robot wakes up with unknown location and immediately senses one of three identical loading doors. Why does a Particle Filter represent this moment accurately while an Extended Kalman Filter fails?",
+      title: "Bootstrap Proposal Simplification & Its Weakness",
+      kicker: "SMC Mechanics",
+      question: "In general Sequential Importance Sampling, $w_t^{(i)} \\propto w_{t-1}^{(i)} \\frac{p(y_t \\mid x_t^{(i)}) p(x_t^{(i)} \\mid x_{t-1}^{(i)})}{q(x_t^{(i)} \\mid x_{t-1}^{(i)}, y_t)}$. Why does the bootstrap filter set $q = p(x_t \\mid x_{t-1})$, and when does this choice become inefficient?",
       options: [
-        "Particle filters assume zero wheel-slip noise between odometry steps",
-        "Weighted particles approximate arbitrary multimodal densities with separated clusters, whereas an EKF fits only one Gaussian bell curve",
-        "Particle filters solve closed-form matrix inverses over every doorway simultaneously",
-        "Particle filters ignore doorway measurements until the robot reaches the end wall"
+        "Choosing $q = p(x_t \\mid x_{t-1})$ cancels the transition density leaving $w_t^{(i)} \\propto w_{t-1}^{(i)} p(y_t \\mid x_t^{(i)})$, yet it wastes particles whenever sensor likelihood $p(y_t \\mid x_t)$ is much sharper than noisy odometry.",
+        "Choosing $q = p(x_t \\mid x_{t-1})$ guarantees $N_{\\mathrm{eff}} = N$ at every tick so resampling is never needed.",
+        "Choosing $q = p(x_t \\mid x_{t-1})$ turns the particle cloud into an exact unimodal Kalman filter.",
+        "Choosing $q = p(x_t \\mid x_{t-1})$ cancels the sensor likelihood $p(y_t \\mid x_t^{(i)})$ completely."
       ],
-      correctIndex: 1,
-      hint: "Compare how many distinct peaks a weighted sample cloud versus a single Gaussian distribution can hold.",
-      explanation: "A single Gaussian is strictly unimodal, forcing the EKF to commit to one wrong door or average in between. A nonparametric particle cloud naturally maintains three separated peaks at once."
+      correctIndex: 0,
+      hint: "Cancel $p(x_t^{(i)} \\mid x_{t-1}^{(i)})$ against $q$ in the weight ratio, then ask where proposed particles land if odometry is wide while a laser sensor is razor-sharp?",
+      explanation: "Setting the proposal equal to the motion prior cancels the transition ratio cleanly, simplifying updates to $w_t^{(i)} \\propto w_{t-1}^{(i)} p(y_t \\mid x_t^{(i)})$. Because the proposal ignores the fresh measurement $y_t$, however, a razor-sharp sensor inside wide motion noise gives almost every proposed particle near-zero weight."
     },
     {
       id: "quiz-2",
-      title: "Predict-Weight-Normalize Loop",
-      kicker: "SMC Mechanics",
-      question: "In a bootstrap Particle Filter, how are particle weights updated when a new hallway sensor observation $y_t$ arrives after moving the particles with odometry?",
+      title: "Systematic Resampling Offspring Guarantee",
+      kicker: "Resampling Tradeoffs",
+      question: "A `100`-particle filter runs **systematic resampling** ($u_j = u_0 + (j - 1)/N$) when particle $i$ has normalized weight $w_i = 0.034$. How many copies $N_i$ of particle $i$ can survive into the next step?",
       options: [
-        "Every weight is reset to $1 / N$ before checking the sensor",
-        "Each particle's weight is replaced by its horizontal velocity in meters per second",
-        "Particles are sorted from left to right and assigned linearly increasing ranks",
-        "Each prior weight $w_{t-1}^{(i)}$ is multiplied by the measurement likelihood $p(y_t \\mid x_t^{(i)})$ and renormalized so all weights sum to `1`"
+        "Anywhere from `0` to `100` copies, with a substantial chance of dropping particle $i$ completely.",
+        "Strictly either `3` or `4` copies ($\\lfloor N w_i \\rfloor = 3$ or $\\lceil N w_i \\rceil = 4$), cutting Monte Carlo resampling variance compared with multinomial draws.",
+        "Exactly `34` copies regardless of the random offset $u_0$.",
+        "Zero copies unless $w_i$ exceeds `0.50`."
       ],
-      correctIndex: 3,
-      hint: "Recall Bayes' rule: posterior is proportional to prior times observation likelihood.",
-      explanation: "Importance sampling updates weights via $w_t^{(i)} \\propto w_{t-1}^{(i)} p(y_t \\mid x_t^{(i)})$ and divides by the total sum so the weighted particles remain a valid discrete probability distribution."
+      correctIndex: 1,
+      hint: "On a `[0, 1]` interval, how many pointers spaced exactly $1/N = 0.01$ apart can land inside a sub-interval of width $w_i = 0.034$?",
+      explanation: "Because systematic resampling places pointers at exact spacing $1/N = 0.01$, a cumulative-weight bin of width `0.034` always catches either $\\lfloor 3.4 \\rfloor = 3$ or $\\lceil 3.4 \\rceil = 4$ pointers, preventing accidental extinction of solid modes."
     },
     {
       id: "quiz-3",
-      title: "Diagnosing Weight Degeneracy",
+      title: "Log-Space Weight Updates & Log-Sum-Exp",
       kicker: "Degeneracy",
-      question: "After running nine steps without resampling in a `120`-particle filter, one particle carries weight `0.99` while the other `119` share `0.01`. What value does the Effective Sample Size $N_{\\mathrm{eff}} = 1 / \\sum_{i=1}^N w_i^2$ report?",
+      question: "A robot fuses `50` lidar beams per tick inside a particle filter. Multiplying raw likelihoods $p(y_t \\mid x_t^{(i)})$ directly underflows every particle weight to `0.0` (`0/0 = NaN` after normalization). How does shifting log-weights by $m = \\max_j \\ell_t^{(j)}$ fix this exactly?",
       options: [
-        "Slightly above `1` (nearly `1%` of $N$), signaling severe weight degeneracy",
-        "Approximately $N^2 = 14{,}400$, signaling maximum diversity",
-        "Exactly $N / 2 = 60$, regardless of how skewed the weights become",
-        "A negative number that forces the filter to reset uniformly"
+        "Subtracting $m$ sets every particle weight equal to $1 / N$ automatically.",
+        "Subtracting $m$ discards the `49` noisiest lidar beams before computing likelihoods.",
+        "Inside $\\frac{\\exp(\\ell_i - m)}{\\sum_j \\exp(\\ell_j - m)}$, the common factor $e^{-m}$ cancels identically while keeping the largest exponent at $e^0 = 1$ so the denominator never underflows to zero.",
+        "Subtracting $m$ converts non-Gaussian corridor likelihoods into exact Gaussians."
       ],
-      correctIndex: 0,
-      hint: "Compute $1 / (0.99^2 + \\text{tiny})$.",
-      explanation: "Because $0.99^2 \\approx 0.98$, $N_{\\mathrm{eff}} \\approx 1 / 0.98 \\approx 1.02$. Nearly all `119` remaining particles contribute nothing, proving severe weight collapse."
+      correctIndex: 2,
+      hint: "Factor $e^{-m}$ out of both numerator and denominator of $\\exp(\\ell_i - m) / \\sum_j \\exp(\\ell_j - m)$; what is the value of the largest term in the denominator?",
+      explanation: "Because $\\exp(\\ell_i - m) = e^{-m}\\exp(\\ell_i)$, the $e^{-m}$ factor cancels identically between numerator and denominator, preserving exact Bayes ratios while pinning the winning particle's shifted exponent to $e^0 = 1$ so normalization can never divide by zero."
     },
     {
       id: "quiz-4",
-      title: "Preventing Sample Impoverishment",
-      kicker: "Resampling Tradeoffs",
-      question: "Why must adaptive systematic resampling be paired with stochastic motion roughening jitter in real robotic localization?",
+      title: "Bounding Effective Sample Size via Cauchy-Schwarz",
+      kicker: "Degeneracy",
+      question: "For any valid normalized weight vector ($w_i \\ge 0$, $\\sum_{i=1}^N w_i = 1$), a student claims $N_{\\mathrm{eff}} = 1 / \\sum_{i=1}^N w_i^2$ can exceed $N$ when particles cluster tightly around the true robot pose. What is wrong with their claim?",
       options: [
-        "To push the Kalman gain to `1.0` on every sensor ping",
-        "To disable the sensor likelihood function after the first doorway",
-        "To spread duplicated offspring locally across each active mode so repeated resampling does not collapse the cloud onto a few identical points",
-        "To make particle weights grow exponentially without needing normalization"
+        "By Cauchy-Schwarz, $\\sum_{i=1}^N w_i^2 \\ge 1/N$ with equality only at uniform weights $w_i = 1/N$, so $N_{\\mathrm{eff}}$ is strictly bounded in $[1, N]$ regardless of where particles sit spatially.",
+        "$N_{\\mathrm{eff}}$ can reach $N^2$ when all particles agree on the same door.",
+        "$N_{\\mathrm{eff}}$ equals `0` whenever particles cluster tightly around one coordinate.",
+        "Cauchy-Schwarz only applies to Gaussian filters, not nonparametric particle clouds."
       ],
-      correctIndex: 2,
-      hint: "Ask what happens to particle positions when the same high-weight particle is copied twenty times with zero noise.",
-      explanation: "Systematic resampling duplicates promising particles at identical coordinates. Motion jitter rejuvenates those copies locally across the mode, preventing sample impoverishment."
+      correctIndex: 0,
+      hint: "Apply Cauchy-Schwarz $1 = (\\sum_{i=1}^N 1 \\cdot w_i)^2 \\le N \\sum_{i=1}^N w_i^2$; what upper bound does that force on $1 / \\sum w_i^2$?",
+      explanation: "From $1 = (\\sum w_i)^2 \\le N \\sum w_i^2$, we always have $\\sum w_i^2 \\ge 1/N$ and $\\sum w_i^2 \\le (\\sum w_i)^2 = 1$. Therefore $1 \\le N_{\\mathrm{eff}} \\le N$ always holds, reaching $N$ only for uniform weights and `1` for a single dominant particle."
     },
     {
       id: "quiz-5",
-      title: "Global Symmetry Breaking",
+      title: "Curse of Dimensionality & FastSLAM",
       kicker: "Global Localization",
-      question: "How does reaching the unique purple end wall at `11.4 m` collapse a multimodal corridor belief onto one sharp robot pose?",
+      question: "A pure particle filter localizes a 1D hallway robot effortlessly with `120` particles, yet struggles catastrophically when asked to track a `103`-dimensional joint state (3D robot pose plus `50` 2D map landmarks). How does **Rao-Blackwellized Particle Filtering (FastSLAM)** solve this?",
       options: [
-        "It scatters all `120` particles uniformly back across the `12`-meter hallway",
-        "It assigns high sensor likelihood exclusively to particles near `11.4 m` and tiny likelihood elsewhere, so normalization and resampling wipe out false modes",
-        "It turns off the prediction step permanently so particles freeze in place",
-        "It inflates sensor noise variance to infinity so all landmarks look identical"
+        "It disables resampling completely so `120` particles can cover `103` dimensions.",
+        "It replaces the nonlinear doorway sensor with a linear constant-velocity HMM.",
+        "It uses uniform grid discretization over all `103` dimensions instead of Monte Carlo samples.",
+        "Because covering $d$ dimensions with particles scales exponentially in $d$, FastSLAM uses particles only for the low-dimensional robot trajectory and analytical per-landmark Kalman filters conditioned on each particle's pose."
       ],
-      correctIndex: 1,
-      hint: "Compare the likelihood ratio between a particle at `11.4 m` and a particle at `6.0 m` when the wall sensor fires.",
-      explanation: "Because only the end wall matches the wall observation, particles near false modes receive near-zero likelihood (`~0.01`), allowing normalization and resampling to concentrate all mass onto the true pose."
+      correctIndex: 3,
+      hint: "Look at the factorization $p(x_{1:t}, m \\mid y_{1:t}) = p(x_{1:t} \\mid y_{1:t})\\, p(m \\mid x_{1:t}, y_{1:t})$; which part stays nonparametric and which part is solved analytically?",
+      explanation: "Sampling directly in `103` dimensions suffers the exponential curse of dimensionality. Conditioning on a particle's pose trajectory makes all `50` landmarks conditionally independent Gaussians, so FastSLAM tracks only the low-dimensional pose with particles and solves every landmark analytically with tiny `2x2` Kalman filters."
     }
   ],
 

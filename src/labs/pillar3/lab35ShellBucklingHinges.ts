@@ -1243,9 +1243,9 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     {
       id: "membrane-vs-bending",
       title: "Thin-Shell Membrane (t) vs Bending (t^3)",
-      body: "We open our live thin-shell experiments by testing the huge stiffness gap between stretching a metal sheet and curving it. In-plane **membrane rigidity** $C = E t / (1 - \\nu^2)$ grows linearly with thickness $t$, whereas **bending rigidity** $D = E t^3 / (12(1 - \\nu^2))$ grows as the cube of thickness because outer fibers carry far more leverage than the centerline.\n\nWatch the scaling card beside the crush tube as you adjust wall thickness. Thin out the steel gauge dramatically relative to the starting wall and compare how rapidly the orange bending bar collapses compared to the blue membrane bar.",
+      body: "On screen right now, the hollow steel crash tube starts at baseline wall thickness $t = 2.0\\text{ mm}$, where both in-plane **membrane rigidity** $C$ and out-of-plane **bending rigidity** $D$ sit at `1.00x` on the scaling card beside the tube.\n\nA lightweighting engineer proposes cutting wall thickness $t$ in half to save `50%` of the rail's mass, assuming both stretching resistance $C$ and curling resistance $D$ will drop proportionally by `2x`. Put that linear-scaling assumption to the test at half the starting thickness or thinner ($t \\le 1.0\\text{ mm}$) and compare how the blue $C$ and orange $D$ readouts diverge.",
       tryPrompt:
-        "Thin out the steel wall gauge and compare how quickly orange bending rigidity $D \\sim t^3$ collapses compared to blue membrane rigidity $C \\sim t$.",
+        "Falsify the linear-scaling assumption by testing a shell wall at half the starting gauge or thinner ($t \\le 1.0\\text{ mm}$) and comparing $C$ against $D$.",
       presetPatch: {
         mode: "crush",
         thicknessMm: 2.0,
@@ -1263,8 +1263,8 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Thin the shell wall by at least half so cubic bending rigidity collapses roughly eightfold relative to the starting gauge.",
-        hint: "Move the Wall Thickness slider down to half of its starting value or thinner and watch the orange bending bar drop toward one-eighth.",
+        prompt: "Reach a thin-wall regime ($t \\le 1.0\\text{ mm}$) to expose the divergence between membrane rigidity $C$ and bending rigidity $D$.",
+        hint: "Why does integrating bending leverage $z^2$ across $[-t/2, +t/2]$ produce a different thickness exponent in $D = E t^3 / (12(1 - \\nu^2))$ than integrating $1$ in $C = E t / (1 - \\nu^2)$?",
         check: (_sim, params) => Number(params.thicknessMm ?? 2.0) <= 1.0,
         progressText: (_sim, params) => {
           const tNow = Number(params.thicknessMm ?? 2.0);
@@ -1277,7 +1277,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       takeaway:
         "Shell bending stiffness scales as $t^3$ while membrane stiffness scales as $t$, driving thin rails toward local inextensional folding.",
       whyExplanation:
-        "You just verified the cubic thickness scaling of Kirchhoff-Love shell theory. Cutting wall gauge in half dropped membrane resistance by a factor of two while collapsing bending resistance by a factor of eight, explaining why sheet metal always yields by curving into creases rather than thickening uniformly. Next, we see how weak bending stiffness causes slender struts to snap sideways.",
+        "You just refuted linear shell scaling directly on the Kirchhoff-Love rigidities. Halving wall thickness cuts in-plane membrane resistance $C \\propto t$ by `2x`, yet collapses bending resistance $D \\propto t^3$ by `8x` because outer skins sit half as far from the neutral axis, shrinking $D/C = t^2/12$ fourfold. That cubic drop explains why thin panels prefer inextensional creasing over uniform compression; the engineering tradeoff is that ultra-thin gauges save weight yet buckle earlier and demand finer crash meshes. Next, we see how weak bending causes slender struts to snap sideways.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
         label: "Formalize Kirchhoff-Love Shell Rigidities",
@@ -1295,7 +1295,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
           id: "bridge-scaling-to-buckling",
           kicker: "Concept Bridge",
           title: "How Weak Bending Turns Compression Into Sideways Snap",
-          body: "Step 1 showed why thin walls resist bending far more weakly than axial squashing ($D \\sim t^3$ versus $C \\sim t$). Now push downward on a slender **pinned-pinned** column whose ends swivel freely on the two slate pins. An idealized perfectly straight strut stands upright until compressive force $P$ reaches Euler's critical load $P_{\\text{cr}} = \\pi^2 E I / L^2$.\n\nReal columns always start with a slight manufacturing crookedness $e_0$ (the dashed gray outline). That tiny bow gives the vertical load a lever arm right away, bending Euler's sharp vertical fork into **Southwell's smooth hyperbola** $w(P) = e_0 / (P_{\\text{cr}}/P - 1)$ for total sideways bow $e_0 + w(P)$ (solid orange curve). Next, load the imperfect strut into runaway lateral bending.",
+          body: "Step 1 showed why thin walls resist bending far more weakly than axial squashing ($D \\sim t^3$ versus $C \\sim t$). Now push downward on a slender **pinned-pinned** column whose ends swivel freely on the two slate pins. An idealized perfectly straight strut stands upright until compressive force $P$ reaches Euler's critical load $P_{\\text{cr}} = \\pi^2 E I / L^2$.\n\nReal columns always start with a slight manufacturing crookedness $e_0$ (the dashed gray outline). That tiny bow gives the vertical load a lever arm right away, bending Euler's sharp vertical fork into **Southwell's smooth hyperbola** $w(P) = e_0 / (P_{\\text{cr}}/P - 1)$ for total sideways bow $e_0 + w(P)$ (solid orange curve). Next, test how fast that real deflection grows below $P_{\\text{cr}}$.",
           callout: "Tiny initial manufacturing bows $e_0$ erase the sharp Euler fork and trigger steep sideways deflection well below $P_{\\text{cr}}$.",
           presetPatch: { mode: "buckling", thicknessMm: 1.5, widthMm: 60, sigmaYMpa: 300, imperfectionMm: 1.2, loadFrac: 0.65, strokeFrac: 0.58 },
           visibleLayers: ["bucklingCol", "southwellCurve"],
@@ -1305,9 +1305,9 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Because thin sections bend far more easily than they compress, slender struts risk sudden sideways buckling under axial load. On the left, the dashed gray line shows the unloaded crookedness $e_0$, while the solid orange strut shows the loaded total bow $e_0 + w(P)$.\n\nOn the right, the Southwell curve climbs steeply toward the vertical asymptote at $P = P_{\\text{cr}}$. Increase the axial load toward the critical threshold (or increase initial imperfection $e_0$) and watch how quickly sideways deflection runs away even before $P$ reaches $P_{\\text{cr}}$.",
+      body: "On screen right now, the pinned column carries `45%` of Euler's critical load ($P = 0.45\\,P_{\\text{cr}}$) with a subtle $e_0 = 1.0\\text{ mm}$ manufacturing bow, so extra sideways deflection $w(P)$ sits gently below `1 mm`.\n\nA structural intern inspects this calm baseline and extrapolates linearly: doubling axial load from `45%` to `85%` or `90%` of $P_{\\text{cr}}$ should merely double sideways bending to under `2 mm`, keeping the column safe right up to $P = P_{\\text{cr}}$. Falsify that linear-extrapolation claim on the imperfect column by exploring the high-load or large-bow regime ($P / P_{\\text{cr}} \\ge 85\\%$ or $w(P) \\ge 5.5\\text{ mm}$).",
       tryPrompt:
-        "Load the imperfect column close to Euler's critical threshold (or amplify its initial crookedness) to trigger steep hyperbolic Southwell bending.",
+        "Falsify the linear-extrapolation claim by testing the imperfect column in the steep Southwell runaway regime ($P / P_{\\text{cr}} \\ge 85\\%$ or $w(P) \\ge 5.5\\text{ mm}$).",
       presetPatch: {
         mode: "buckling",
         thicknessMm: 1.5,
@@ -1325,8 +1325,8 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Drive the imperfect column into steep Southwell runaway bending before reaching ideal Euler buckling.",
-        hint: "Drag the load handle rightward toward the critical asymptote on the right plot, or pull the initial imperfection handle outward until lateral deflection climbs rapidly.",
+        prompt: "Drive the imperfect column into nonlinear Southwell runaway ($P \\ge 0.85\\,P_{\\text{cr}}$ or $w(P) \\ge 5.5\\text{ mm}$) before ideal Euler buckling.",
+        hint: "In Southwell's hyperbola $w(P) = e_0 / (P_{\\text{cr}} / P - 1)$, what happens to the denominator $(P_{\\text{cr}}/P - 1)$ as $P / P_{\\text{cr}}$ approaches $1$?",
         check: (_sim, params) =>
           Number(params.loadFrac ?? 0.45) >= 0.85 || evalBuckling(params).southwellDeflectionMm >= 5.5,
         progressText: (_sim, params) => {
@@ -1339,7 +1339,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       takeaway:
         "Initial imperfections amplify along Southwell's hyperbola $w(P) = e_0 / (P_{\\text{cr}}/P - 1)$, collapsing slender columns before ideal Euler buckling.",
       whyExplanation:
-        "You just saw why real trusses, rocket shells, and thin frames fail below idealized Euler predictions. Any nonzero geometric bow $e_0$ creates an immediate bending moment $P(e_0 + w)$ that amplifies hyperbolically as $P$ approaches $P_{\\text{cr}}$, forcing structural codes to apply strict imperfection knockdown factors. Next, we turn collapse from a single sideways snap into energy-absorbing accordion folding.",
+        "You just refuted linear load extrapolation on a real imperfect strut. Because bending moment $P(e_0 + w)$ feeds back on its own sideways deflection, $w(P) = e_0 / (P_{\\text{cr}}/P - 1)$ climbs hyperbolically (reaching $9\\,e_0$ at `90%` of $P_{\\text{cr}}$). In real hardware, combined axial and bending stress on the concave side hits plastic yield well before elastic $P_{\\text{cr}}$, forcing designers to apply strict Koiter imperfection knockdown factors. Next, we turn single-kink collapse into controlled accordion folding.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
         label: "Formalize Euler-Southwell Amplification",
@@ -1357,7 +1357,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
           id: "bridge-buckling-to-folding",
           kicker: "Concept Bridge",
           title: "Turning Elastic Buckling Into Controlled Accordion Collapse",
-          body: "Step 2 showed why global sideways buckling is a poor shock absorber: the entire strut kinks once and gives up. In a hollow square crash can, however, the four right-angle corners stiffen the edges and force the flat side walls to fold inward and outward in repeating accordion lobes.\n\nEach fold consumes plastic work in two places: bending along horizontal hinge lines (capacity $M_p = \\frac{1}{4}\\sigma_0 t^2$ in `N·mm/mm`) and stretching steel around the `90°` traveling **toroidal corners**. Minimizing total work per fold cycle uniquely locks the fold half-wavelength at $H = 0.99\\,b^{2/3} t^{1/3}$. Next, compress the tube deeply to watch multiple lobes stack up.",
+          body: "Step 2 showed why global sideways buckling is a poor shock absorber: the entire strut kinks once and gives up. In a hollow square crash can, however, the four right-angle corners stiffen the edges and force the flat side walls to fold inward and outward in repeating accordion lobes.\n\nEach fold consumes plastic work in two places: bending along horizontal hinge lines (capacity $M_p = \\frac{1}{4}\\sigma_0 t^2$ in `N·mm/mm`) and stretching steel around the `90°` traveling **toroidal corners**. Minimizing total work per fold cycle uniquely locks the fold half-wavelength at $H = 0.99\\,b^{2/3} t^{1/3}$. Next, test how crushing force behaves across deep progressive collapse.",
           callout: "Controlled progressive folding forces steel to yield repeatedly over the full crush stroke instead of snapping once sideways.",
           presetPatch: { mode: "crush", thicknessMm: 1.5, widthMm: 60, sigmaYMpa: 300, imperfectionMm: 1.2, loadFrac: 0.6, strokeFrac: 0.4 },
           visibleLayers: ["crushTube", "forceCurve"],
@@ -1367,9 +1367,9 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Instead of letting a front crash rail fold sideways like an unstable column, safety engineers trigger controlled **progressive super-folding**. Each orange dot marks a plastic hinge line ($M_p = \\frac{1}{4}\\sigma_0 t^2$) where steel bends permanently while the four `90°` corners stretch toroidally, locking the periodic half-wavelength $H$.\n\nDrive the rigid platen deeply down the tube (or press **Play**) to stack multiple accordion hinge lobes on the left while tracing out the sawtooth force plateau and green absorbed-work area on the right.",
+      body: "Right now at `15%` crush stroke, the hollow square steel rail has barely initiated its first buckle lobe, and the green absorbed-work area under the orange force-stroke curve on the right is still small.\n\nRemembering how a buckled strut loses load capacity once bent in Step 2, a student predicts that compressing this square crash rail deeply (`>= 65%` stroke) will cause its resisting force to collapse permanently toward zero after the very first peak. Test that prediction through deep progressive collapse (`>= 65%` stroke) and inspect the sawtooth force response.",
       tryPrompt:
-        "Compress the top crush platen deep down the tube (or press **Play**) to stack multiple periodic plastic hinge lobes and trace the green absorbed-work area.",
+        "Test whether crushing force collapses to zero after the first buckle by exploring deep progressive collapse (at least `65%` stroke).",
       presetPatch: {
         mode: "crush",
         thicknessMm: 1.5,
@@ -1387,8 +1387,8 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Compress the square tube deeply enough to stack multiple periodic plastic hinge lobes and build a clear sawtooth force plateau.",
-        hint: "Drag the orange crush platen far downward (or move the Crush Stroke slider into the upper third of its range) until at least four lobes form.",
+        prompt: "Compress the square rail to at least `65%` stroke to test whether force collapses or sustains a periodic folding plateau.",
+        hint: "Once a single accordion lobe of height $2H$ folds flat and locks against itself, why does crushing load transfer into forming a brand-new lobe rather than dropping to zero?",
         check: (_sim, params) => Number(params.strokeFrac ?? 0.15) >= 0.65,
         progressText: (_sim, params) => {
           const c = evalCrush(params);
@@ -1400,7 +1400,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       takeaway:
         "Progressive super-folding balances plastic hinge bending with corner stretching to fix fold wavelength $H$ and mean plateau force $P_m$.",
       whyExplanation:
-        "You just generated Wierzbicki's progressive super-folding cycle across the crash tube. Because each new lobe repeats the exact energy minimum between hinge bending and toroidal corner stretching, the crushing force oscillates steadily around a predictable plateau instead of collapsing to zero after the first kink. Next, we optimize the rail's energy absorbed per kilogram.",
+        "You just refuted the single-kink collapse prediction by generating Wierzbicki's repeating super-folding cycle. Each completed lobe locks solidly and passes axial load into the next intact $2H$ segment, keeping crushing force oscillating steadily around the blue dashed mean plateau $P_m$ so the green work area $\\int F(s)\\,ds$ grows steadily up to densification near `73%` stroke. Next, we test how to maximize energy absorbed per kilogram of rail mass.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
         label: "Formalize Wierzbicki Super-Folding Wavelength",
@@ -1413,9 +1413,9 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     {
       id: "crush-force-sea",
       title: "Mean Crush Force P_m & Specific Energy Absorption",
-      body: "Step 3 showed the orange force curve oscillating steadily around the blue dashed **mean crush force** $P_m = 13.06\\,\\sigma_0 t^{5/3} b^{1/3}$, with the green area underneath recording absorbed work. In real vehicle design, adding thick heavy steel easily raises total force, yet extra mass hurts efficiency and stopping distance.\n\nEngineers therefore optimize **Specific Energy Absorption** ($\\text{SEA} = P_m / (4\\rho b t)$, in `kJ/kg`), which measures crash energy absorbed per kilogram of rail mass. Notice how mass cancels down to $\\text{SEA} \\propto (\\sigma_0 / \\rho)(t/b)^{2/3}$. Upgrade the alloy flow stress and wall proportions until you push `SEA` into the high-efficiency regime, then answer the Concept Check.",
+      body: "Step 3 showed the orange force curve oscillating steadily around the blue dashed **mean crush force** $P_m = 13.06\\,\\sigma_0 t^{5/3} b^{1/3}$. At the current mild-steel baseline ($\\sigma_0 = 300\\text{ MPa}$, $t = 1.5\\text{ mm}$, $b = 60\\text{ mm}$), **Specific Energy Absorption** ($\\text{SEA} = P_m / (4\\rho b t)$, energy absorbed per kilogram of rail mass) sits near `10.6 kJ/kg`.\n\nA chassis engineer argues that changing wall dimensions cannot meaningfully improve `SEA` because thickening or reshaping the tube changes both force $P_m$ and wall mass $4\\rho b t$ together. Falsify that fixed-efficiency claim by redesigning the rail's material and cross-section to achieve $\\text{SEA} \\ge 18.0\\text{ kJ/kg}$, then answer the Concept Check.",
       tryPrompt:
-        "Redesign the crash rail's alloy flow stress and wall proportions to push Specific Energy Absorption into the high-efficiency regime, then answer the Concept Check.",
+        "Falsify the fixed-efficiency claim by finding an alloy and cross-section design that reaches $\\text{SEA} \\ge 18.0\\text{ kJ/kg}$, then answer the Concept Check.",
       presetPatch: {
         mode: "crush",
         thicknessMm: 1.5,
@@ -1433,8 +1433,8 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Upgrade the crush-can geometry and alloy flow stress to push Specific Energy Absorption into the high-efficiency regime.",
-        hint: "Because SEA scales with alloy flow stress and the ratio of thickness to width, try increasing Flow Stress and Wall Thickness (or narrowing Section Width) until SEA climbs strongly.",
+        prompt: "Redesign the crash rail to achieve high-efficiency Specific Energy Absorption ($\\text{SEA} \\ge 18.0\\text{ kJ/kg}$).",
+        hint: "When you divide $P_m = 13.06\\,\\sigma_0 t^{5/3} b^{1/3}$ by wall mass per unit length $4\\rho b t$, which exponents remain on $\\sigma_0$, thickness $t$, and width $b$?",
         check: (_sim, params) => evalCrush(params).seaKjPerKg >= 18.0,
         progressText: (_sim, params) => {
           const c = evalCrush(params);
@@ -1453,14 +1453,14 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
           "$2^3 = 8.00\\times$, scaling identically with elastic bending rigidity $D$."
         ],
         correctIndex: 1,
-        hint: "Combine plastic hinge moment $M_p \\propto t^2$ with fold wavelength $H \\propto t^{1/3}$ inside $P_m = 13.06\\,\\sigma_0 t^{5/3} b^{1/3}$.",
+        hint: "Inside $P_m = 13.06\\,\\sigma_0 t^{5/3} b^{1/3}$, how does replacing $t$ with $2t$ combine the hinge-moment factor $t^2$ with the fold-length denominator $t^{1/3}$?",
         explanation:
-          "Because mean crush force scales as $t^{5/3} b^{1/3}$ (combining $t^2$ hinge work divided by $t^{1/3}$ fold length), doubling $t$ multiplies $P_m$ by $2^{5/3} \\approx 3.17\\times$. That super-linear exponent is why thicker walls raise `SEA` even after dividing by added mass."
+          "Because mean crush force scales as $t^{5/3} b^{1/3}$ (combining $t^2$ hinge work divided by $t^{1/3}$ fold length), doubling $t$ multiplies $P_m$ by $2^{5/3} \\approx 3.17\\times$. That super-linear exponent is why stockier walls raise `SEA` even after dividing by added mass."
       },
       takeaway:
         "Mean crush force scales as $t^{5/3} b^{1/3}$, providing an exact analytical energy-absorption benchmark for structural and neural crash models.",
       whyExplanation:
-        "You just optimized a structural crush-can using Wierzbicki's exact scaling laws. Because $P_m \\propto \\sigma_0 t^{5/3} b^{1/3}$ rises faster with wall thickness than tube mass ($\\propto b t$), stronger alloys and stockier $t/b$ ratios deliver higher `SEA` per kilogram. Next, Lab 3.6 brings Pillar 3 together by comparing time integrators, constrained linkages, and five contact solvers.",
+        "You just refuted the fixed-efficiency claim using Wierzbicki's exact scaling algebra. Dividing $P_m \\propto \\sigma_0 t^{5/3} b^{1/3}$ by wall mass $4\\rho b t$ leaves $\\text{SEA} \\propto (\\sigma_0 / \\rho)(t/b)^{2/3}$, showing that stronger alloys, thicker gauges, and narrower cross-sections raise energy absorption per kilogram. The real engineering tradeoff is capping peak deceleration force $F_{\\text{peak}}$ below occupant injury limits while keeping $L/b$ short enough to prevent Euler snapping. Next, Lab 3.6 brings Pillar 3 together across time integrators, linkages, and five contact solvers.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
         label: "Formalize Mean Crush Force P_m & SEA",
@@ -1475,19 +1475,19 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     {
       id: "lab35-q1",
       kicker: "Concept Check",
-      title: "Membrane vs Bending Thickness Scaling",
+      title: "Bending-to-Membrane Ratio Under Wall Thinning",
       question:
-        "If an engineer cuts a flat sheet-metal panel's wall thickness $t$ in half, how do its in-plane membrane rigidity $C$ and bending rigidity $D$ change?",
+        "An engineer trims a sheet-metal panel's thickness $t$ from `2.0 mm` to `1.0 mm` (`2x` thinner). A colleague claims the bending-to-membrane stiffness ratio $D / C = t^2 / 12$ also drops by `2x`. What is the flaw in their estimate?",
       options: [
-        "Both $C$ and $D$ drop by a factor of `2x`.",
-        "Membrane rigidity $C$ drops by `2x`, while bending rigidity $D$ collapses by `8x` ($t^3$).",
-        "Membrane rigidity $C$ drops by `4x`, while bending rigidity $D$ stays unchanged.",
-        "Membrane rigidity $C$ stays unchanged, while bending rigidity $D$ drops by `2x`."
+        "Both $C$ and $D$ drop by `2x`, so the ratio $D / C$ stays strictly constant.",
+        "Membrane rigidity $C \\propto t$ drops by `2x` while bending rigidity $D \\propto t^3$ drops by `8x`, so $D / C$ drops by `4x` (quadratically with $t$).",
+        "Membrane rigidity $C$ stays constant while bending rigidity $D$ drops by `4x`, giving a `4x` ratio drop.",
+        "Bending rigidity $D$ drops by `2x` while membrane rigidity $C$ drops by `8x`, making thin sheets resist bending better than stretching."
       ],
       correctIndex: 1,
-      hint: "Compare the exponent of $t$ inside $C = E t / (1 - \\nu^2)$ and $D = E t^3 / (12(1 - \\nu^2))$.",
+      hint: "Compute how $(t/2)^3 / (t/2)$ compares to $t^3 / t$: by what factor does $D / C = t^2 / 12$ change when $t$ is halved?",
       explanation:
-        "Membrane rigidity scales linearly with $t$ while bending rigidity scales as $t^3$. Cutting thickness in half gives $(1/2)^3 = 1/8$ for bending resistance, explaining why thin sheets prefer folding over compression.",
+        "Halving $t$ multiplies $C$ by $1/2$ and $D$ by $(1/2)^3 = 1/8$, reducing their ratio $D / C = t^2 / 12$ by $(1/8)/(1/2) = 1/4$ (`4x`). That quadratic drop in relative bending stiffness forces thin panels into inextensional folding.",
       presetPatch: { mode: "crush", thicknessMm: 1.0, widthMm: 60, sigmaYMpa: 300, imperfectionMm: 1.2, loadFrac: 0.6, strokeFrac: 0.45 },
       visibleLayers: ["crushTube", "scalingCard"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1495,19 +1495,19 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     {
       id: "lab35-q2",
       kicker: "Concept Check",
-      title: "Effect of Imperfection in Southwell Buckling",
+      title: "Hyperbolic Amplification in Southwell Buckling",
       question:
         "A slender pinned column starts with a small initial crooked bow $e_0$. According to Southwell's hyperbola $w(P) = e_0 / (P_{\\text{cr}}/P - 1)$, how does its extra sideways deflection $w(P)$ change when axial load rises from $0.5\\,P_{\\text{cr}}$ to $0.9\\,P_{\\text{cr}}$?",
       options: [
-        "It stays strictly zero until $P$ reaches $1.0\\,P_{\\text{cr}}$.",
-        "It shrinks toward zero because axial compression pulls the crooked bow straight.",
-        "It multiplies ninefold, jumping from $1.0\\,e_0$ to $9.0\\,e_0$ due to hyperbolic amplification.",
-        "It increases linearly from $0.5\\,e_0$ to $0.9\\,e_0$."
+        "It stays strictly zero until $P$ exceeds $1.0\\,P_{\\text{cr}}$, where bifurcation begins.",
+        "It scales linearly with load ratio, rising by `1.8x` from $0.5\\,e_0$ to $0.9\\,e_0$.",
+        "It multiplies ninefold, jumping from $1.0\\,e_0$ at $0.5\\,P_{\\text{cr}}$ to $9.0\\,e_0$ at $0.9\\,P_{\\text{cr}}$ due to hyperbolic amplification.",
+        "It doubles from $1.0\\,e_0$ to $2.0\\,e_0$ because $P_{\\text{cr}}/P$ drops roughly in half."
       ],
       correctIndex: 2,
-      hint: "Evaluate $1 / (P_{\\text{cr}}/P - 1)$ at $P_{\\text{cr}}/P = 2$ and at $P_{\\text{cr}}/P = 10/9$.",
+      hint: "Evaluate $1 / (P_{\\text{cr}}/P - 1)$ at $P_{\\text{cr}}/P = 2$ and again at $P_{\\text{cr}}/P = 10/9$: what is their ratio?",
       explanation:
-        "At $P = 0.5\\,P_{\\text{cr}}$, $w = e_0 / (2 - 1) = e_0$. At $P = 0.9\\,P_{\\text{cr}}$, $w = e_0 / (10/9 - 1) = 9\\,e_0$. This steep hyperbolic blowup explains premature buckling of real imperfect columns.",
+        "At $P = 0.5\\,P_{\\text{cr}}$, $w = e_0 / (2 - 1) = 1.0\\,e_0$. At $P = 0.9\\,P_{\\text{cr}}$, $w = e_0 / (10/9 - 1) = 9.0\\,e_0$. This steep `9x` jump from less than doubling the load explains why real imperfect columns fail well below $P_{\\text{cr}}$.",
       presetPatch: { mode: "buckling", thicknessMm: 1.5, widthMm: 60, sigmaYMpa: 300, imperfectionMm: 1.2, loadFrac: 0.88, strokeFrac: 0.58 },
       visibleLayers: ["bucklingCol", "southwellCurve"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1515,19 +1515,19 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     {
       id: "lab35-q3",
       kicker: "Concept Check",
-      title: "Physical Origin of Plastic Fold Half-Wavelength",
+      title: "Fold Wavelength Scaling With Section Width",
       question:
-        "What physical energy competition uniquely determines the accordion fold half-wavelength $H = 0.99\\,b^{2/3} t^{1/3}$ in a crushed square steel tube?",
+        "Suppose a designer doubles a square crash can's section width $b$ while holding wall thickness $t$ fixed. According to $H = 0.99\\,b^{2/3} t^{1/3}$, how does the fold half-wavelength $H$ change, and what physical energy competition drives that shift?",
       options: [
-        "Gravitational weight balanced against air trapped inside the hollow box.",
-        "Acoustic sound speed balanced against overall column length $L$.",
-        "Poisson's ratio balanced against finite-element shear locking.",
-        "Plastic hinge bending work (favoring long folds) balanced against toroidal corner stretching (favoring short folds)."
+        "$H$ stays unchanged because fold spacing depends only on wall thickness $t$ and yield stress $\\sigma_0$.",
+        "$H$ shrinks by `2x` because wider walls are easier to buckle into tighter creases.",
+        "$H$ doubles (`2x`) because fold geometry always remains an exact `1:1` square aspect ratio with $b$.",
+        "$H$ grows by $2^{2/3} \\approx 1.59\\times$: wider walls lengthen each horizontal plastic hinge line, shifting the minimum-work balance between hinge bending and toroidal corner stretching toward longer folds."
       ],
       correctIndex: 3,
-      hint: "Ask what grows too costly if folds are infinitely short versus infinitely long.",
+      hint: "Substitute $2b$ into $H = 0.99\\,b^{2/3} t^{1/3}$ and ask whether wider panels raise horizontal hinge-bending cost relative to corner stretching?",
       explanation:
-        "Very short folds require too many plastic bending hinges, while very long folds stretch huge strips of metal around the moving `90°` corners. Minimizing their sum fixes $H$ analytically.",
+        "Doubling $b$ scales $H$ by $2^{2/3} \\approx 1.59\\times$. Longer horizontal crease lines make frequent folds more expensive in bending work $M_p$, so minimizing total work per cycle shifts the tube toward fewer, taller accordion lobes.",
       presetPatch: { mode: "crush", thicknessMm: 1.5, widthMm: 60, sigmaYMpa: 300, imperfectionMm: 1.2, loadFrac: 0.6, strokeFrac: 0.65 },
       visibleLayers: ["crushTube", "forceCurve"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1535,19 +1535,19 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     {
       id: "lab35-q4",
       kicker: "Concept Check",
-      title: "Why Crash Rails Target Progressive Folding",
+      title: "When Lengthening a Crash Rail Triggers Global Buckling",
       question:
-        "Why do automotive safety engineers design front crash rails to collapse progressively in accordion lobes instead of buckling sideways as a whole column?",
+        "To absorb `3x` more crash energy, an engineer triples the length $L$ of a square steel crash rail while keeping cross-section width $b$ and thickness $t$ unchanged. Why can that redesign fail catastrophically instead of tripling absorbed energy?",
       options: [
-        "Progressive folding engages plastic hinges along the entire crush stroke, absorbing far more energy per unit mass under a steady force plateau.",
-        "Global Euler buckling absorbs infinite kinetic energy without decelerating passengers.",
-        "Accordion folding eliminates plastic yielding so the crash rail springs back undamaged.",
-        "Progressive folding pushes Specific Energy Absorption down toward zero."
+        "Euler's global buckling load $P_{\\text{cr}} = \\pi^2 E I / L^2$ drops by `9x`, falling below the progressive folding plateau $P_m$ so the rail kinks sideways once instead of accordion folding.",
+        "Tripling length $L$ triples the fold half-wavelength $H$, cutting mean crushing force $P_m$ by `3x`.",
+        "Longer rails violate plastic volume conservation $\\det F_p = 1$, doubling wall density $\\rho$.",
+        "Tripling $L$ drives bending rigidity $D$ down by `27x` along the side walls."
       ],
       correctIndex: 0,
-      hint: "Compare the area under the sawtooth force-stroke plateau against a column whose force collapses after one sideways kink.",
+      hint: "Compare how global Euler buckling load $P_{\\text{cr}} = \\pi^2 E I / L^2$ scales with length $L$ versus how local folding force $P_m = 13.06\\,\\sigma_0 t^{5/3} b^{1/3}$ depends on $L$?",
       explanation:
-        "Repeatedly forming plastic hinges sustains mean crush force $P_m$ across nearly the full stroke length, maximizing Specific Energy Absorption (`SEA`) while keeping peak cabin deceleration controlled.",
+        "Local accordion crushing force $P_m$ is independent of rail length $L$, whereas Euler's global buckling load drops quadratically as $1/L^2$ (`9x` lower for `3x` length). Once $P_{\\text{Euler}} < P_m$, the rail collapses in a low-energy global sideways kink.",
       presetPatch: { mode: "crush", thicknessMm: 1.5, widthMm: 60, sigmaYMpa: 300, imperfectionMm: 1.2, loadFrac: 0.6, strokeFrac: 0.68 },
       visibleLayers: ["crushTube", "forceCurve"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1555,19 +1555,19 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     {
       id: "lab35-q5",
       kicker: "Concept Check",
-      title: "Improving Specific Energy Absorption (SEA)",
+      title: "Constant-Mass Geometry Swap and Specific Energy Absorption",
       question:
-        "Given $\\text{SEA} \\approx P_m / (4\\rho b t)$ with $P_m \\propto \\sigma_0\\,t^{5/3} b^{1/3}$, which design change raises `SEA` (`kJ/kg`) most effectively?",
+        "On a fixed-mass budget (keeping cross-section area $4 b t$ constant), an intern doubles section width $b \\to 2b$ while halving wall thickness $t \\to t/2$ at the same flow stress $\\sigma_0$. Using $\\text{SEA} \\propto (\\sigma_0 / \\rho)(t/b)^{2/3}$, what actually happens to Specific Energy Absorption (`SEA`)?",
       options: [
-        "Lowering alloy flow stress $\\sigma_0$ while doubling material density $\\rho$.",
-        "Raising alloy flow stress $\\sigma_0$ and increasing the wall thickness-to-width ratio $(t/b)^{2/3}$.",
-        "Thinning wall gauge $t$ while doubling section width $b$.",
-        "Shortening the stroke so no folds can initiate."
+        "`SEA` stays completely unchanged because rail mass per unit length $4\\rho b t$ is unchanged.",
+        "`SEA` drops by $4^{2/3} \\approx 2.52\\times$, because $t/b$ shrinks fourfold and mean crush force $P_m \\propto t^{5/3} b^{1/3}$ falls sharply on thinner walls.",
+        "`SEA` rises by $2^{2/3} \\approx 1.59\\times$ because the wider tube increases section inertia $I$.",
+        "`SEA` drops by `8x` matching the cubic elastic bending rigidity drop."
       ],
       correctIndex: 1,
-      hint: "Cancel $t$ and $b$ in $(t^{5/3} b^{1/3}) / (b t)$ to see how `SEA` scales with $t/b$.",
+      hint: "Substitute $t' = t/2$ and $b' = 2b$ into $(t'/b')^{2/3}$: by what factor does $t/b$ change, and what is that factor raised to the $2/3$ power?",
       explanation:
-        "Dividing $P_m$ by mass per unit length $4\\rho b t$ simplifies to $\\text{SEA} \\propto (\\sigma_0 / \\rho)(t/b)^{2/3}$, rewarding high strength-to-weight alloys and stockier wall proportions.",
+        "Keeping $bt$ constant while setting $t' = t/2$ and $b' = 2b$ divides the wall-proportion ratio $t/b$ by four. Since $\\text{SEA} \\propto (t/b)^{2/3}$, energy absorbed per kilogram falls by $4^{2/3} \\approx 2.52\\times$, showing why stockier $t/b$ proportions outperform ultra-wide thin foils.",
       presetPatch: { mode: "crush", thicknessMm: 2.2, widthMm: 50, sigmaYMpa: 420, imperfectionMm: 1.2, loadFrac: 0.6, strokeFrac: 0.65 },
       visibleLayers: ["crushTube", "forceCurve"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1577,10 +1577,10 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
     {
       id: "dd-intro-1-hook",
       slideId: "intro-1-hook",
-      title: "Progressive Axial Crushing and Crashworthiness Metrics",
+      title: "Progressive Axial Crushing, CFE, and Crush Initiators",
       category: "theory",
       markdown:
-        "A crash energy absorber must dissipate kinetic energy $E_0 = \\int_0^{\\delta_{\\max}} F(s)\\,ds$ while capping peak initial buckling load $F_{\\text{peak}}$ below occupant injury thresholds [@wierzbicki1983]. Engineers quantify pulse uniformity via **crush force efficiency** $\\text{CFE} = P_m / F_{\\text{peak}}$ and often stamp small corner beads (**crush initiators**) near the front end to lower $F_{\\text{peak}}$ and guarantee progressive folding rather than Euler snapping.",
+        "A crash energy absorber must dissipate kinetic energy $E_0 = \\int_0^{\\delta_{\\max}} F(s)\\,ds$ while capping peak initial buckling load $F_{\\text{peak}}$ below occupant injury thresholds [@wierzbicki1983]. Engineers quantify pulse uniformity via **crush force efficiency** $\\text{CFE} = P_m / F_{\\text{peak}}$ and stamp small corner beads (**crush initiators**) near the front end to lower the initial elastic spike and guarantee progressive folding rather than Euler snapping.",
       formula: "E_{\\text{abs}} = \\int_0^{\\delta_{\\max}} F(s)\\,ds \\approx P_m\\,\\delta_{\\max}, \\qquad \\text{CFE} = \\frac{P_m}{F_{\\text{peak}}}",
       citations: ["wierzbicki1983"]
     },
@@ -1660,7 +1660,7 @@ export const lab35ShellBucklingHinges: LabDefinition<Lab35Sim> = {
       title: "Critical Aspect Ratio Separating Global Buckling From Folding",
       category: "theory",
       markdown:
-        "Whether a square rail crushes progressively or kinks globally depends on the slenderness ratio $L/b$ versus wall ratio $b/t$ [@wierzbicki1983]. Short, stocky tubes favor local progressive folding, whereas very long tubes hit global Euler buckling first. Automotive designers enforce strict $L/b$ bounds and add internal baffles or trigger dimples to keep collapse inside the progressive folding zone.",
+        "Whether a square rail crushes progressively or kinks globally hinges on comparing local folding load $P_m$ against global Euler load $P_{\\text{Euler}} \\propto E b^3 t / L^2$ [@wierzbicki1983]. Because $P_{\\text{Euler}}$ drops as $1/L^2$ while $P_m$ is length-independent, exceeding a critical slenderness $(L/b)_{\\text{crit}}$ switches failure to low-energy global kinking unless trigger beads or internal baffles intervene.",
       formula: "P_{\\text{fold}} < P_{\\text{Euler}}(L, b, t) \\implies \\text{progressive accordion collapse}",
       citations: ["wierzbicki1983"]
     },

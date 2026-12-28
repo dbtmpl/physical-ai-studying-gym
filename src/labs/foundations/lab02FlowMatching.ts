@@ -465,7 +465,7 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
       id: "intro-1-hook",
       kicker: "Why Physical AI Cares",
       title: "Why Averaging Two Safe Choices Causes a Crash",
-      body: "Imagine a delivery robot rolling down a hallway straight toward a concrete pillar. Passing above the pillar (green **Branch A**) and passing below it (blue **Branch B**) are equally safe, and human demonstrators take both routes half the time. On this 2D action map, lines travel left-to-right across generative progress $\\tau$ from a gray starting cloud ($\\tau = 0$) to a chosen output action on the right ($\\tau = 1$); crossing the red hatched disk means selecting an invalid crash action.\n\nWhy does standard supervised learning fail here? A neural network trained with **Mean Squared Error (MSE)** tries to minimize its average squared distance to every training example at once. When safe demonstrations split evenly between two separated routes, the single compromise that minimizes squared error is their midpoint. That **neural regression artifact** drives every red trajectory straight through the center of the pillar. Next, we learn how to read the full transport diagram so we can replace averaging with true multi-branch generation.",
+      body: "Imagine a delivery robot rolling down a hallway straight toward a concrete pillar where passing above (green **Branch A**, mean $\\mu_A$) and passing below (blue **Branch B**, mean $\\mu_B$) are equally safe. On this 2D action map, trajectories travel left-to-right across generative progress $\\tau$ from a gray starting cloud ($\\tau = 0$) to a chosen output action on the right ($\\tau = 1$); crossing the red hatched disk means selecting an invalid crash action.\n\nWhy does standard supervised learning fail here? A neural network trained with **Mean Squared Error (MSE)** minimizes expected squared distance $\\mathbb{E}[\\|\\hat{x}_1 - x_1\\|_2^2]$, whose unique minimizer is the conditional mean $\\hat{x}_1^* = \\mathbb{E}[x_1 \\mid x_0] = \\frac{1}{2}(\\mu_A + \\mu_B)$. When safe demonstrations split evenly between two separated routes, that midpoint lands squarely inside the pillar. This **neural regression artifact** drives every red trajectory straight through the hazard. Next, we learn how to read the full transport diagram so we can replace averaging with true multi-branch generation.",
       callout: "Two equally safe paths around a hazard average into one crash unless the model can sample distinct branches.",
       presetPatch: {
         mode: "mse",
@@ -486,7 +486,7 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
       id: "intro-2-visual",
       kicker: "Visual Guide",
       title: "Reading Prior Noise (τ = 0), Arrows, and Target Branches (τ = 1)",
-      body: "Slide 1 revealed how averaging two valid paths creates a crash. To understand how generative models fix this, first read the three parts drawn on screen right now. Every trajectory starts inside the gray **Prior cloud** on the left ($\\tau = 0$), which is a simple **Gaussian** (bell-curve) pool of random starting seeds $x_0$.\n\nAcross the middle of the canvas, faint arrows display the model's **velocity field**, a local steering rule that nudges every moving black bead smoothly from left to right. On the far right ($\\tau = 1$), the green **Branch A** and blue **Branch B** rings mark the two valid target action clusters. In the top bar, **Collision** reports the percentage of generated paths slicing through the red hatched disk. Right now, MSE arrows pull every seed into the middle regardless of where it began. Next, we see what happens when a generative model steers upper and lower seeds toward separate branches.",
+      body: "Slide 1 revealed how averaging two valid paths creates a crash. To understand how generative models fix this, first read the three elements drawn on screen right now. Every trajectory starts inside the gray **Prior cloud** on the left ($\\tau = 0$), a simple **Gaussian** (bell-curve) pool of random starting seeds $x_0 \\sim p_0$.\n\nAcross the middle of the canvas, faint arrows display the model's **velocity field** $v_\\tau(x)$, a local steering rule that moves every black bead along the transport equation $dx / d\\tau = v_\\tau(x)$ from left to right. On the far right ($\\tau = 1$), the green **Branch A** and blue **Branch B** rings mark the two valid target action clusters. In the top bar, **Collision** reports the percentage of generated paths slicing through the red hatched disk. Right now, MSE arrows pull every seed into the middle regardless of where it began. Next, we see what happens when a generative model steers upper and lower seeds toward separate branches.",
       callout: "Gray prior ($\\tau = 0$) holds random starting seeds; velocity arrows steer beads toward green Branch A or blue Branch B ($\\tau = 1$).",
       presetPatch: {
         mode: "mse",
@@ -678,8 +678,8 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
     {
       id: "mse-averaging",
       title: "Why MSE Averages Into Obstacles",
-      body: "In Slides 1 through 4, we contrasted single-point averaging against full distribution transport. Start with the simplest baseline: a neural regressor trained with squared error (**L2 / MSE loss**). Given symmetric demonstrations going equally often to green Branch A and blue Branch B, MSE always outputs their single conditional average at $y = 0$.\n\nRun a direct hypothesis test on screen: does the red MSE bundle bend away when you move the hazard, or is it rigidly stuck on the centerline regardless of where the obstacle sits? Reposition the red **Obstacle** handle clear of the middle corridor until collisions drop sharply, then answer the concept check. This exposes why robotics and turbulent physics models must replace L2 regression with generative transport in Steps 2 through 4.",
-      tryPrompt: "Move the red Obstacle handle clear of the centerline to test whether the MSE paths ever bend around a hazard, then answer the check.",
+      body: "Slides 1 through 4 contrasted single-point averaging against full distribution transport. On screen right now is our simplest baseline: a deterministic neural regressor trained with squared error (**L2 / MSE loss**) on symmetric demonstrations split evenly between green Branch A and blue Branch B, currently suffering a `100%` collision rate against the centered hazard.\n\nA teammate inspects the crashing red bundle and conjectures that the regressor merely misjudged the pillar's exact location, and that moving the hazard aside will make the red paths visibly bend around it. Test that claim directly with the red **Obstacle** handle: find a placement where the collision rate drops below `20%` and check whether the red MSE trajectories actually react, then answer the concept check.",
+      tryPrompt: "Test the teammate's claim by finding an Obstacle placement where the collision rate drops below `20%`, observing whether the red MSE paths steer around it, and answer the check.",
       presetPatch: {
         mode: "mse",
         coupling: "ot",
@@ -697,8 +697,8 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
       usesClock: false,
       autoPlay: false,
       goal: {
-        prompt: "Test whether MSE steers around hazards by moving the red Obstacle off the rigid average centerline until collisions largely disappear.",
-        hint: "Drag the red Obstacle handle vertically upward or downward away from y = 0 and watch whether the red lines shift at all.",
+        prompt: "Find a hazard placement where the MSE collision rate drops below `20%` and verify whether the red paths adapt to the obstacle.",
+        hint: "If an L2 regressor ignores the obstacle and always predicts the conditional midpoint between Branch A and Branch B, where must the hazard move so that fixed line stops intersecting it?",
         check: (sim, params) => ensureEval(sim, params).collisionRatePct < 20,
         progressText: (sim, params) =>
           `Collision rate: ${ensureEval(sim, params).collisionRatePct.toFixed(0)}%`,
@@ -715,14 +715,14 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
           "A path that hugs the outer perimeter of the obstacle at minimum clearance."
         ],
         correctIndex: 0,
-        hint: "Find the single number $\\hat{y}$ that minimizes the average squared distance $\\frac{1}{2}(\\hat{y} - y_A)^2 + \\frac{1}{2}(\\hat{y} + y_A)^2$.",
+        hint: "Which single number $\\hat{y}$ minimizes $\\frac{1}{2}(\\hat{y} - y_A)^2 + \\frac{1}{2}(\\hat{y} + y_A)^2$, and does that minimizer depend on whether an obstacle sits at $y = 0$?",
         explanation:
           "Minimizing expected squared error uniquely recovers the posterior expectation $\\mathbb{E}[x_1 \\mid x_0] = \\frac{1}{2}(\\mu_A + \\mu_B)$, which lands directly on the low-density collision saddle between the two valid modes."
       },
       takeaway:
         "L2 regression collapses multimodal futures onto their conditional average, turning two valid choices into one invalid middle path.",
       whyExplanation:
-        "You just demonstrated **conditional mean collapse** directly on a bimodal action space. Even as you dragged the hazard out of the way, the MSE trajectories stayed locked on $y = 0$ because minimizing squared error over symmetric modes always picks the midpoint halfway between Branch A and Branch B. In physical systems, averaging two valid strategies (or two turbulent eddies) creates an unphysical compromise, which is why Step 2 moves to generative diffusion.",
+        "You just refuted the teammate's claim and demonstrated **conditional mean collapse** on a bimodal action space. Even as you relocated the hazard, the MSE trajectories stayed rigidly locked on $y = 0$ because minimizing squared error over symmetric modes always picks the midpoint $\\frac{1}{2}(\\mu_A + \\mu_B)$ halfway between Branch A and Branch B. In physical systems, averaging two valid strategies (or two turbulent eddies) creates an unphysical compromise, which is why Step 2 moves to generative diffusion.",
       camera: { scale: 1.18, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize Conditional Mean Collapse",
@@ -759,8 +759,8 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
           camera: { scale: 1.14, nx: 0.52, ny: 0.50 }
         }
       ],
-      body: "On screen right now, the **Score SDE** solver starts with a tiny step budget (`NFE = 3`). Taking only three huge Euler-Maruyama jumps along a strongly curved score field plus random Langevin kicks causes the purple trajectories to overshoot Branch A and Branch B, inflating **Endpoint Err** (a classic **numerical discretization artifact**).\n\nUse the visible step-budget and stochastic-noise controls to refine the reverse diffusion rollout until particles track the curved score streamlines accurately and land cleanly inside both target rings. You can also drag **Prior** $x_0$ to test shifting the starting cloud. Notice how many network evaluations classic Score SDEs burn just to tame curvature, motivating Step 3's straight Optimal Transport flows.",
-      tryPrompt: "Refine the Score SDE integration with finer steps (and optionally calmer diffusion noise) so purple trajectories stop overshooting and land tightly on both target branches.",
+      body: "On screen right now, the **Score SDE** solver starts at `NFE = 3`, where purple trajectories visibly overshoot Branch A and Branch B and inflate **Endpoint Err**. This overshoot is purely a **numerical discretization artifact** of coarse Euler-Maruyama integration along a curved score field, not an error in the underlying reverse SDE.\n\nA drone engineer argues that simply lowering stochastic noise will fix the landing error at `NFE = 3` without spending more network evaluations. Put that claim to the test: explore the solver's step budget and noise controls until curved-path overshoot vanishes and purple trajectories land cleanly inside both target rings.",
+      tryPrompt: "Test whether calming noise alone suffices at coarse step budgets, and find a well-resolved Score SDE integration regime where trajectories land cleanly on both target branches.",
       presetPatch: {
         mode: "sde",
         coupling: "ot",
@@ -778,8 +778,8 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
       usesClock: false,
       autoPlay: false,
       goal: {
-        prompt: "Stabilize the curved Score SDE rollout with enough integration steps so Endpoint Err falls into the clean landing regime.",
-        hint: "Increase the NFEs (Steps) slider into double digits so each discrete Euler-Maruyama jump shrinks, and calm SDE Diffusion noise if trajectories still scatter past the target rings.",
+        prompt: "Eliminate coarse curved-path discretization overshoot so Score SDE trajectories track the score field accurately and land cleanly inside both branches.",
+        hint: "In Euler-Maruyama integration, step size is $\\Delta\\tau = 1/\\mathrm{NFE}$ and drift truncation scales with curvature times $\\Delta\\tau$: why does calming noise alone fail at tiny step budgets, and how does taking finer integration steps change Endpoint Err?",
         check: (sim, params) =>
           Number(params.nfe ?? 3) >= 12 &&
           ensureEval(sim, params).endpointError < 0.28,
@@ -791,7 +791,7 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
       takeaway:
         "Curved reverse Score SDE trajectories require many function evaluations to avoid coarse discretization overshoot.",
       whyExplanation:
-        "You just solved the **Euler-Maruyama discretization error** tradeoff on a reverse diffusion process. At tiny step counts, taking giant straight jumps along a curving Stein score field flings beads past the target modes, and random Langevin kicks amplify that miss. Increasing the step budget shrank each step size $\\Delta\\tau$, allowing trajectories to hug the curved score vectors accurately while paying the latency price of many neural network calls per action.",
+        "You just refuted the low-NFE shortcut and resolved the **Euler-Maruyama discretization error** tradeoff on a reverse diffusion process. Even with calmer noise, taking only `3` giant jumps along a sharply curving Stein score field flings beads past the target modes because local truncation error scales with path curvature times $\\Delta\\tau = 1/\\mathrm{NFE}$. Refining the integration budget shrank $\\Delta\\tau$ so trajectories tracked the curved score field cleanly, at the cost of many neural network calls per action.",
       camera: { scale: 1.14, nx: 0.52, ny: 0.50 },
       formalization: {
         label: "Formalize Reverse Score SDE",
@@ -828,8 +828,8 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
           camera: { scale: 1.12, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now compare Step 2's curved diffusion directly against straight **Conditional Flow Matching (CFM)**. Right now the solver uses **Independent** random pairing, producing tangled X-shaped paths whose opposing arrows pull beads toward the red obstacle in the middle.\n\nUse the **Batch Coupling** control to replace random pairing with optimal-transport assignment, then advance **Time Scrubber** $\\tau$ well along the transport journey to verify that the moving black beads separate cleanly around the obstacle into both target branches. You can also drag **Prior** $x_0$, **Branch A**, or **Branch B** to confirm that OT re-routes smoothly before Step 4 shrinks the step count all the way down to `1`.",
-      tryPrompt: "Switch Batch Coupling from Independent to OT Mini-Batch to remove path crossings, then scrub generative time toward the target branches to verify clean bifurcation.",
+      body: "On screen right now, **Conditional Flow Matching (CFM)** is paused early at $\\tau = 0.25$ under **Independent** random pairing, producing tangled X-shaped paths whose opposing arrows pull trajectories straight toward the red obstacle.\n\nA colleague argues that because CFM supervises straight-line interpolants, any random pairing of noise seeds and target actions still separates cleanly around the hazard once you march forward in time. Put that claim to the test: eliminate crossing training pairs and inspect the moving beads late in the transport journey to verify clean two-branch bifurcation.",
+      tryPrompt: "Falsify the random-pairing claim by eliminating crossing paths and inspecting the transport beads late in the trajectory to verify clean two-branch separation.",
       presetPatch: {
         mode: "flow",
         coupling: "independent",
@@ -847,8 +847,8 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
       usesClock: false,
       autoPlay: false,
       goal: {
-        prompt: "Eliminate X-shaped crossing paths with optimal-transport coupling and advance generative time far enough to verify clean two-branch separation.",
-        hint: "Select OT Mini-Batch in Batch Coupling so upper seeds match Branch A and lower seeds match Branch B, then slide Time Scrubber τ well past the obstacle toward 1.",
+        prompt: "Eliminate X-shaped crossing paths and inspect late-stage transport where beads clearly separate into both safe branches.",
+        hint: "Which coupling minimizes squared travel distance $W_2^2$ so upper seeds match the upper branch without crossing downward, and what region of generative time $\\tau \\in [0, 1]$ shows beads approaching the target rings?",
         check: (_sim, params) =>
           String(params.coupling ?? "independent") === "ot" &&
           Number(params.tau ?? 0.25) >= 0.7,
@@ -860,7 +860,7 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
       takeaway:
         "Mini-batch optimal transport eliminates crossing training pairs, straightening flow paths so low-NFE ODE integration stays accurate.",
       whyExplanation:
-        "You just saw how **2-Wasserstein optimal transport coupling** cures crossing-path cancellation in Conditional Flow Matching. Under independent pairing, top-to-bottom and bottom-to-top training segments intersect near the center, forcing the marginal velocity field to average opposing vectors into the obstacle. Solving mini-batch OT pairs nearest seeds and targets first, straightening trajectories so beads glide cleanly around the hazard in far fewer steps than Score SDE.",
+        "You just refuted the random-pairing claim and saw how **2-Wasserstein optimal transport coupling** cures crossing-path cancellation in Conditional Flow Matching. Under independent pairing, top-to-bottom and bottom-to-top training segments intersect near the center, forcing the marginal velocity field to average opposing vectors into the obstacle. Solving mini-batch OT pairs nearest seeds and targets first, straightening trajectories so beads glide cleanly around the hazard in far fewer steps than Score SDE.",
       camera: { scale: 1.12, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize Conditional Flow Matching",
@@ -897,8 +897,8 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now test **1-Step Gaussian-Parzen Drifting** at `NFE = 1` (green paths), where peer repulsion keeps single-step particles spread smoothly across both target manifolds instead of collapsing onto memorized training dots. Right now, a narrow kernel width packs particles tightly near each ring center, leaving within-branch spread $\\sigma_{\\mathrm{intra}}$ small.\n\nWhile staying in **1-Step Drift** mode, broaden the target neighborhood spread until generated samples fan out broadly across both green Branch A and blue Branch B. Watch within-branch diversity $\\sigma_{\\mathrm{intra}}$ and effective peer count $B_{\\mathrm{eff}}(\\sigma)$ expand safely inside both rings without touching the obstacle, showing how `100 Hz` robotics action heads achieve both speed and diversity.",
-      tryPrompt: "In 1-Step Drift mode, broaden the Gaussian-Parzen branch spread so single-step samples disperse across each target ring instead of clustering at its center.",
+      body: "On screen right now, **1-Step Gaussian-Parzen Drifting** (`NFE = 1`, green paths) clears the obstacle in a single network evaluation, yet a narrow kernel packs particles tightly near each ring center, leaving within-branch spread $\\sigma_{\\mathrm{intra}}$ and effective peer count $B_{\\mathrm{eff}}(\\sigma)$ small.\n\nA reviewer argues that any single-step generator collapses onto narrow point prototypes and cannot fill a broad continuous action manifold without switching back to a multi-step ODE. Staying at `NFE = 1`, test whether adjusting the Gaussian-Parzen kernel scale lets single-step samples disperse broadly across both safe target rings without colliding with the obstacle.",
+      tryPrompt: "Falsify the point-collapse claim at `NFE = 1` by finding a kernel regime where single-step samples disperse broadly across both target rings.",
       presetPatch: {
         mode: "meanflow",
         coupling: "ot",
@@ -916,8 +916,8 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
       usesClock: true,
       autoPlay: true,
       goal: {
-        prompt: "Keep 1-Step Drift active and strengthen neighborhood peer repulsion so single-step samples achieve broad within-branch manifold diversity.",
-        hint: "Stay on Transport Solver = 1-Step Drift and widen the Branch Spread slider until σ_intra and B_eff(σ) expand cleanly across both target rings.",
+        prompt: "Keep single-step drifting (`NFE = 1`) active while expanding within-branch manifold diversity $\\sigma_{\\mathrm{intra}}$ and effective peer count $B_{\\mathrm{eff}}(\\sigma)$ across both rings.",
+        hint: "In Gaussian-Parzen equilibrium drifting, how does changing kernel bandwidth $\\sigma_1$ shift the balance between peer repulsion and tight center attraction inside $B_{\\mathrm{eff}}(\\sigma)$?",
         check: (_sim, params) =>
           String(params.mode ?? "meanflow") === "meanflow" &&
           Number(params.modeSigma ?? 0.08) >= 0.18,
@@ -931,7 +931,7 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
       takeaway:
         "Gaussian-Parzen drifting balances attraction and repulsion to preserve multimodal diversity in a single network evaluation.",
       whyExplanation:
-        "You just tuned the attraction-versus-repulsion kernel bandwidth in **1-Step Equilibrium Drifting**. Expanding the Gaussian-Parzen width strengthened peer repulsion relative to tight center attraction, lifting both within-branch spread $\\sigma_{\\mathrm{intra}}$ and effective kernel batch size $B_{\\mathrm{eff}}(\\sigma)$. That balance lets real-time `100 Hz` robot policies generate diverse, obstacle-free actions in one pass (`NFE = 1`) without memorizing discrete training points.",
+        "You just refuted the point-collapse claim by tuning the attraction-versus-repulsion kernel bandwidth in **1-Step Equilibrium Drifting**. Broadening the Gaussian-Parzen width $\\sigma_1$ strengthened peer repulsion relative to tight center attraction, lifting both within-branch spread $\\sigma_{\\mathrm{intra}}$ and effective kernel batch size $B_{\\mathrm{eff}}(\\sigma)$. That balance lets real-time `100 Hz` robot policies generate diverse, obstacle-free actions in one pass (`NFE = 1`) without memorizing discrete training points.",
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize Equilibrium Drifting & B_eff(σ)",
@@ -947,17 +947,17 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
       id: "quiz-02-mse-geometry",
       title: "Geometry of Squared-Error Collapse",
       question:
-        "Suppose a robotic arm sees two valid grasp trajectories symmetrically placed at $+y$ and $-y$ around a glass vase at $y = 0$. Why does spreading the two safe demonstrations farther apart never rescue an MSE-trained policy?",
+        "A robotic arm sees two valid grasp trajectories symmetrically placed at $+y$ and $-y$ around a glass vase at $y = 0$. A teammate proposes pushing the two demonstration branches twice as far apart (`±2y`) so an MSE policy can distinguish them. Why does this fix fail?",
       options: [
-        "MSE minimizes error only against Branch A and completely ignores demonstrations from Branch B.",
-        "The conditional mean $\\frac{1}{2}(\\mu_A + \\mu_B)$ remains locked at $y = 0$, steering straight through the vase.",
-        "MSE injects random Langevin noise kicks that push every trajectory sideways into the obstacle.",
-        "Separating the modes forces the network to increase its NFE count until latency expires."
+        "MSE fits only Branch A and ignores demonstrations from Branch B once separation exceeds the obstacle radius.",
+        "By symmetry, the L2 conditional mean $\\frac{1}{2}(\\mu_A + \\mu_B)$ remains locked at $y = 0$, steering straight through the vase at any separation.",
+        "Widening the gap injects larger stochastic Langevin kicks that push paths sideways into the vase.",
+        "Separating the modes forces MSE regression to double its ODE step count until control latency expires."
       ],
       correctIndex: 1,
-      hint: "Compute the average of `(+0.6)` and `(-0.6)`, then compute the average of `(+2.0)` and `(-2.0)`.",
+      hint: "What is the average of `+0.6` and `-0.6` versus `+2.0` and `-2.0`, and where does that midpoint land relative to the glass vase?",
       explanation:
-        "By symmetry, the L2 minimizer is always the posterior expectation $\\mathbb{E}[x_1 \\mid x_0] = \\frac{1}{2}(\\mu_A + \\mu_B) = 0$. Pushing the two safe modes farther apart leaves their midpoint trapped inside the hazard.",
+        "By symmetry, the Bayes-optimal L2 minimizer is always the conditional expectation $\\mathbb{E}[x_1 \\mid x_0] = \\frac{1}{2}(\\mu_A + \\mu_B) = 0$. Spreading the two valid modes farther apart increases conditional variance without ever moving their midpoint out of the hazard.",
       presetPatch: {
         mode: "mse",
         coupling: "ot",
@@ -973,19 +973,19 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
     },
     {
       id: "quiz-02-score-sde-nfe",
-      title: "Discretization Error in Score SDEs",
+      title: "Discretization Error in Low-NFE Score SDEs",
       question:
-        "An engineer deploys a curved **Score SDE** policy on a drone and tries to speed it up by slashing the step count down to `NFE = 3`. What failure appears on the trajectories?",
+        "To meet a `50 Hz` drone control budget, an engineer slashes a curved **Score SDE** policy from `NFE = 16` down to `NFE = 3`, arguing that landing accuracy should stay intact because the learned Stein score weights did not change. What is the flaw in this argument?",
       options: [
-        "Coarse discrete jumps cannot follow the curved Stein score and stochastic kicks, so paths overshoot the target branches and raise endpoint error.",
-        "The Score SDE automatically simplifies into a 1-step Equilibrium Drifting jump with zero error.",
-        "Lowering NFE increases total inference latency by a factor of ten because each step becomes implicit.",
-        "All particles collapse exclusively into Branch A and completely drop Branch B."
+        "Coarse Euler-Maruyama increments ($\\Delta\\tau = 1/3$) overshoot strongly curved score trajectories and amplify stochastic kick variance, inflating Endpoint Err.",
+        "Cutting NFE converts the Score SDE into a 1-step Equilibrium Drifting jump with zero discretization error.",
+        "Lowering NFE increases wall-clock latency because each remaining step must invert a global Hessian matrix.",
+        "Smaller NFE exclusively drops Branch B while landing `100%` of trajectories accurately on Branch A."
       ],
       correctIndex: 0,
-      hint: "Picture driving along a sharp hairpin bend while only steering three times across the entire curve.",
+      hint: "Even if the true score field $\\nabla_x\\log p_t(x)$ is exact, how does Euler-Maruyama truncation error scale when step size $\\Delta\\tau = 1/\\mathrm{NFE}$ grows by more than `5x` along a curved path?",
       explanation:
-        "With very few Euler-Maruyama steps, large discrete increments overshoot curved reverse diffusion drift and fail to average out Langevin noise kicks, inflating Endpoint Err. Restoring accuracy requires higher NFE or straighter flow trajectories.",
+        "Exact score weights do not eliminate numerical integration error. With only `3` Euler-Maruyama steps, large $\\Delta\\tau$ increments overshoot curved reverse-diffusion drift (error $\\propto \\|\\dot{v}\\|\\Delta\\tau$) and leave Brownian kicks poorly averaged ($O(\\sqrt{\\Delta\\tau})$), inflating Endpoint Err.",
       presetPatch: {
         mode: "sde",
         coupling: "ot",
@@ -1003,17 +1003,17 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
       id: "quiz-02-ot-coupling",
       title: "Why Mini-Batch OT Straightens Flows",
       question:
-        "In **Conditional Flow Matching**, what specific training failure does **Mini-Batch Optimal Transport (OT)** eliminate compared to **Independent** random pairing?",
+        "In **Conditional Flow Matching**, both **Independent** random pairing and **Mini-Batch Optimal Transport (OT)** supervise straight conditional segments $(1-\\tau)x_0 + \\tau x_1$. Why does OT pairing still yield dramatically straighter, collision-free ODE paths?",
       options: [
-        "It adds extra Gaussian diffusion noise at every step so particles shake loose from obstacles.",
-        "It prunes away Branch B during training so the velocity field only needs to learn one unimodal path.",
-        "It pairs nearby noise and target samples to eliminate X-shaped path crossings whose opposing velocities average together in the middle.",
-        "It replaces the deterministic ODE with a 100-step stochastic Langevin sampler."
+        "OT pairing adds extra Langevin diffusion noise at $\\tau = 0.5$ to shake trajectories away from obstacles.",
+        "OT pairing drops half the training demonstrations so the velocity field only models a single unimodal target.",
+        "OT pairing minimizes squared travel distance $W_2^2$ to eliminate X-shaped segment crossings whose opposing velocities otherwise average toward the obstacle.",
+        "OT pairing replaces the first-order ODE with a `100`-step stochastic reverse SDE."
       ],
       correctIndex: 2,
-      hint: "Think about what the average velocity vector equals at a point where a downward-sloping training line crosses an upward-sloping training line.",
+      hint: "At a point where a downward-sloping training segment crosses an upward-sloping training segment, what does the marginal velocity field average those two opposite vectors to?",
       explanation:
-        "Random independent pairing links upper seeds to lower targets and vice versa. Wherever those straight segments cross, the marginal velocity averages opposite directions and slows or bends toward the obstacle. Mini-batch 2-Wasserstein OT eliminates crossings so trajectories stay straight.",
+        "Random independent pairing matches upper seeds to lower targets and lower seeds to upper targets. Where those straight segments intersect, the marginal velocity field averages opposing directions, bending paths toward the central hazard. Minimizing $W_2^2$ removes crossings so flows stay straight and low-NFE accurate.",
       presetPatch: {
         mode: "flow",
         coupling: "ot",
@@ -1029,19 +1029,19 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
     },
     {
       id: "quiz-02-drifting-repulsion",
-      title: "Attraction vs. Repulsion in 1-Step Drifting",
+      title: "Removing Peer Repulsion in 1-Step Drifting",
       question:
-        "In **1-Step Gaussian-Parzen Drifting**, why is the negative **peer repulsion** term essential alongside positive attraction toward real training samples?",
+        "Suppose you delete the negative **peer repulsion** term ($-\\sum_k w_k^- y_k^-$) from **1-Step Gaussian-Parzen Drifting** so generated samples feel only positive attraction toward training data. What happens to within-branch diversity $\\sigma_{\\mathrm{intra}}$?",
       options: [
-        "It pulls every generated particle onto the single closest training point to minimize squared error.",
-        "It forces the model to run at least 16 ODE integration steps before outputting an action.",
-        "It steers trajectories straight through the center of the obstacle to shorten path length.",
-        "It pushes generated peers apart so samples cover each branch's continuous manifold instead of collapsing onto memorized dots."
+        "Within-branch diversity doubles because samples stop interfering with one another.",
+        "The generator automatically reverts to a `16`-step Probability Flow ODE.",
+        "Trajectories divert straight through the obstacle center just like MSE regression.",
+        "Generated samples collapse onto tight memorized data centers, shrinking $\\sigma_{\\mathrm{intra}}$ and destroying continuous manifold coverage."
       ],
       correctIndex: 3,
-      hint: "Imagine what happens if particles only feel attraction toward data centers with zero force keeping them from piling onto the exact same spot.",
+      hint: "Without any outward force keeping generated peers apart, where does pure attraction toward local data averages pull every particle inside a branch?",
       explanation:
-        "Equilibrium drifting sets drift velocity to data attraction ($w^+$) minus peer repulsion ($w^-$). When the generated cloud matches the full target distribution, attraction and repulsion balance cleanly at zero drift, preserving continuous within-branch diversity $\\sigma_{\\mathrm{intra}}$ in one step.",
+        "Equilibrium drifting achieves distributional balance $\\mathbf{V}_\\sigma(x) = 0$ at $q = p$ specifically because positive data attraction ($w^+$) is countered by negative peer repulsion ($w^-$). Removing repulsion collapses particles onto local mode peaks or memorized training points, crushing $\\sigma_{\\mathrm{intra}}$.",
       presetPatch: {
         mode: "meanflow",
         coupling: "ot",
@@ -1059,17 +1059,17 @@ export const lab02FlowMatching: LabDefinition<Lab02Sim> = {
       id: "quiz-02-robotics-latency",
       title: "Choosing a Solver for Real-Time Control",
       question:
-        "A manipulation controller must generate multimodal obstacle-avoiding action chunks at `50-100 Hz` on an onboard robot GPU. Which progression orders these methods from worst-suited to best-suited for fast multimodal control?",
+        "A manipulation controller must generate multimodal obstacle-avoiding action chunks at `50-100 Hz` on an onboard robot GPU. Which progression orders these methods from worst-suited to best-suited when both safety and millisecond latency bind?",
       options: [
-        "MSE (crashes in middle) -> high-NFE Score SDE (safe but slow) -> OT Flow / 1-Step Drifting (fast and multimodal).",
-        "1-Step Drifting -> OT Flow -> MSE (safest around centered obstacles).",
-        "High-NFE Score SDE -> MSE (fastest and obstacle-free) -> OT Flow.",
-        "All four solvers generate identical paths and identical runtime latency on bimodal targets."
+        "MSE (averages into hazard) -> high-NFE Score SDE (multimodal but slow) -> OT Flow / 1-Step Drifting (multimodal at low or single NFE).",
+        "1-Step Drifting -> OT Flow -> MSE (fastest and safest around centered obstacles).",
+        "High-NFE Score SDE -> MSE (single-step and collision-free) -> OT Flow.",
+        "All four solvers produce identical trajectories and identical runtime latency once trained on bimodal data."
       ],
       correctIndex: 0,
-      hint: "Weigh both constraints simultaneously: avoiding multimodal averaging crashes AND keeping NFE small enough for real-time control rates.",
+      hint: "Which solver fails on safety regardless of speed, which succeeds on safety only by burning many network calls, and which preserves both branches at low or single NFE?",
       explanation:
-        "MSE fails completely on multimodal obstacle avoidance by averaging valid branches into a collision. Score SDEs recover both branches but require many NFEs along curved paths. OT Flow Matching cuts steps dramatically via straight paths, and 1-Step Drifting reaches `NFE = 1` for tight real-time budgets.",
+        "MSE fails completely on multimodal obstacle avoidance by averaging safe branches into a collision. Score SDEs recover both branches but burn many NFEs along curved paths. OT Flow Matching cuts steps sharply via straight paths, and 1-Step Drifting reaches `NFE = 1` for tight real-time control budgets.",
       presetPatch: {
         mode: "flow",
         coupling: "ot",

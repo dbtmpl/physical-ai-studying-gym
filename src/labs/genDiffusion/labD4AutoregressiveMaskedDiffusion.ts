@@ -382,7 +382,7 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
       id: "intro-1",
       kicker: "Foundations",
       title: "Parallel Discrete Tokens & Phase-Mismatch Seams",
-      body: "Imagine assembling a 12-piece interlocking mosaic strip with a partner. If you place pieces strictly one by one from left to right, the pattern always aligns, yet finishing a long strip takes forever. If instead two people fill opposite ends at the same time without talking, their tiles collide awkwardly in the middle. Discrete sequence models in language and robotics face that exact speed-versus-consistency puzzle across $L = 12$ symbols.\n\nHere, a valid sequence obeys a simple 4-beat cyclic rule, $x_{i+1} = (x_i + 1) \\bmod 4$, stepping around $0 \\to 1 \\to 2 \\to 3 \\to 0$ starting from fixed anchor $x_0 = 0$. On the left (top on mobile), you see the grammar box, the active `Random` decoding mode, a bar chart of masked fraction (purple) with step confidence (blue dots), and a bottom step slider. On the right (bottom on mobile), snapshot rows `S0` through `S6` show grey masked blanks (`-`) revealing into colored tokens `0..3`. Thin red vertical bars flag **phase-mismatch seams** wherever two independently guessed islands clash. Next, we compare this parallel guesser against classic left-to-right decoding.",
+      body: "Imagine two people assembling opposite ends of an interlocking 12-tile mosaic without speaking until their halves clash in the middle. Discrete sequence models in language and robotics face that exact speed-versus-coherence dilemma: sampling $L = 12$ tokens strictly left to right guarantees consistency at linear latency, whereas sampling disconnected positions independently in parallel ignores conditional dependencies.\n\nHere, every valid strip follows the 4-beat cyclic grammar $x_{i+1} = (x_i + 1) \\bmod 4$ stepping through $0 \\to 1 \\to 2 \\to 3 \\to 0$ from anchor $x_0 = 0$. On the left, purple bars track masked fraction alongside blue per-step confidence dots under `Random` decoding. On the right, snapshot rows `S0` through `S6` show grey masked blanks (`-`) revealing into colored tokens `0..3`, while thin red vertical bars mark **phase-mismatch seams** wherever independently guessed islands clash (a parallel factorization artifact). Next, we compare against classic causal decoding.",
       callout: "Two unmasked token islands with conflicting cyclic offsets collide at a red phase-mismatch seam when they meet.",
       presetPatch: { view: "unmask", mode: "masked_random", unmaskSteps: 6, temp: 0.9 }
     },
@@ -390,7 +390,7 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
       id: "intro-2",
       kicker: "Autoregressive Baseline",
       title: "Causal Factorization and Sequential Latency",
-      body: "Slide 1 showed how filling disconnected slots in parallel creates red clash seams. Standard large language models avoid seams completely with **Causal Autoregressive (AR)** decoding, which splits the joint probability of $L$ tokens into a chain of one-step predictions: $P(x_1, \\dots, x_L) = \\prod_i P(x_i \\mid x_{<i})$. Each new token $x_i$ reads all earlier tokens $x_{<i}$ before choosing its symbol, marching strictly left to right from anchor $x_0$.\n\nWhy does AR produce spotless `100%` valid sequences on screen? Because every new blank always touches an already revealed left neighbor, so uncertainty collapses and zero red seams ever appear. Unlike the continuous vector flows in [Lab D.3](#lab=score-sdes-probability-flow-cfg-dit), discrete AR never needs continuous noise schedules. The catch is linear latency: filling 11 blanks after $x_0$ demands 11 sequential forward passes, or $\\mathcal{O}(L)$ **Number of Function Evaluations (NFE)**, which bottlenecks long video, audio, or multi-step robot action sequences. Next, we see how discrete diffusion breaks that one-token-per-pass lock.",
+      body: "Slide 1 showed how filling disconnected slots in parallel creates red clash seams. Standard large language models avoid seams completely with **Causal Autoregressive (AR)** decoding, which factors the joint probability of $L$ tokens via the chain rule: $P(x_1, \\dots, x_L) = \\prod_i P(x_i \\mid x_{<i})$. Each new token $x_i$ conditions on all earlier tokens $x_{<i}$, marching strictly left to right from anchor $x_0$.\n\nWhy does AR hit spotless `100%` grammar validity on screen? Every newly revealed blank touches an already revealed left neighbor, collapsing cyclic uncertainty so zero red seams ever appear. Unlike the continuous vector flows in [Lab D.3](#lab=score-sdes-probability-flow-cfg-dit), discrete AR needs no continuous noise schedule. Its catch is linear latency: filling 11 blanks after $x_0$ demands `11` sequential forward passes, or $\\mathcal{O}(L)$ **Number of Function Evaluations (NFE)**, bottlenecking long video or robot action streams. Next, discrete diffusion breaks that one-token-per-pass lock.",
       callout: "Causal left-to-right decoding guarantees zero seams at the cost of O(L) sequential forward passes.",
       presetPatch: { view: "unmask", mode: "ar", unmaskSteps: 12 }
     },
@@ -398,7 +398,7 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
       id: "intro-3",
       kicker: "Masked Diffusion",
       title: "Absorbing-State MDLM Dynamics",
-      body: "Slide 2 showed that causal AR guarantees zero seams yet scales linearly with sequence length $L$. Could we bring parallel diffusion from [Lab D.3](#lab=score-sdes-probability-flow-cfg-dit) into discrete symbols? Continuous diffusion adds Gaussian static to vectors, yet discrete token IDs have no meaningful halfway point between token `1` and token `2`. **Masked Discrete Diffusion Language Models (MDLM)** solve that problem with an **absorbing `[MASK]` state** (drawn as grey `-` cells on screen).\n\nIn the forward corruption direction, tokens randomly flip into `[MASK]` and stay blank once masked, just like ink blotting out words on a page. Starting from anchor $x_0$ at row `S0`, each reverse denoising pass feeds the partially unmasked sequence through a bidirectional Transformer that predicts categorical probabilities for every remaining blank simultaneously. That allows MDLM to unmask multiple tokens in parallel inside a fixed budget smaller than $L$, trading strict left-to-right ordering for much lower latency. Next, we discover why *which* blanks you unmask first makes all the difference.",
+      body: "Slide 2 showed that causal AR guarantees zero seams yet scales linearly with sequence length $L$. Continuous diffusion ([Lab D.3](#lab=score-sdes-probability-flow-cfg-dit)) adds Gaussian noise to vectors, yet discrete token IDs have no meaningful midpoint between symbol `1` and symbol `2`. **Masked Discrete Diffusion Language Models (MDLM)** resolve this with an **absorbing `[MASK]` state** (drawn as grey `-` cells on screen).\n\nIn the forward corruption process, tokens flip independently into `[MASK]` and remain blank once masked, like ink blotting out words on a page. Starting from anchor $x_0$ at row `S0`, each reverse denoising pass feeds the partially unmasked strip through a bidirectional Transformer predicting categorical probabilities for every remaining blank simultaneously. That allows MDLM to unmask multiple tokens per pass inside a budget $S \\ll L$, cutting latency sharply. Next, we see why *which* blanks you unmask first governs coherence.",
       callout: "Replacing Gaussian noise with an absorbing [MASK] state enables parallel multi-token decoding in discrete spaces.",
       presetPatch: { view: "unmask", mode: "masked_random", unmaskSteps: 6 }
     },
@@ -406,7 +406,7 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
       id: "intro-4",
       kicker: "Decoding Strategies",
       title: "Random Seams vs Confident Propagation",
-      body: "Slide 3 unlocked parallel multi-token unmasking, yet `Random` mode still leaves red phase-mismatch seams. Why? Look closely at an isolated blank sitting far away from anchor $x_0$: because neither neighbor is revealed yet, all four symbols `{0, 1, 2, 3}` look equally plausible. That flat distribution carries maximum **Shannon entropy** (maximum uncertainty, see [Lab M.1](#lab=bayes-decision-kl-divergence)), so random unmasking rolls a blind four-sided die and plants an island with the wrong cyclic phase.\n\n**Confident unmasking** fixes this by scoring every blank slot's top-token probability and revealing the lowest-entropy (highest-confidence) slots first. Because blanks touching known tokens know their exact cyclic successor, confidence grows outward in a coherent wave from known anchors! At `6` passes (`S0` to `S6`) on screen, `Confident` cuts NFE nearly in half compared to AR while outperforming `Random` (`73%` valid vs `64%`), and hits `100%` validity whenever enough neighbor propagation passes are given. Next, we ask how continuous images and robot motions turn into discrete tokens in the first place.",
+      body: "Slide 3 unlocked parallel multi-token unmasking, yet `Random` mode still leaves red phase-mismatch seams. Consider an isolated blank far from anchor $x_0$: with neither neighbor revealed, all four symbols `{0, 1, 2, 3}` are equally plausible, carrying maximum **Shannon entropy** ($\\ln 4 \\approx 1.39$ nats; see [Lab M.1](#lab=bayes-decision-kl-divergence)). Random unmasking rolls a blind four-sided die there and plants an island with the wrong cyclic phase.\n\n**Confident unmasking** scores each blank's top-token probability $\\max_v p_\\theta(v \\mid x_t)$ and reveals the lowest-entropy (highest-confidence) slots first. Because blanks adjacent to known tokens know their exact cyclic successor, confidence spreads outward in a coherent wavefront from anchored context. At `6` passes on screen, `Confident` cuts NFE nearly in half versus AR while beating `Random` (`73%` vs `64%`), and hits `100%` whenever frontier propagation keeps pace. Next, we ask how continuous perception turns into discrete tokens.",
       callout: "Confidence-guided unmasking expands outward from known neighbors to avoid blind isolated phase guesses.",
       presetPatch: { view: "unmask", mode: "masked_confident", unmaskSteps: 6 }
     },
@@ -414,7 +414,7 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
       id: "intro-5",
       kicker: "Vector Quantization",
       title: "VQ-VAE Codebook Collapse and Perplexity",
-      body: "Slides 1 through 4 assumed our world already came as neat discrete tokens `0, 1, 2, 3`, whereas real camera frames and robot joint angles start as continuous vectors. A **Vector-Quantized Variational Autoencoder (VQ-VAE)** bridges continuous perception to discrete diffusion by snapping each continuous encoder vector $z(x)$ (blue dots on the right) onto its nearest neighbor among $K = 8$ learnable purple **codebook centroids** $e_k$. Because nearest-neighbor lookup is a flat staircase with zero slope, training uses the **straight-through estimator** to copy gradients directly from $e_k$ back to $z(x)$.\n\nA classic training failure lurks here: any centroid initialized far from data wins zero points, gets zero gradients, and freezes forever (**codebook collapse**, an optimization artifact that shrinks the effective vocabulary). We monitor vocabulary health using **codebook perplexity** $\\exp(H[p])$, where $H[p]$ is assignment entropy: `8.0` means all 8 symbols share usage equally, while `1.0` means complete collapse onto one symbol. Notice on screen how healthy stabilization spreads purple squares across all three blue clusters (connects to [Lab M.1](#lab=bayes-decision-kl-divergence) and [Lab 4.7](#lab=genie-lam-cosmos-jepa-internals)). Next, you take the controls starting with masked decoding.",
+      body: "Slides 1 through 4 assumed neat discrete symbols `{0, 1, 2, 3}`, whereas camera frames and robot joint angles start as continuous vectors. A **Vector-Quantized Variational Autoencoder (VQ-VAE)** maps continuous encoder vectors $z(x)$ (blue dots on the right) onto their nearest neighbor among $K = 8$ learnable purple **codebook centroids** $e_k$. Because nearest-neighbor lookup has zero slope almost everywhere, backpropagation uses the **straight-through estimator** to copy gradients from $e_k$ directly back to $z(x)$.\n\nWithout stabilization, any centroid initialized away from data wins zero points, gets zero gradients, and freezes (**codebook collapse**, an optimization artifact that shrinks vocabulary capacity). We measure vocabulary health via **codebook perplexity** $\\exp(H[p])$, where $H[p]$ is assignment entropy: `8.0` means all 8 symbols share usage equally, while `1.0` means collapse onto one code. On screen, healthy stabilization spreads purple centroids across all three blue clusters (`Perplexity = 6.65`, linked to [Lab M.1](#lab=bayes-decision-kl-divergence) and [Lab 4.7](#lab=genie-lam-cosmos-jepa-internals)). Next, you take the controls.",
       callout: "Healthy codebooks keep all 8 discrete symbols active so downstream discrete diffusion retains full expressive capacity.",
       presetPatch: { view: "vq", commitmentBeta: 0.25, useEma: true, deadReset: true, vqSteps: 25 }
     }
@@ -424,15 +424,15 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
     {
       id: "step-1",
       title: "From Random Seams to Confident MDLM",
-      body: "Let us test the phase-collision puzzle from Slides 1 and 4 directly on the live snapshot grid. Every valid strip must follow the 4-beat cyclic clock $x_{i+1} = (x_i + 1) \\bmod 4$ outward from anchor $x_0$. On the right, rows `S0` through `S11` currently run in `Random` unmasking mode, leaving red vertical seam bars and holding `Grammar Valid` down at `64%` even with `11` passes available.\n\nWhy do seams survive even when plenty of passes are allowed? Because `Random` ignores predictive uncertainty and unmasks isolated cells far from $x_0$, forcing blind guesses that later collide when islands merge. Switch to uncertainty-aware unmasking while keeping the step budget intact so each pass picks the highest-confidence blank adjacent to known context, removing every red seam and lifting `Grammar Valid` to `100%`.",
-      tryPrompt: "Switch from blind random unmasking to uncertainty-aware unmasking so context propagates coherently from the anchor and Grammar Valid reaches 100%.",
+      body: "Slides 1 and 4 introduced the 4-beat cyclic grammar $x_{i+1} = (x_i + 1) \\bmod 4$ on an $L = 12$ strip starting from anchor $x_0 = 0$. On screen, `Random` unmasking currently runs with `11` full passes (`S0` through `S11`), one pass for every blank slot, yet red phase-mismatch seams still litter the strip and hold `Grammar Valid` down at `64%`.\n\nSeeing seams persist even at `11` passes, a student concludes that red phase collisions are an unavoidable flaw of bidirectional masked diffusion unless you revert to strictly causal left-to-right AR decoding. Falsify that claim using a non-causal masked decoding strategy that removes every red seam and lifts `Grammar Valid` to `100%`.",
+      tryPrompt: "Falsify the claim that bidirectional masked diffusion cannot eliminate phase seams, reaching 100% Grammar Valid without reverting to Causal AR.",
       presetPatch: { view: "unmask", mode: "masked_random", unmaskSteps: 11, temp: 0.9 },
       visibleControls: ["mode", "unmaskSteps"],
       visibleLayers: ["unmask"],
       focusHandles: ["d4-handle"],
       goal: {
-        prompt: "Eliminate every red phase-mismatch seam using uncertainty-guided unmasking so Grammar Valid reaches 100%.",
-        hint: "Change Mode from Random to Confident so the model unmasks low-entropy neighbor-anchored positions instead of isolated blanks.",
+        prompt: "Eliminate every red phase-mismatch seam with non-causal masked diffusion to reach 100% Grammar Valid.",
+        hint: "Why does an isolated blank far from $x_0$ carry uniform `0.25` uncertainty while a blank touching a revealed token carries peaked probability, and which masked decoding strategy exploits that difference?",
         check: (sim: LabD4Sim) => {
           const res = computeArVsMaskedDiffusion({ lengthL: sim.lengthL, unmaskSteps: sim.unmaskSteps, temp: sim.temp, mode: sim.mode });
           return sim.view === "unmask" && sim.mode === "masked_confident" && res.grammarValidity === 1.0;
@@ -445,19 +445,19 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
         insight: "Confidence-guided unmasking prevents cyclic phase collisions by growing outward from anchors."
       },
       microCheck: {
-        question: "Under the cyclic mod-4 grammar starting from anchor $x_0 = 0$, why does `Random` unmasking still produce red phase-mismatch seams even when given `11` denoising steps?",
+        question: "In the cyclic mod-4 grammar from anchor $x_0 = 0$, an isolated `[MASK]` cell at index 7 has entropy $\\ln 4 \\approx 1.39$ nats whereas an anchored blank at index 1 has entropy near `0` nats. Why does `Random` unmasking still fail with `11` passes?",
         options: [
-          "Random mode always decodes strictly left to right from index 0, causing drift.",
-          "Random mode unmasks isolated blanks that lack unmasked neighbors and therefore hold flat uniform uncertainty across `{0, 1, 2, 3}`, planting conflicting phase islands that clash when they meet.",
-          "Random mode leaves anchor token $x_0$ permanently masked until the final step.",
-          "Random mode converts discrete tokens into continuous Gaussian noise."
+          "Random unmasking resets anchor token $x_0$ to a random value on each pass.",
+          "Random unmasking selects isolated high-entropy slots before neighbor context arrives, committing to arbitrary cyclic phases that later clash at red seams when islands merge.",
+          "Random unmasking decodes strictly left to right but uses an overly high softmax temperature.",
+          "Eleven passes is mathematically insufficient to reveal `11` blanks in a length-12 sequence."
         ],
         correctIndex: 1,
-        hint: "Ask what information an isolated `[MASK]` cell far from $x_0$ has when asked to pick among `0, 1, 2, 3`.",
-        explanation: "An isolated blank with masked neighbors on both sides has uniform `0.25` probability across all four values. Guessing blindly creates misaligned cyclic islands that collide at seams when they eventually touch."
+        hint: "When index 7 commits to a random phase before indices 1 through 6 are revealed, what happens once the anchored wave from $x_0$ reaches index 7?",
+        explanation: "An isolated blank with masked neighbors has uniform `0.25` probability across `{0, 1, 2, 3}`. Guessing blindly plants an incompatible cyclic offset that creates a phase-mismatch seam when the anchored wavefront reaches it."
       },
       takeaway: "Confidence-guided unmasking expands context coherently from known anchors, eliminating blind phase collisions.",
-      whyExplanation: "You just replaced blind island guessing with coherent anchor propagation. Blanks adjacent to an already revealed symbol have peaked, low-entropy distributions (`0.92` confidence) instead of a flat four-way guess (`0.25`), so selecting the most confident slot grows one unified wave outward from $x_0$ and wipes out every red seam.",
+      whyExplanation: "You just disproved the claim that bidirectional masked diffusion must suffer seams. Choosing the lowest-entropy slot at each pass (`Confident` mode) automatically selects the blank touching the already revealed prefix (`0.92` confidence vs `0.25` on isolated slots), propagating one coherent wavefront outward from $x_0$ to hit `100%` `Grammar Valid`. The honest tradeoff is that greedy confidence ordering biases exact ancestral sampling slightly in exchange for dramatically lower conditional total correlation.",
       formalization: {
         formula: "i^* = \\arg\\max_{i \\in \\mathcal{M}} \\text{Conf}(x_i \\mid x_{\\backslash \\mathcal{M}}), \\quad x_{i+1} = (x_i + 1) \\bmod 4",
         citations: ["sahoo2024mdlm"]
@@ -466,8 +466,8 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
     {
       id: "step-2",
       title: "Comparing Causal AR and Masked Diffusion",
-      body: "Step 1 showed how `Confident` MDLM matches `100%` validity when given one pass per blank. Now look at the baseline on screen: `Causal AR` starts with `11` sequential passes (`S0` through `S11`) to fill 11 blanks after $x_0$. Although causal decoding always hits `100%` validity, running one full Transformer forward pass per token scales latency linearly as $\\mathcal{O}(L)$, becoming sluggish on long token streams.\n\n**Masked Discrete Diffusion** breaks that one-token-per-pass bottleneck by revealing multiple blanks simultaneously on every pass. Switch away from sequential causal decoding to confidence-guided parallel unmasking and compress the step budget down to at most half the sequence length so multiple slots resolve per row, shrinking the right snapshot table vertically while revealing the real-world tradeoff between speed and occasional seams.",
-      tryPrompt: "Leave sequential Causal AR behind by switching to Confident parallel unmasking and compressing the pass budget to at most half the sequence length.",
+      body: "Step 1 showed `Confident` MDLM matching `100%` validity at `11` passes. On screen, the baseline now runs `Causal AR`, needing `11` sequential forward passes (`NFE Steps = 11`) to reveal 11 blanks with spotless `100%` `Grammar Valid`. Because AR decodes strictly one symbol per pass, latency scales linearly as $\\mathcal{O}(L)$.\n\nA systems engineer must cut neural forward passes by roughly half for this $L = 12$ strip while keeping confidence-guided ordering, and predicts that parallel confident decoding will preserve `100%` zero-seam validity even when revealing multiple blanks per pass. Test that prediction by entering the sub-half-length parallel confident regime and inspecting both NFE savings and `Grammar Valid`.",
+      tryPrompt: "Test whether parallel confidence-guided decoding can cut NFE to at most half the sequence length while keeping 100% zero-seam validity.",
       presetPatch: { view: "unmask", mode: "ar", unmaskSteps: 11, temp: 0.9 },
       visibleControls: ["mode", "unmaskSteps"],
       visibleLayers: ["unmask"],
@@ -477,13 +477,13 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
           id: "bridge-2",
           kicker: "Parallel Decoding",
           title: "Decoupling Sequence Length from Inference Steps",
-          body: "If Causal AR already guarantees `100%` grammar validity with zero red seams, why bother building Masked Discrete Diffusion at all? Because AR must run one sequential neural forward pass for every single generated symbol, tying inference latency and NFE count linearly to sequence length $L$.\n\nParallel masked diffusion decouples step count from sequence length by unmasking several high-confidence positions inside every single forward pass. That cuts total NFE sharply on long sequences, though pushing parallelism too aggressively can force an isolated low-confidence slot to reveal early and introduce a seam. Next, compress the pass budget directly to observe both the speedup and the tradeoff.",
-          callout: "Watch the snapshot table shrink vertically as parallel passes reveal multiple tokens per forward step."
+          body: "If Causal AR already guarantees `100%` grammar validity with zero red seams, why bother building Masked Discrete Diffusion at all? Because AR must run one sequential neural forward pass for every single generated symbol, tying inference latency and NFE count linearly to sequence length $L$.\n\nParallel masked diffusion decouples step count from sequence length by unmasking several high-confidence positions inside every single forward pass. That cuts total NFE sharply on long sequences, though pushing parallelism past the current confident frontier forces an isolated slot to reveal early and risk a seam. Next, test that speed-versus-coherence tradeoff directly.",
+          callout: "Revealing multiple tokens per forward pass cuts total NFE below sequence length L at an honest coherence tradeoff."
         }
       ],
       goal: {
-        prompt: "Switch to confidence-guided parallel unmasking and compress the decoding pass budget to at most half the sequence length.",
-        hint: "Select Confident mode and pull the bottom step handle or Unmask Steps slider leftward until the budget reaches half of L = 12 (7 snapshot rows or fewer).",
+        prompt: "Reach a confidence-guided parallel decoding regime with at most half the sequence length in forward passes.",
+        hint: "Causal AR forces $L - 1 = 11$ sequential passes; which masked strategy reveals batches of blanks per pass so total NFE drops to half of $L = 12$ or fewer?",
         check: (sim: LabD4Sim) => {
           return sim.view === "unmask" && sim.mode === "masked_confident" && sim.unmaskSteps <= 6;
         },
@@ -494,19 +494,19 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
         insight: "Masked diffusion achieves parallel decoding in nearly half as many passes as causal autoregression."
       },
       microCheck: {
-        question: "A speech and action model must generate `256` discrete tokens per second. Why can a Masked Discrete Diffusion model hit tight latency targets that a Causal AR model of identical parameter count misses?",
+        question: "On this 1D cyclic strip of length $L = 12$, unmasking $b = 2$ blanks per pass from a single left anchor $x_0$ introduces seams (`73%` validity). Now suppose *both* endpoints $x_0$ and $x_{11}$ are known anchors (infilling). How many blanks can `Confident` MDLM safely unmask per pass without seams?",
         options: [
-          "MDLM unmasks multiple confident token positions in parallel during each bidirectional forward pass, decoupling NFE step count from sequence length $L$.",
-          "MDLM deletes the token embedding and attention layers completely at test time.",
-          "MDLM forces random token transitions without reading any surrounding context.",
-          "MDLM reduces sequence length $L$ to `1` before running inference."
+          "Still at most `1` blank per pass, because bidirectional attention cannot read from the right endpoint.",
+          "All `10` blanks at once in a single pass with zero seams.",
+          "`2` blanks per pass (one advancing right from $x_0$ and one advancing left from $x_{11}$), cutting NFE in half while preserving `100%` zero-seam validity.",
+          "Zero blanks, because two anchors always conflict mathematically."
         ],
-        correctIndex: 0,
-        hint: "Count how many new tokens get revealed per Transformer forward pass in AR versus parallel MDLM.",
-        explanation: "Causal AR generates strictly one token per pass ($\\mathcal{O}(L)$ NFE), whereas MDLM reveals batches of high-confidence slots per pass so $T_{\\text{inf}} \\ll L$."
+        correctIndex: 2,
+        hint: "When both $x_0$ and $x_{11}$ are anchored, how many masked positions sit immediately adjacent to a revealed neighbor on each pass?",
+        explanation: "Coherence holds whenever batch size $b$ does not exceed the number of low-entropy frontier slots $|\\mathrm{Frontier}(\\mathcal{M})|$. With two anchored endpoints, two distinct frontier slots exist simultaneously, allowing `2x` parallel speedup with zero seams."
       },
       takeaway: "Masked discrete diffusion decouples inference forward-pass count from sequence length at an honest speed-versus-consistency tradeoff.",
-      whyExplanation: "You just decoupled forward-pass count from sequence length firsthand. Shrinking the step budget to half the sequence length forces each parallel pass to reveal two blanks instead of one, slashing NFE count nearly in half compared to Causal AR (`6` vs `11`) while exposing why revealing a second isolated slot before neighbors arrive can introduce an occasional seam (`73%` validity).",
+      whyExplanation: "You just uncovered the real speed-versus-coherence boundary of parallel MDLM. Cutting passes from `11` down to `6` forces $b = \\lceil 11 / 6 \\rceil = 2$ blanks to reveal per pass, slashing NFE nearly in half compared to Causal AR. Because a single left anchor $x_0$ creates only `1` low-entropy frontier slot per step, the second slot in each batch must guess ahead without neighbor context, dropping validity from `100%` to `73%` and explaining why production MDLM uses dynamic confidence thresholds rather than rigid batch sizes.",
       formalization: {
         formula: "T_{\\text{inf}} \\ll L \\quad \\text{vs} \\quad T_{\\text{inf}} = O(L)",
         citations: ["sahoo2024mdlm", "vandenoord2017vqvae"]
@@ -515,8 +515,8 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
     {
       id: "step-3",
       title: "Preventing VQ Codebook Collapse",
-      body: "Now let us inspect the discrete tokenizer that converts continuous sensor or image features into the symbols fed to AR and MDLM models. On the right scatter plot, `60` continuous blue latent vectors cluster into three groups, while `8` purple codebook squares (`e0` through `e7`) start poorly initialized in the bottom-left corner. Without stabilization, only `2` of `8` centroids win nearest-neighbor assignments, stranding the other `6` as dead codes and pinning codebook perplexity at `1.89` out of `8.0`.\n\nWhy does naive gradient descent never rescue those stranded squares? Because nearest-neighbor lookup sends zero points and zero gradients to any losing centroid! Turn on both stabilization mechanisms (**EMA Updates** to slide active centroids smoothly toward assigned cluster means, and **Dead Reset** to teleport zero-count centroids onto jittered active dots) so the purple squares populate all three blue clusters and revive a clear majority of the 8 discrete codes.",
-      tryPrompt: "Activate both codebook stabilization mechanisms so stranded purple centroids migrate into all three blue latent clusters and revive a majority of the 8 codes.",
+      body: "Now we inspect the **VQ-VAE** tokenizer that turns continuous sensor or image features into discrete symbols for AR and MDLM models. On the right scatter plot, `60` continuous blue latents form three clusters while `8` purple codebook centroids (`e0..e7`) start in the bottom-left corner. With both stabilization toggles off, only `2/8` centroids win assignments, stranding `6` dead codes with `Perplexity = 1.89` (out of `8.0`) and `Quant MSE = 1.112`.\n\nAn ML engineer observing those `6` stranded squares argues that enabling smooth cluster tracking alone (or simply adjusting commitment weight $\\beta$) will supply enough gradient pull to move the dead corner centroids into all three clusters. Test that claim on the live codebook and cure codebook collapse with full stabilization so at least `5` of `8` codes stay active.",
+      tryPrompt: "Test whether smooth centroid tracking or commitment tuning alone rescues stranded dead codes, and cure codebook collapse so at least 5 of 8 codes remain active.",
       presetPatch: { view: "vq", commitmentBeta: 0.5, useEma: false, deadReset: false, vqSteps: 20 },
       visibleControls: ["useEma", "deadReset", "commitmentBeta"],
       visibleLayers: ["vq"],
@@ -526,20 +526,20 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
           id: "bridge-3-mdlm-vq",
           kicker: "Concept Bridge: MDLM to VQ-VAE",
           title: "Why Discrete Diffusion Depends on Healthy VQ Codebooks",
-          body: "Steps 1 and 2 worked with four neat cyclic symbols `{0, 1, 2, 3}`, yet real camera images, video patches, and robot trajectories begin as continuous vectors. A **VQ-VAE** bridges continuous data and discrete generators by snapping each continuous encoder vector $z(x)$ to its closest discrete codeword $e_k$ inside a finite codebook of size $K$ (`K = 8` here).\n\nThat stream of discrete index IDs is the exact vocabulary an AR Transformer or MDLM masks and denoises! If six of eight codewords die during tokenizer training, the downstream generative model inherits a crippled, coarse vocabulary and loses fine visual or control detail. Next, we look closely at why dead codes freeze and how to revive them.",
+          body: "Steps 1 and 2 worked with four neat cyclic symbols `{0, 1, 2, 3}`, yet real camera images, video patches, and robot trajectories begin as continuous vectors. A **VQ-VAE** bridges continuous data and discrete generators by snapping each continuous encoder vector $z(x)$ to its closest discrete codeword $e_k$ inside a finite codebook of size $K$ (`K = 8` here).\n\nThat stream of discrete index IDs is the exact vocabulary an AR Transformer or MDLM masks and denoises. If six of eight codewords die during tokenizer training, the downstream generative model inherits a crippled, coarse vocabulary and loses fine visual or control detail. Next, we examine why dead codes freeze and how to revive them.",
           callout: "Healthy EMA updates and dead-code resets preserve the full discrete vocabulary for downstream MDLM."
         },
         {
           id: "bridge-3-revival",
           kicker: "Codebook Health",
           title: "Reviving Dead Discrete Embeddings",
-          body: "Why can ordinary gradient descent never rescue a poorly initialized centroid on its own? Nearest-neighbor quantization assigns every blue data vector exclusively to the single closest purple square. Any centroid sitting outside the data cloud wins zero points, receives zero gradient, and remains frozen in the corner forever.\n\nProduction VQ tokenizers pair two complementary fixes. **Exponential Moving Average (EMA)** updates track smoothed running cluster means $m_k^{(t)}$, sliding active squares straight into dense cluster centers without fragile learning-rate tuning. **Dead Reset** monitors assignment counts and teleports zero-count squares onto jittered active latents so every code gets a fair chance to specialize. Next, enable both fixes and watch the purple squares fan out.",
+          body: "Why can ordinary gradient descent never rescue a poorly initialized centroid on its own? Nearest-neighbor quantization assigns every blue data vector exclusively to the single closest purple square. Any centroid sitting outside the data cloud wins zero points, receives zero gradient, and remains frozen in the corner forever.\n\nProduction VQ tokenizers pair two complementary fixes. **Exponential Moving Average (EMA)** updates track smoothed running cluster means $m_k^{(t)}$, sliding active squares straight into dense cluster centers without fragile learning-rate tuning. **Dead Reset** monitors assignment counts and teleports zero-count squares onto jittered active latents so every code gets a fair chance to specialize. Next, test both mechanisms on the collapsed codebook.",
           callout: "Watch purple codebook squares break out of the bottom-left corner and cover all three blue latent clusters."
         }
       ],
       goal: {
-        prompt: "Cure VQ codebook collapse by activating both stabilization mechanisms so at least 5 of 8 discrete codes stay active.",
-        hint: "Enable both the EMA Updates toggle and the Dead Reset toggle, then check Active Codes and Perplexity on the left panel.",
+        prompt: "Cure VQ codebook collapse with full stabilization so at least 5 of 8 discrete codes remain active.",
+        hint: "If a stranded centroid wins zero nearest-neighbor assignments, what is its gradient or EMA cluster-mean update, and what second mechanism is required alongside EMA tracking to relocate zero-count codes?",
         check: (sim: LabD4Sim) => {
           const res = computeVqCodebook({ commitmentBeta: sim.commitmentBeta, useEma: sim.useEma, deadReset: sim.deadReset, steps: sim.vqSteps });
           return sim.view === "vq" && sim.useEma && sim.deadReset && res.activeCodes >= 5;
@@ -551,19 +551,19 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
         insight: "EMA centroid tracking and dead-code revival spread codebook vectors across all latent modes."
       },
       microCheck: {
-        question: "During VQ-VAE training, six out of eight codebook entries sit far from the encoder's latent cloud and never move across 10,000 gradient steps. Why does standard backpropagation fail to pull them toward the data?",
+        question: "A $K = 8$ VQ-VAE codebook collapses so that `50%` of encoder vectors map to code `e0`, `50%` map to code `e1`, and the remaining `6` codes are never selected. What are the resulting codebook perplexity and effective bits per token?",
         options: [
-          "Nearest-neighbor quantization assigns zero latent points to losing centroids, so their codebook gradient is identically zero unless an explicit revival rule moves them.",
-          "Their commitment weight $\\beta$ automatically diverges to negative infinity.",
-          "Causal left-to-right masking hides unused centroids from the loss function.",
-          "Their perplexity rises above `8.0`, freezing gradient flow."
+          "Perplexity `8.0` and `3.0` effective bits, because the codebook table still stores 8 entries.",
+          "Perplexity `4.0` and `2.0` effective bits, because half the active vocabulary is used.",
+          "Perplexity `1.0` and `0.0` effective bits, because 6 codes are dead.",
+          "Perplexity `2.0` and `1.0` effective bit ($\\exp(\\ln 2) = 2$, $\\log_2 2 = 1$), wasting two-thirds of the `3.0`-bit vocabulary capacity."
         ],
-        correctIndex: 0,
-        hint: "Check which codebook entry $e_k$ appears in the loss term $\\|\\operatorname{sg}[z(x)] - e_k\\|_2^2$ for a given point $z(x)$.",
-        explanation: "Only the winning nearest codeword $e_{k^*}$ enters the quantization loss for each sample. Unselected codewords win zero samples and therefore receive zero gradient until revived by dead-code resets."
+        correctIndex: 3,
+        hint: "If two codes each carry probability `0.5` ($H[p] = \\ln 2$ nats), what are perplexity $\\exp(H[p])$ and effective bits $\\log_2(\\text{Perplexity})$ out of `3.0` bits?",
+        explanation: "With two equally used codes ($p_0 = p_1 = 0.5$), entropy is $\\ln 2$ nats (`1.0` bit) and perplexity is $\\exp(\\ln 2) = 2.0$, forfeiting `2.0` of the `3.0` available bits per token."
       },
       takeaway: "EMA centroid tracking and dead-code resets cure discrete vocabulary collapse and maximize codebook utilization.",
-      whyExplanation: "You just rescued a collapsed discrete vocabulary. EMA running averages slide active centroids cleanly onto cluster centers, while Dead Reset detects zero-count entries stranded in the corner and re-seeds them onto active blue dots. Active usage jumps from `2/8` to `8/8`, perplexity climbs sharply, and quantization MSE drops across all three modes.",
+      whyExplanation: "You just disproved the claim that EMA or $\\beta$ tuning alone revives dead codes. Because zero-count centroids have zero gradient and zero cluster-mean contribution, EMA only centers already-active squares while dead squares remain stranded. Pairing EMA tracking with Dead Reset teleports zero-count entries onto jittered active latents, lifting active usage to `8/8`, raising `Perplexity` from `1.89` to `6.65`, and slashing `Quant MSE` from `1.112` to `0.072`; the honest tradeoff is tuning reset thresholds carefully so rare legitimate visual codes are not prematurely overwritten.",
       formalization: {
         formula: "m_k^{(t)} = \\gamma m_k^{(t-1)} + (1-\\gamma) \\sum_{i \\in C_k} z_i",
         citations: ["vandenoord2017vqvae", "lippe2025uvadlc"]
@@ -572,8 +572,8 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
     {
       id: "step-4",
       title: "Balancing Commitment Loss and Perplexity",
-      body: "Step 3 revived all 8 discrete codebook centroids, yet one crucial training hazard remains: because nearest-neighbor lookup has zero slope, the encoder's continuous outputs $z(x)$ could drift arbitrarily far away from the codebook table. To keep both sides aligned without fighting each other, VQ-VAE uses the **stop-gradient operator** $\\operatorname{sg}[\\cdot]$, a one-way wall that passes values forward normally while blocking derivatives backward.\n\nThe codebook loss $\\|\\operatorname{sg}[z(x)] - e\\|_2^2$ pulls centroids $e$ toward frozen encoder latents, while the **commitment loss** $\\beta \\|z(x) - \\operatorname{sg}[e]\\|_2^2$ pulls encoder outputs $z(x)$ toward frozen centroids $e$. Starting under a heavy commitment penalty (`Commit Loss = 0.086`), ease the commitment leash down into the moderate regularization zone so `Commit Loss` falls below `0.03` while keeping codebook `Perplexity` healthy above `4.0`.",
-      tryPrompt: "Relax the heavy commitment leash into the moderate regularization zone so Commit Loss drops below 0.03 while codebook Perplexity stays above 4.0.",
+      body: "Step 3 revived all `8/8` discrete centroids (`Perplexity = 6.65`, `Quant MSE = 0.072`), yet end-to-end VQ-VAE training faces one more balance: keeping continuous encoder outputs $z(x)$ aligned with discrete centroids $e_k$ via the **stop-gradient operator** $\\operatorname{sg}[\\cdot]$ in $\\|\\operatorname{sg}[z(x)] - e\\|_2^2 + \\beta \\|z(x) - \\operatorname{sg}[e]\\|_2^2$. At the heavy starting baseline ($\\beta = 1.20$), `Commit Loss` sits elevated at `0.086`.\n\nA teammate warns that backing away from heavy commitment regularization ($\\beta = 1.20$) will immediately destabilize the revived codebook and crash `Perplexity` below `4.0`. Test that warning by finding a gentle commitment-regularization regime where `Commit Loss` drops below `0.03` while `Perplexity` remains healthy above `4.0`.",
+      tryPrompt: "Test whether relaxing heavy commitment penalty harms codebook utilization by finding a gentle regime with Commit Loss below 0.03 and Perplexity above 4.0.",
       presetPatch: { view: "vq", commitmentBeta: 1.2, useEma: true, deadReset: true, vqSteps: 25 },
       visibleControls: ["commitmentBeta", "useEma", "deadReset"],
       visibleLayers: ["vq"],
@@ -583,13 +583,13 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
           id: "bridge-4",
           kicker: "Stop-Gradient Balance",
           title: "Tuning Commitment Strength Without Crushing Latents",
-          body: "In a VQ-VAE, encoder vectors $z(x)$ and codebook entries $e_k$ must meet across a non-differentiable nearest-neighbor jump. The **stop-gradient operator** $\\operatorname{sg}[\\cdot]$ acts as a clean traffic divider during backpropagation: it passes exact numbers forward yet outputs zero derivative backward, letting each squared-error term update only one side cleanly.\n\nThe weight $\\beta$ scales solely the commitment term $\\beta \\|z(x) - \\operatorname{sg}[e]\\|_2^2$, keeping the encoder committed near its chosen symbols. If $\\beta$ is tiny, encoder norms can grow unboundedly; if $\\beta$ is too large, over-constraining the encoder hurts representation quality in live training. Next, dial commitment regularization down from heavy penalty into the gentle sweet spot.",
-          callout: "Relax Commitment Beta and verify Commit Loss drops sharply while Perplexity remains healthy at 6.65."
+          body: "In a VQ-VAE, encoder vectors $z(x)$ and codebook entries $e_k$ must meet across a non-differentiable nearest-neighbor jump. The **stop-gradient operator** $\\operatorname{sg}[\\cdot]$ acts as a clean traffic divider during backpropagation: it passes exact numbers forward yet outputs zero derivative backward, letting each squared-error term update only one side cleanly.\n\nThe weight $\\beta$ scales solely the commitment term $\\beta \\|z(x) - \\operatorname{sg}[e]\\|_2^2$, keeping the encoder committed near its chosen symbols. If $\\beta$ is tiny, encoder norms can grow unboundedly; if $\\beta$ is too large, over-constraining the encoder hurts representation quality in live training. Next, test how commitment weight interacts with codebook utilization.",
+          callout: "Moderate commitment weight keeps Commit Loss low while preserving high codebook perplexity."
         }
       ],
       goal: {
-        prompt: "Ease commitment regularization out of the heavy-penalty regime so Commit Loss drops below 0.03 while Perplexity remains above 4.0.",
-        hint: "Slide the Commitment Beta handle (or slider) leftward into the lower third of its range while keeping both EMA Updates and Dead Reset enabled.",
+        prompt: "Reach a gentle commitment-regularization regime where Commit Loss drops below 0.03 while Perplexity remains above 4.0.",
+        hint: "In $\\beta \\|z(x) - \\operatorname{sg}[e]\\|_2^2$, how does `Commit Loss` scale with $\\beta$ once centroids sit cleanly on cluster centers, and which regime keeps `Commit Loss` low without disabling stabilization?",
         check: (sim: LabD4Sim) => {
           const res = computeVqCodebook({ commitmentBeta: sim.commitmentBeta, useEma: sim.useEma, deadReset: sim.deadReset, steps: sim.vqSteps });
           return sim.view === "vq" && sim.commitmentBeta <= 0.4 && res.perplexity >= 4.0;
@@ -601,19 +601,19 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
         insight: "Moderate commitment regularization keeps codebook assignments balanced and expressive."
       },
       microCheck: {
-        question: "In the VQ-VAE objective $\\|\\operatorname{sg}[z(x)] - e\\|_2^2 + \\beta \\|z(x) - \\operatorname{sg}[e]\\|_2^2$, why does the commitment term wrap $e$ inside the stop-gradient operator $\\operatorname{sg}[e]$?",
+        question: "In the VQ-VAE loss $\\|\\operatorname{sg}[z(x)] - e\\|_2^2 + \\beta \\|z(x) - \\operatorname{sg}[e]\\|_2^2$, what breaks if you accidentally swap the stop-gradient in the second term to $\\beta \\|\\operatorname{sg}[z(x)] - e\\|_2^2$?",
         options: [
-          "So that gradients from the commitment penalty flow strictly into the encoder output $z(x)$, preventing $z(x)$ from drifting away from the discrete table without distorting codebook updates.",
-          "So that all codebook centroids merge together into a single origin vector.",
-          "So that the straight-through estimator turns into random absorbing unmasking.",
-          "So that the decoder reconstruction loss disappears completely from training."
+          "The encoder receives zero commitment gradient, allowing continuous outputs $z(x)$ to drift unboundedly away from the codebook while the centroids get pulled with weight $1 + \\beta$.",
+          "The codebook centroids freeze completely because both terms now block gradients into $e$.",
+          "Nearest-neighbor lookup becomes smoothly differentiable without needing the straight-through estimator.",
+          "Codebook perplexity automatically jumps to maximum $K$ regardless of initialization."
         ],
         correctIndex: 0,
-        hint: "Remember that $\\operatorname{sg}[\\cdot]$ blocks gradients through whatever sits inside its brackets.",
-        explanation: "Freezing $e$ with $\\operatorname{sg}[e]$ routes the commitment gradient exclusively into encoder weights producing $z(x)$, anchoring continuous latents near selected symbols while EMA or the first term updates $e$ separately."
+        hint: "In $\\|\\operatorname{sg}[z(x)] - e\\|_2^2 + \\beta \\|\\operatorname{sg}[z(x)] - e\\|_2^2$, which variable receives zero gradient and which variable receives a $(1 + \\beta)$-weighted gradient?",
+        explanation: "Wrapping $z(x)$ inside $\\operatorname{sg}[\\cdot]$ in both terms blocks all quantization-alignment gradients to the encoder, so $z(x)$ can grow without bound relative to $e$ while $e$ simply receives a $(1 + \\beta)$-scaled update."
       },
       takeaway: "Moderate commitment regularization anchors encoder outputs near discrete centroids without crushing latent expressivity.",
-      whyExplanation: "You just balanced encoder commitment regularization against codebook health. Because the simulated latent clusters stay fixed in this sandbox, dialing $\\beta$ down from heavy regularization lowers `Commit Loss` proportionally from `0.086` below `0.03` while holding `Perplexity` steady at `6.65` and `Quant MSE` at `0.072`. In end-to-end neural VQ training (typically using $\\beta \\approx 0.25$), that sweet spot prevents latent explosion without over-stiffening the encoder.",
+      whyExplanation: "You just refuted the worry that easing heavy $\\beta$ crashes utilization. With EMA and Dead Reset active on fixed latent clusters, lowering $\\beta \\le 0.40$ scales `Commit Loss` linearly downward from `0.086` below `0.03` while holding `Perplexity = 6.65` and `Quant MSE = 0.072`. In end-to-end neural VQ training (where $\\beta \\approx 0.25$ is the classic sweet spot), this balances two opposing risks: too small $\\beta$ lets encoder norms drift unboundedly, while too large $\\beta$ stiffens latent features and degrades reconstruction quality.",
       formalization: {
         formula: "\\mathcal{L}_{\\text{VQ}} = \\|\\operatorname{sg}[z(x)] - e\\|_2^2 + \\beta \\|z(x) - \\operatorname{sg}[e]\\|_2^2",
         citations: ["vandenoord2017vqvae"]
@@ -624,78 +624,78 @@ export const labD4AutoregressiveMaskedDiffusion: LabDefinition<LabD4Sim> = {
   masteryQuiz: [
     {
       id: "q1",
-      title: "Autoregressive vs Masked Diffusion",
+      title: "Autoregressive vs Masked Diffusion Latency",
       kicker: "Architecture Comparison",
-      question: "A world model generates 512 discrete video tokens per frame. Why can a Masked Discrete Diffusion Language Model (MDLM) achieve substantially lower wall-clock latency than a Causal AR Transformer of the exact same size?",
+      question: "A world model generates $L = 512$ discrete video tokens per frame on a GPU where single-stream decoding is memory-bandwidth bound. Why can an MDLM decoder slash wall-clock latency compared to a Causal AR Transformer of identical parameter count?",
       options: [
-        "MDLM converts all discrete tokens into continuous Gaussian noise vectors that need zero attention.",
-        "MDLM unmasks multiple confident token slots simultaneously on every bidirectional pass, requiring far fewer forward passes than sequence length $L$.",
-        "MDLM removes token embeddings and attention blocks completely during inference.",
-        "MDLM uses zero training data compared to causal autoregressive models."
+        "MDLM eliminates KV projections and attention scores during inference.",
+        "MDLM reveals multiple confident token positions per bidirectional forward pass ($S \\ll L$), reducing the number of times full model weights must stream from HBM.",
+        "MDLM compresses all `512` tokens into a single continuous scalar vector before decoding.",
+        "MDLM requires strictly causal attention masks that run `10x` faster than bidirectional attention."
       ],
       correctIndex: 1,
-      hint: "Compare how many new tokens get filled per Transformer forward pass in Causal AR versus MDLM.",
-      explanation: "Causal AR must run strictly one sequential forward pass per token ($\\mathcal{O}(L)$ NFE). MDLM reveals batches of high-confidence blanks per pass, decoupling inference steps from sequence length $L$."
+      hint: "How many full passes of streaming model weights from GPU HBM are needed for Causal AR ($\\mathcal{O}(L)$) compared to parallel MDLM ($S \\ll L$)?",
+      explanation: "Single-stream AR must stream all weights from GPU HBM once per generated token (`512` passes). MDLM unmasks batches of confident slots per bidirectional pass, decoupling wall-clock forward passes from sequence length $L$."
     },
     {
       id: "q2",
-      title: "Random Unmasking Seams",
+      title: "Total Correlation & Phase Seams",
       kicker: "Diffusion Dynamics",
-      question: "When generating a cyclic sequence $x_{i+1} = (x_i + 1) \\bmod 4$ from anchor $x_0$, why does `Random` unmasking repeatedly leave red phase-mismatch seams where `Confident` unmasking succeeds?",
+      question: "When a parallel MDLM decoder reveals a batch of masked slots $S$ simultaneously given context $c$, it draws from the conditionally independent product $\\prod_{i \\in S} p_\\theta(x_i \\mid c)$ instead of the true joint $p(x_S \\mid c)$. When does this factorization error trigger phase-mismatch seams?",
       options: [
-        "Random unmasking sets softmax temperature strictly to zero on every pass.",
-        "Random unmasking uses too many active VQ codebook entries for a 4-symbol grammar.",
-        "Random unmasking reveals isolated blanks with flat four-way uncertainty, spawning misaligned cyclic islands that clash when they grow together.",
-        "Random unmasking enforces strict left-to-right causal attention masks."
+        "Whenever every slot in $S$ already touches an unmasked anchor with near-zero conditional entropy.",
+        "Only when softmax temperature is lowered near zero during causal AR decoding.",
+        "Whenever slots in $S$ are strongly interdependent yet unanchored (high conditional total correlation), causing independent draws to commit to conflicting phases.",
+        "Only when codebook size $K$ exceeds `8`."
       ],
       correctIndex: 2,
-      hint: "Think about what happens when two disconnected unmasked islands pick incompatible offsets before meeting.",
-      explanation: "Without an adjacent unmasked neighbor, an isolated blank has uniform uncertainty over `{0, 1, 2, 3}` and picks an arbitrary phase. Confident unmasking instead expands outward from anchored neighbors so every new token inherits consistent phase."
+      hint: "When two unanchored slots in $S$ depend strongly on each other, what happens to the KL divergence $D_{\\mathrm{KL}}(p(x_S \\mid c) \\parallel \\prod_{i \\in S} p(x_i \\mid c))$?",
+      explanation: "Parallel independent sampling is exact only when slots in $S$ are conditionally independent given context $c$. Unmasking strongly coupled, unanchored blanks together creates high conditional total correlation and visible phase seams."
     },
     {
       id: "q3",
-      title: "VQ Codebook Collapse",
+      title: "Why Dead VQ Codes Freeze",
       kicker: "Vector Quantization",
-      question: "A VQ-VAE tokenizer with $K = 8$ codebook entries finishes training with perplexity `1.4` and blurry decoded images. What failure happened, and which pair of techniques prevents it?",
+      question: "A VQ-VAE tokenizer with $K = 8$ centroids trains for 10,000 steps yet finishes with perplexity `1.4` and 6 centroids untouched in their initial positions. Why did neither standard SGD nor EMA updates move those 6 centroids?",
       options: [
-        "Encoder weights exploded to infinity; prevented by gradient clipping alone.",
-        "Quantization MSE reached zero too early; prevented by injecting Brownian noise.",
-        "Sequence length exceeded the context window; prevented by causal masking.",
-        "Codebook collapse left most centroids unvisited with zero gradients; prevented by EMA centroid tracking and dead-code resets."
+        "Because the straight-through estimator blocks all gradients to the codebook table.",
+        "Because large commitment weight $\\beta$ explicitly zeroes out codebook updates.",
+        "Because nearest-neighbor lookup assigns every point equally to all 8 centroids, canceling their updates.",
+        "Because losing centroids win zero nearest-neighbor assignments, giving them identically zero gradient and zero EMA cluster-mean count until an explicit dead-code reset relocates them."
       ],
       correctIndex: 3,
-      hint: "Recall what happens to losing centroids under nearest-neighbor lookup and how they are revived.",
-      explanation: "When most centroids win zero points, they receive zero gradients and freeze, collapsing effective vocabulary size (low perplexity). EMA updates track active cluster means smoothly while dead-code resets re-seed idle centroids onto active latents."
+      hint: "In $e_k^{(t)} = m_k^{(t)} / (N_k^{(t)} + \\epsilon)$ and $\\|\\operatorname{sg}[z(x)] - e_{k^*}\\|_2^2$, what happens to centroid $k$ if $k^*$ never equals $k$?",
+      explanation: "Only the winning nearest centroid receives points in either SGD or EMA updates. Unvisited centroids have zero assignment count and remain permanently frozen until dead-code expiration re-seeds them onto active latents."
     },
     {
       id: "q4",
-      title: "Commitment Loss Role",
+      title: "Straight-Through Estimator Mechanics",
       kicker: "VQ Regularization",
-      question: "Why does the VQ-VAE loss include the commitment penalty $\\beta \\|z(x) - \\operatorname{sg}[e]\\|_2^2$ alongside reconstruction and codebook updates?",
+      question: "How does writing the quantized vector as $z_q(x) = z_e(x) + \\operatorname{sg}[e_{k^*} - z_e(x)]$ solve the zero-gradient problem of discrete nearest-neighbor lookup during backpropagation?",
       options: [
-        "To anchor continuous encoder outputs $z(x)$ close to their selected codebook entries without backpropagating this term into the codebook vectors $e$.",
-        "To push codebook vector norms toward infinity so clusters separate maximally.",
-        "To transform discrete token IDs into continuous Rectified Flow velocity chords.",
-        "To anneal the learning rate automatically during parallel masked decoding."
+        "In the forward pass $z_e$ cancels so $z_q = e_{k^*}$ exactly, while in the backward pass $\\operatorname{sg}[\\cdot]$ vanishes so $\\partial z_q / \\partial z_e = I$ copies decoder gradients straight to the encoder.",
+        "It replaces hard argmin quantization with a soft Gaussian mixture average in the forward pass.",
+        "It forces $e_{k^*}$ to equal $z_e(x)$ identically before running the decoder.",
+        "It routes decoder reconstruction gradients exclusively into the codebook without updating encoder weights."
       ],
       correctIndex: 0,
-      hint: "Notice which variable sits outside versus inside the stop-gradient wall $\\operatorname{sg}[\\cdot]$.",
-      explanation: "Because $\\operatorname{sg}[e]$ freezes $e$ during backpropagation, the commitment term sends gradients strictly into encoder output $z(x)$, keeping encoder features committed near discrete centroids rather than drifting away."
+      hint: "What does $z_e + (e_{k^*} - z_e)$ evaluate to in the forward pass, and what is the backward derivative of $z_e + \\operatorname{sg}[e_{k^*} - z_e]$ with respect to $z_e$?",
+      explanation: "In the forward pass, $z_e + (e_{k^*} - z_e) = e_{k^*}$ passes the exact discrete codeword to the decoder. In the backward pass, $\\operatorname{sg}[\\cdot]$ has zero derivative, leaving $\\partial z_q / \\partial z_e = I$ (the straight-through estimator)."
     },
     {
       id: "q5",
-      title: "Perplexity Metric",
+      title: "Codebook Perplexity & Downstream MDLM",
       kicker: "Codebook Utilization",
-      question: "During VQ-VAE training with codebook size $K = 8$, perplexity rises from `1.89` to `7.60`. What does that jump tell you about the discrete representation?",
+      question: "During VQ-VAE tokenizer training with $K = 8$ codes, enabling EMA and Dead Reset lifts perplexity from `1.89` to `7.60`. How does this change the discrete channel fed into a downstream MDLM or AR world model?",
       options: [
-        "The encoder now has four times as many parameters as the decoder.",
-        "Latent assignments are distributed nearly evenly across all 8 discrete symbols, giving downstream AR or MDLM models full vocabulary capacity.",
-        "The Euclidean distance between latent clusters has grown four times larger.",
-        "Grammar validity in parallel unmasking has reached its maximum error rate."
+        "It increases transformer sequence length $L$ by four times.",
+        "It raises effective vocabulary usage from under `1` bit per token (`0.92` bits) to nearly full `3`-bit capacity (`2.93` bits), preserving fine continuous detail for discrete generation.",
+        "It lowers quantization MSE to zero by turning discrete tokens back into continuous vectors.",
+        "It forces downstream MDLM to switch to strictly causal left-to-right decoding."
       ],
       correctIndex: 1,
-      hint: "Remember that perplexity equals $\\exp(H[p])$, the effective number of equally used codewords.",
-      explanation: "Codebook perplexity $\\exp(H[p])$ ranges from `1` (all samples mapped to one code) to $K$ (uniform use of all $K$ codes). A jump from `1.89` to `7.60` confirms healthy, balanced utilization of almost the entire 8-code vocabulary."
+      hint: "When you convert perplexity to effective bits via $\\log_2(\\mathrm{Perplexity})$, how does `1.89` compare to `7.60` out of the $\\log_2 8 = 3$-bit ceiling?",
+      explanation: "Perplexity $\\exp(H[p])$ equals the effective number of equally utilized codewords: rising from `1.89` (`0.92` bits) to `7.60` (`2.93` bits out of `3.0` max) restores nearly full discrete representational capacity for downstream generative modeling."
     }
   ],
 

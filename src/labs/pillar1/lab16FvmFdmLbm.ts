@@ -561,7 +561,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       id: "intro-1-conservation",
       kicker: "Conservation Numerics",
       title: "Discretizing Curved Air Without Creating or Deleting Mass",
-      body: "Real airflow around an aircraft wing or turbine blade obeys strict conservation: fluid mass never vanishes or materializes out of thin air inside empty space. To simulate curved objects on a computer, engineers tile the surrounding air into discrete cells such as quadrilaterals in 2D or hexahedra in 3D. On screen right now are four quadrilateral cells meeting at one shifted interior vertex, with green arrows showing flow leaving a wall and orange arrows showing flow entering its neighbor.\n\nWhy does the choice of numerical method matter on a bent grid? **Finite Difference (FDM)** approximates derivatives along kinked grid lines point by point, so neighboring cells disagree slightly across curved faces and leak mass as a purely numerical artifact. **Finite Volume (FVM)** instead treats each cell like an airtight bank account, computing one shared **flux** (flow rate across a wall) per interior face so every bit leaving one cell enters its neighbor identically. Next, we add a live audit panel to compare their global mass errors.",
+      body: "Real airflow around an aircraft wing or turbine blade obeys strict conservation: fluid mass never vanishes or materializes inside empty space, governed by the integral balance $\\frac{d}{dt}\\int_{\\Omega_i} q\\,dV + \\oint_{\\partial\\Omega_i} \\mathbf{F}\\cdot\\mathbf{n}\\,dS = 0$ over every control volume $\\Omega_i$ with conserved density $q$, flux vector $\\mathbf{F}$, and outward face normal $\\mathbf{n}$. To discretize curved bodies, engineers tile air into cells such as quadrilaterals in 2D or hexahedra in 3D; on screen right now are four warped quadrilaterals meeting at one interior vertex, with green arrows leaving a wall and orange arrows entering its neighbor.\n\nWhy does discretization choice matter on a bent grid? **Finite Difference (FDM)** approximates pointwise derivatives along curved grid lines, so neighboring cells disagree across warped walls and leak mass as a purely numerical artifact. **Finite Volume (FVM)** instead enforces integral accounting, computing one shared **flux** $F_f$ per interior face so everything leaving one cell enters its neighbor identically. Next, we add a live audit panel to compare their global conservation errors.",
       callout: "Shared interior face fluxes (green out, orange in) balance identically across neighboring cells even when grid corners warp.",
       presetPatch: {
         mode: "fvm_fdm",
@@ -581,8 +581,8 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       id: "intro-2-fvm-audit",
       kicker: "Flux Telescoping",
       title: "4-Cell Flux Telescoping, Jacobian J, and Machine Zero",
-      body: "Slide 1 contrasted point derivatives against cell-wall accounting on a warped four-cell patch. Now look at the labels `C0` through `C3` (net flux leaving each cell) and **Mean Skew** (how far cell angles bend away from a `90`-degree square), together with the new bottom audit cards. When **Finite Volume (FVM)** adds up all four cell balances, every shared interior wall appears twice with opposite signs ($F_{L\\to R} + F_{R\\to L} = 0$) and cancels in a chain called **flux telescoping**.\n\nOnly the outer boundary rim $\\partial\\Omega$ remains, holding FVM global conservation error below **machine zero** (`10⁻¹³` in 64-bit floating-point math). By contrast, **chain-rule FDM** maps warped cells into straight computational coordinates $(\\xi, \\eta)$ and weights each cell by its area **Jacobian** $J$, breaking exact pairwise cancellation so the numerical drift card climbs visibly. Next, we explore a completely different grid philosophy that skips warped cells altogether.",
-      callout: "Compare the two audit cards below: FVM conservation stays at floating-point machine zero while chain-rule FDM drifts.",
+      body: "Slide 1 contrasted pointwise derivatives against integral face accounting on a warped four-cell patch. Now inspect the cell labels `C0` through `C3` (net flux leaving each cell) and **Mean Skew** (how far corner angles bend from a `90`-degree square), paired with the new bottom audit cards. When **Finite Volume (FVM)** sums all four cell balances, every shared interior wall appears twice with opposite signs ($F_{L\\to R} + F_{R\\to L} = 0$) in a chain called **flux telescoping**: $\\sum_i \\sum_{f \\in \\partial\\Omega_i} F_f = \\sum_{f \\in \\partial\\Omega_{\\text{ext}}} F_f$.\n\nOnly outer boundary fluxes along $\\partial\\Omega_{\\text{ext}}$ survive, holding FVM global conservation error below **machine zero** (`10⁻¹³` in 64-bit floating-point arithmetic). By contrast, **chain-rule FDM** maps warped cells to straight coordinates $(\\xi, \\eta)$ weighted by area **Jacobian** $J$, breaking discrete pairwise cancellation so its numerical drift climbs visibly. Next, we explore a grid philosophy that avoids warped cells altogether.",
+      callout: "Compare the audit cards below: FVM conservation stays at floating-point machine zero while chain-rule FDM leaks numerically.",
       presetPatch: {
         mode: "fvm_fdm",
         tau: 0.62,
@@ -601,8 +601,8 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       id: "intro-3-d2q9",
       kicker: "Lattice Boltzmann",
       title: "Hopping Particle Populations on a D2Q9 Lattice",
-      body: "Slides 1 and 2 warped quadrilateral meshes to hug curved bodies. **Lattice Boltzmann (LBM)** takes the opposite route: it keeps a perfectly regular square grid and replaces continuum PDE derivatives with **mesoscopic** particle packets, an intermediate view sitting between single colliding molecules and smooth macroscopic fluid fields. On screen now is a live 2D channel past a solid cylinder using the **D2Q9** stencil (`2` dimensions, `9` velocity links).\n\nEvery grid node stores nine particle populations $f_0$ through $f_8$: one resting bucket ($w_0 = 4/9$), four horizontal and vertical compass links ($w_{1..4} = 1/9$), and four diagonal links ($w_{5..8} = 1/36$). Those exact weights sum to `1` and ensure fourth-order rotational symmetry so drag never favors the square grid axes. Above, `viridis` (purple to yellow) shades quiet flow speed while alternating orange and blue patches highlight spinning wake vortices. Next, we see how local collisions set fluid viscosity.",
-      callout: "Every timestep alternates local particle mixing inside each cell with exact neighbor hopping along the nine D2Q9 lattice arrows.",
+      body: "Slides 1 and 2 warped quadrilateral meshes to wrap around curved bodies. **Lattice Boltzmann (LBM)** takes the opposite path: it keeps a regular square grid and tracks **mesoscopic** particle packets, an intermediate view between individual molecules and continuum fluid fields. On screen now is a live 2D channel past a solid cylinder on the **D2Q9** lattice (`2` dimensions, `9` discrete velocity links $\\mathbf{c}_0$ through $\\mathbf{c}_8$).\n\nEach node stores nine populations $f_q$ that recover macroscopic density $\\rho = \\sum_{q=0}^8 f_q$ and momentum $\\rho\\mathbf{u} = \\sum_{q=0}^8 f_q\\mathbf{c}_q$. Its quadrature weights ($w_0 = 4/9$ at rest, $w_{1..4} = 1/9$ along compass axes, and $w_{5..8} = 1/36$ along diagonals) sum to `1` and enforce fourth-order rotational symmetry so drag never biases along the square grid. Above, `viridis` (purple to yellow) shades flow speed while alternating orange and blue patches reveal spinning wake vortices. Next, we see how local collisions set fluid viscosity.",
+      callout: "Every step alternates cell-local particle relaxation with exact neighbor hopping along the nine D2Q9 velocity links.",
       presetPatch: {
         mode: "lbm",
         tau: 0.58,
@@ -621,8 +621,8 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       id: "intro-4-bgk-lu",
       kicker: "BGK Collision",
       title: "Lattice Units, Relaxation τ, Viscosity, and Shear",
-      body: "Slide 3 showed nine particle populations hopping across a square lattice each tick. Before hopping, every node executes a **BGK** (Bhatnagar-Gross-Krook) collision that gently nudges each population $f_q$ toward its local thermal balance, called the **equilibrium distribution** $f_q^{\\text{eq}}$, at a rate controlled by **relaxation time** $\\tau$. Everything is measured in dimensionless **lattice units** (`lu`) where cell spacing $\\Delta x = 1$ and timestep $\\Delta t = 1$, giving lattice sound speed squared $c_s^2 = 1/3$.\n\nKeeping inflow speed $u_0$ well below $c_s$ keeps the gas nearly incompressible, and kinetic theory links relaxation time straight to **kinematic viscosity** $\\nu = c_s^2(\\tau - 0.5) = (\\tau - 0.5)/3$. Pushing $\\tau$ at or below `0.5` produces zero or negative viscosity, a purely numerical instability that blows up the solver! Remarkably, the distance $\\|f - f^{\\text{eq}}\\|_2$ shown in the bottom stencil panel measures physical viscous shear stress directly, with zero extra derivative stencils. Next, we test how LBM handles solid walls.",
-      callout: "Lower relaxation time lowers viscosity and sharpens shedding wakes, while the non-equilibrium gap spikes inside high-shear eddies.",
+      body: "Slide 3 showed nine particle populations streaming across a square lattice each tick. Before hopping, every node executes a **BGK** (Bhatnagar-Gross-Krook) collision, $f_q(\\mathbf{x} + \\mathbf{c}_q, t+1) = f_q - \\frac{1}{\\tau}(f_q - f_q^{\\text{eq}})$, relaxing each population toward its local **equilibrium** $f_q^{\\text{eq}}$ over **relaxation time** $\\tau$. Everything uses dimensionless **lattice units** (`lu`) with spacing $\\Delta x = 1$ and step $\\Delta t = 1$, fixing lattice sound speed squared at $c_s^2 = 1/3$.\n\nKeeping inflow speed $u_0 \\ll c_s$ keeps the flow nearly incompressible, and Chapman-Enskog kinetic theory ties relaxation time directly to **kinematic viscosity** $\\nu = c_s^2(\\tau - 0.5) = (\\tau - 0.5)/3$. Pushing $\\tau \\le 0.5$ creates zero or negative viscosity, a purely numerical instability that blows up the solver. Remarkably, the non-equilibrium distance $\\|f - f^{\\text{eq}}\\|_2$ in the bottom stencil panel encodes physical viscous shear stress directly with zero neighbor derivatives. Next, we verify how LBM enforces solid walls.",
+      callout: "Lower relaxation time $\\tau$ reduces viscosity and sharpens shedding wakes, while $\\|f - f^{\\text{eq}}\\|_2$ spikes inside high-shear eddies.",
       presetPatch: {
         mode: "lbm",
         tau: 0.58,
@@ -641,8 +641,8 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       id: "intro-5-poiseuille",
       kicker: "Wall Verification",
       title: "Halfway Bounce-Back and the Exact Poiseuille Parabola",
-      body: "Slides 3 and 4 simulated an open cylinder wake, but before engineers trust any aerodynamic code on complex wings, they verify that solid walls enforce exact **no-slip** friction (fluid speed $u = 0$ at the wall). We now switch to a straight periodic channel with $N_y = 24$ rows, where solid wall cells sit on `row 0` and `row 23` and a uniform **Guo body force** $F_x$ pushes the fluid rightward like a steady pressure gradient.\n\nWhenever a hopping particle hits a solid cell, **halfway bounce-back** reverses it back along its incoming link. Because the particle travels half a cell to hit the boundary and half a cell back in one tick, zero velocity lands midway between solid and fluid nodes at $y = 0.5$ and $y = 22.5$. Watch the orange simulated velocity dots settle straight onto the white analytical **Poiseuille** parabola, proving zero hidden wall slip. Next, we check what happens when uniform LBM scales from 2D channels to real 3D aircraft.",
-      callout: "Orange LBM velocity dots lining up with the white analytical Poiseuille parabola verify second-order no-slip wall accuracy.",
+      body: "Slides 3 and 4 simulated an open cylinder wake, yet before trusting any aerodynamic solver on curved wings, engineers verify exact **no-slip** wall friction ($u = 0$ at solid walls). We now switch to a straight periodic channel with $N_y = 24$ rows, solid wall cells on `row 0` and `row 23`, and a uniform **Guo body force** $F_x$ mimicking a steady pressure gradient, whose exact steady solution is the **Poiseuille parabola** $u(y) = \\frac{F_x}{2\\nu}(y - y_{\\text{bot}})(y_{\\text{top}} - y)$.\n\nWhenever a streaming packet strikes a solid node, **halfway bounce-back** reverses it along its incoming link. Because the packet travels half a cell to the wall link and half a cell back in one tick, zero velocity lands midway between solid and fluid nodes at $y_{\\text{bot}} = 0.5$ and $y_{\\text{top}} = 22.5$. Watch the orange simulated dots settle right onto the white analytical curve, confirming zero wall-slip error. Next, we see what happens when uniform LBM scales from 2D to 3D aircraft.",
+      callout: "Orange LBM velocity dots aligning with the white analytical Poiseuille parabola verify second-order no-slip wall accuracy.",
       presetPatch: {
         mode: "lbm",
         tau: 0.85,
@@ -661,8 +661,8 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       id: "intro-6-vram-trap",
       kicker: "3D Memory Scaling",
       title: "The 3D Uniform-Cube VRAM and y+ Wall-Unit Trap",
-      body: "Slides 3 through 5 showed why uniform-grid LBM is wonderfully simple and fast in 2D. Yet in 3D external aerodynamics, uniform cubes collide with a brutal hardware wall. The 3D **D3Q19** lattice stores `19` velocity links (`1` rest, `6` face, `12` edge), consuming roughly `184` bytes per voxel across double buffers in GPU **VRAM** (video memory). Real wings carry razor-thin viscous boundary layers where engineers measure first-cell thickness in **dimensionless wall units** $y^+$ and need $y^+ \\le 1$ to capture drag accurately.\n\nBecause uniform cubes cannot flatten thin only perpendicular to the wing, halving spacing $\\Delta x$ multiplies 3D cell count and memory by $2^3 = 8\\times$. On screen, compare the overflowing red uniform-LBM bar against the `24 GB` GPU limit line (triggering an **OOM**, Out Of Memory crash while $y^+$ stays stuck above `300`) and the compact green **stretched FVM** bar that resolves $y^+ \\le 1$ inside about `1.1 GB`. Next, you start hands-on testing with warped FVM cells.",
-      callout: "Halving uniform 3D cube size multiplies VRAM by eight, whereas stretched body-fitted FVM resolves thin wall layers compactly.",
+      body: "Slides 3 through 5 showed why uniform-grid LBM is simple and fast in 2D. In 3D external aerodynamics, however, uniform cubes collide with a brutal memory wall: the 3D **D3Q19** lattice stores `19` velocity links (`~184` bytes per voxel across double buffers in GPU **VRAM**, video memory), so total memory grows cubically as $\\text{VRAM} \\approx 184\\,\\text{B} \\times V_{\\text{domain}} / \\Delta x^3$. Meanwhile, capturing skin friction on a wing requires first-cell **dimensionless wall height** $y^+ = (\\Delta x / 2)\\,u_\\tau / \\nu \\le 1$ (with friction velocity $u_\\tau$).\n\nBecause uniform cubes cannot flatten thin strictly perpendicular to the wing, halving spacing $\\Delta x$ multiplies 3D cell count and VRAM by $2^3 = 8\\times$. On screen, compare the overflowing red uniform-LBM bar past the `24 GB` GPU limit (an **OOM**, Out Of Memory failure while $y^+$ stays above `300`) against the compact green **stretched FVM** bar resolving $y^+ \\le 1$ inside `~1.1 GB`. Next, you test FVM conservation hands-on.",
+      callout: "Halving uniform 3D cube edge $\\Delta x$ multiplies VRAM by $8\\times$, whereas stretched body-fitted FVM resolves thin wall layers compactly.",
       presetPatch: {
         mode: "vram_trap",
         tau: 0.62,
@@ -807,9 +807,9 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       id: "fvm-telescoping",
       title: "Gauss Divergence & Exact Flux Telescoping",
       body:
-        "Now let us stress-test the conservation audit from Slides 1 and 2 on a live four-cell mesh. Right now, the interior vertex sits slightly off center, creating only gentle skewness. Because **Finite Volume (FVM)** evaluates one shared flux $F_f$ on each interior wall (green leaving one cell, orange entering its neighbor), every interior pair cancels identically ($F_{L\\to R} + F_{R\\to L} = 0$), leaving only the outer boundary $\\partial\\Omega$.\n\nGrab the **Skew Vertex** handle and pull the interior corner far away from the middle to severely distort the four quadrilaterals. Watch the two readouts at the bottom as cell skewness climbs: verify that FVM conservation stays pinned at floating-point machine zero while **chain-rule FDM** builds a growing numerical mass drift.",
+        "Slides 1 and 2 contrasted Finite Volume face accounting against chain-rule Finite Difference mapping on a four-cell patch. At the starting interior vertex near center, cell skewness is mild and both global conservation metrics start small.\n\nSeeing both errors look modest on nearly square cells, an engineer claims that *any* discretization scheme leaks global mass once quadrilateral cells bend severely around a curved leading edge. Stress-test the four-cell mesh under extreme geometric skewness to test whether FVM and chain-rule FDM both suffer global conservation drift.",
       tryPrompt:
-        "Pull the Skew Vertex far off center to heavily distort the four cells, and compare how FVM Error stays at machine zero while FDM Drift climbs.",
+        "Falsify the universal-leak claim by driving the four-cell mesh into severe geometric skewness and comparing FVM against FDM global conservation error.",
       presetPatch: {
         mode: "fvm_fdm",
         lbmChannel: "cylinder",
@@ -826,8 +826,8 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       camera: { scale: 1.12, nx: 0.50, ny: 0.48 },
       goal: {
         prompt:
-          "Severely warp the four-cell mesh using the interior vertex handle while verifying that FVM global conservation error stays at machine zero.",
-        hint: "Drag the Skew Vertex handle much closer toward one of the outer corners or edges so the four quadrilaterals bend sharply away from 90-degree squares.",
+          "Stress-test the four-cell patch under severe geometric skewness to separate exact flux telescoping from metric-mapping drift.",
+        hint: "When the interior vertex warps cell corners far away from `90`-degree squares, why does adding one shared face flux $F_f$ to one neighbor and subtracting it from the other still cancel identically in FVM?",
         check: (sim, params) => {
           if (params.mode !== "fvm_fdm") return false;
           const res = evaluateFourCellFvmVsFdm(sim.vertexX, sim.vertexY);
@@ -839,7 +839,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
         }
       },
       whyExplanation:
-        "You just proved discrete Gauss divergence conservation on a severely distorted grid. Even when corners bend sharply, every shared interior face computes one unique numerical flux, adding it to the receiving cell and subtracting the exact same number from its neighbor. That guarantees machine-zero global conservation, whereas non-conservative chain-rule finite differences lose pairwise cancellation and create artificial numerical sources.",
+        "You just refuted the universal-leak claim and verified discrete Gauss divergence conservation on a severely skewed mesh. Even under heavy distortion, FVM computes one unique flux $F_f$ per shared interior wall with opposite outward normals ($F_{L\\to R} + F_{R\\to L} = 0$), telescoping every interior contribution to floating-point machine zero (`< 10⁻¹³`). Chain-rule FDM lacks pairwise face cancellation across warped Jacobian weights and leaks mass numerically. Notice the honest tradeoff: FVM guarantees global conservation on bad grids, yet severe skewness still degrades local gradient accuracy and slows linear-solver convergence.",
       takeaway:
         "Shared interior face fluxes cancel to machine precision in FVM regardless of cell skewness, whereas non-conservative FDM leaks mass.",
       formalization: {
@@ -859,8 +859,8 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
           id: "bridge-2a-d2q9-weights",
           kicker: "Concept Bridge",
           title: "From Warped Fluxes to 9 Lattice Weights (D2Q9)",
-          body: "Step 1 proved that Finite Volume preserves mass even on heavily skewed quadrilaterals, at the cost of building and storing curved unstructured meshes. Now we switch to **D2Q9 Lattice Boltzmann (LBM)**, which keeps a perfectly regular square grid and tracks `9` mesoscopic particle populations $f_0$ through $f_8$ at every node.\n\nEach timestep alternates two simple operations: local collision inside every cell followed by exact neighbor streaming along the nine lattice links. The weights are not arbitrary: rest weight $w_0 = 4/9$, four compass weights $w_{1..4} = 1/9$, and four diagonal weights $w_{5..8} = 1/36$ sum to `1` and satisfy fourth-order rotational symmetry so drag never depends on how an obstacle aligns with the grid. Next, we inspect how collision rate sets viscosity.",
-          callout: "Notice how 4/9 + 4(1/9) + 4(1/36) = 1 guarantees isotropic fluid inertia across all flow directions.",
+          body: "Step 1 proved that Finite Volume preserves mass even on heavily skewed quadrilaterals, at the cost of constructing and storing curved unstructured meshes. Now we switch to **D2Q9 Lattice Boltzmann (LBM)**, which keeps a perfectly regular square grid and tracks `9` mesoscopic particle populations $f_0$ through $f_8$ at every node.\n\nEach timestep alternates two simple operations: local collision inside every cell followed by exact neighbor streaming along the nine lattice links. The weights are fixed by Gauss-Hermite quadrature: rest weight $w_0 = 4/9$, four compass weights $w_{1..4} = 1/9$, and four diagonal weights $w_{5..8} = 1/36$ sum to `1` and satisfy fourth-order rotational symmetry so drag never biases along grid axes. Next, we inspect how collision rate sets viscosity.",
+          callout: "Notice how $4/9 + 4(1/9) + 4(1/36) = 1$ enforces isotropic fluid inertia across every flow direction.",
           presetPatch: {
             mode: "lbm",
             lbmChannel: "cylinder",
@@ -879,8 +879,8 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
           id: "bridge-2b-bgk-lu",
           kicker: "Concept Bridge",
           title: "BGK Relaxation τ, Lattice Viscosity ν, and Shear",
-          body: "In the previous bridge, you saw the nine D2Q9 velocity links and their isotropic weights. During the collision half-step, the **BGK** rule relaxes every population $f_q$ toward its local equilibrium $f_q^{\\text{eq}}$ over relaxation timescale $\\tau$. Using dimensionless **lattice units** (`lu`) with spacing $\\Delta x = 1$ and step $\\Delta t = 1$, sound speed squared is $c_s^2 = 1/3$ and **kinematic viscosity** is $\\nu = c_s^2(\\tau - 0.5) = (\\tau - 0.5)/3$.\n\nKeeping $\\tau > 0.5$ prevents negative-viscosity numerical blowup. Look at the channel above: `viridis` colors smooth flow speed while bright orange and blue patches reveal alternating **Von Kármán** wake vortices where viscous shear stress $\\|f - f^{\\text{eq}}\\|_2$ spikes. Next, you will probe that live wake yourself.",
-          callout: "Both the population Probe and the solid Cylinder obstacle can be dragged directly inside the live LBM channel.",
+          body: "The previous bridge introduced the nine D2Q9 velocity links and isotropic weights. During the collision half-step, the **BGK** rule relaxes every population $f_q$ toward its local equilibrium $f_q^{\\text{eq}}$ over relaxation timescale $\\tau$. In dimensionless **lattice units** (`lu`) with spacing $\\Delta x = 1$ and step $\\Delta t = 1$, sound speed squared is $c_s^2 = 1/3$ and **kinematic viscosity** is $\\nu = c_s^2(\\tau - 0.5) = (\\tau - 0.5)/3$.\n\nKeeping $\\tau > 0.5$ prevents negative-viscosity numerical blowup. In the channel above, `viridis` shades flow speed while alternating orange and blue patches reveal real physical **Von Kármán** wake vortices where viscous shear stress $\\|f - f^{\\text{eq}}\\|_2$ concentrates. Next, you will probe that live wake directly.",
+          callout: "Both the population Probe and the solid Cylinder obstacle can be moved directly inside the live LBM channel.",
           presetPatch: {
             mode: "lbm",
             lbmChannel: "cylinder",
@@ -897,9 +897,9 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
         }
       ],
       body:
-        "We are now inside the live 2D **D2Q9** cylinder wake, where nine particle populations hop to neighboring grid nodes and relax toward equilibrium $f^{\\text{eq}}$ via BGK collision with viscosity $\\nu = (\\tau - 0.5)/3$. Behind the solid cylinder, alternating blue and orange patches show real physical **Von Kármán vortex shedding**, while the bottom stencil panel displays the nine streamed populations against their equilibrium targets.\n\nMove the **f₀..f₈ Probe** well away from its starting spot into a bright vortex core or quiet outer stream (or adjust relaxation time $\\tau$ or inflow speed $u_0$) to watch the non-equilibrium viscous shear stress $\\|f - f^{\\text{eq}}\\|_2$ respond, then answer the D2Q9 check.",
+        "We are now inside the live 2D **D2Q9** cylinder wake at relaxation time $\\tau = 0.58$ and inflow speed $u_0 = 0.105\\text{ lu}$, with alternating orange and blue **Von Kármán** eddies shedding downstream and the population probe resting in mid-wake.\n\nA colleague inspects the BGK collision rule and conjectures that once streaming runs, every fluid cell stays close to equilibrium so the non-equilibrium norm $\\|f - f^{\\text{eq}}\\|_2$ looks nearly uniform across calm upstream air and swirling wake vortices. Put that conjecture to the test across contrasting flow regions or viscosity regimes, then answer the D2Q9 check.",
       tryPrompt:
-        "Move the population Probe into a swirling wake vortex or outer stream (or shift relaxation time or inflow speed) to inspect non-equilibrium shear, then answer the check.",
+        "Falsify the uniform-equilibrium conjecture by sampling contrasting flow regions or varying viscosity/inflow speed, then answer the D2Q9 check.",
       presetPatch: {
         mode: "lbm",
         lbmChannel: "cylinder",
@@ -917,8 +917,8 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
         prompt:
-          "Sample a different flow region with the population Probe (such as a swirling wake eddy or freestream) or adjust viscosity or inflow speed to inspect live BGK relaxation.",
-        hint: "Drag the f0..f8 Probe handle several cells away from its starting spot into an orange or blue vortex core, or move the LBM Relaxation or Inflow Speed slider.",
+          "Sample a contrasting flow region or shift viscosity/inflow regime to test whether non-equilibrium shear $\\|f - f^{\\text{eq}}\\|_2$ stays uniform.",
+        hint: "Which macroscopic physical tensor does Chapman-Enskog theory link to $(f - f^{\\text{eq}})$, and where around the cylinder are velocity gradients steepest versus flattest?",
         check: (sim, params) =>
           Math.hypot(sim.lbmProbeX - 22, sim.lbmProbeY - 12) >= 4 ||
           Math.abs(Number(params.tau ?? 0.58) - 0.58) >= 0.04 ||
@@ -931,22 +931,22 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       },
       microCheck: {
         question:
-          "An engineer writing a 2D D2Q9 Lattice Boltzmann solver from scratch sets the rest weight $w_0 = 4/9$ and the four cardinal weights $w_{1..4} = 1/9$. Which diagonal weights $w_{5..8}$ and kinematic viscosity formula $\\nu$ guarantee fourth-order isotropy and exact Navier-Stokes recovery?",
+          "An engineer coding a 2D D2Q9 solver sets $w_0 = 4/9$ and cardinal weights $w_{1..4} = 1/9$, then assigns diagonal weights $w_{5..8} = 1/18$ and viscosity $\\nu = \\tau / 3$. What two mathematical conditions do those choices violate?",
         options: [
-          "$w_{5..8} = 1/36$ and $\\nu = \\frac{1}{3}(\\tau - 0.5)$",
-          "$w_{5..8} = 1/18$ and $\\nu = \\frac{1}{2}(\\tau - 0.5)$",
-          "$w_{5..8} = 1/9$ and $\\nu = \\tau / 3$",
-          "$w_{5..8} = 1/4$ and $\\nu = 0.5 - \\tau$"
+          "The nine weights sum to `10/9` instead of `1` (true diagonals are $w_{5..8} = 1/36$), and omitting the `-0.5` discrete-streaming shift in $\\nu = \\frac{1}{3}(\\tau - 0.5)$ predicts wrong viscosity and misses the $\\tau = 0.5$ stability cliff.",
+          "The weights sum to `1` correctly, but $c_s^2$ must equal `1/2` rather than `1/3` on a 9-link lattice.",
+          "Diagonal weights must exceed cardinal weights ($w_{5..8} = 4/9$) because diagonal links are longer by $\\sqrt{2}$.",
+          "Kinematic viscosity in BGK scales as $\\nu = 3(\\tau + 0.5)$, so $\\tau / 3$ underestimates viscosity by a factor of `9`."
         ],
         correctIndex: 0,
-        hint: "All nine lattice weights must sum to `1`, and viscosity must vanish precisely when $\\tau$ reaches `0.5`.",
+        hint: "Sum $w_0 + 4 w_{1..4} + 4 w_{5..8}$ and recall what happens to $\\nu = c_s^2(\\tau - 0.5)$ when $\\tau$ approaches `0.5`?",
         explanation:
-          "Subtracting $4/9 + 4(1/9) = 8/9$ from `1` leaves $1/9$ split across four diagonals, giving $w_{5..8} = 1/36$. Chapman-Enskog analysis then yields $c_s^2 = 1/3$ and $\\nu = c_s^2(\\tau - 0.5) = \\frac{1}{3}(\\tau - 0.5)$."
+          "Since $w_0 + 4 w_{1..4} = 4/9 + 4/9 = 8/9$, normalizing $\\sum w_q = 1$ leaves $1/9$ split over four diagonals, fixing $w_{5..8} = 1/36$ for fourth-order isotropy. Meanwhile, discrete streaming contributes $-c_s^2/2$ of numerical diffusivity, so Chapman-Enskog theory gives $\\nu = \\frac{1}{3}(\\tau - 0.5)$ with stability limit $\\tau > 0.5$."
       },
       whyExplanation:
-        "You just inspected macroscopic Navier-Stokes vortices emerging purely from local particle relaxation and neighbor hopping. Because the equilibrium part $f^{\\text{eq}}$ carries bulk density and velocity while the leftover departure $(f - f^{\\text{eq}})$ encodes viscous stress, regions of intense wake shear produce large non-equilibrium norms without finite-difference velocity gradients.",
+        "You just refuted the uniform-equilibrium conjecture and saw Navier-Stokes shear emerge purely from cell-local kinetic departure. Equilibrium $f^{\\text{eq}}$ carries bulk density and momentum, while $(f - f^{\\text{eq}})$ encodes the viscous strain-rate tensor directly without finite-difference neighbor stencils, jumping sharply inside vortex cores and boundary shear layers. The engineering tradeoff: lowering $\\tau$ raises Reynolds number and sharpens vortices, yet approaching $\\tau \\to 0.5^+$ triggers single-relaxation BGK checkerboard instability.",
       takeaway:
-        "D2Q9 BGK collision and streaming recover viscous Navier-Stokes wakes using exact isotropic weights and local non-equilibrium shear.",
+        "D2Q9 BGK collision and streaming recover viscous Navier-Stokes wakes using exact isotropic weights and cell-local non-equilibrium shear.",
       formalization: {
         label: "Formalize the Math",
         formula:
@@ -964,8 +964,8 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
           id: "bridge-wake-to-poiseuille",
           kicker: "Concept Bridge",
           title: "Testing Solid Walls in a Periodic Poiseuille Channel",
-          body: "Step 2 explored vortex shedding around a cylinder in open flow, but how do we know the solid wall rule enforces true zero-slip friction with no subtle numerical offset? We now remove the cylinder and switch to a clean benchmark: a straight periodic channel with $N_y = 24$ rows, solid walls on `row 0` and `row 23`, and uniform **Guo body forcing** $F_x$ acting like a constant pressure gradient.\n\nReversing particles that cross into solid cells (**halfway bounce-back**) places the effective zero-velocity wall `0.5` lattice units away from each solid node center, at $y = 0.5$ and $y = N_y - 1.5 = 22.5$. Next, you will compare the simulated velocity profile against the exact analytical parabola.",
-          callout: "Orange simulated dots landing directly on the white analytical parabola verify exact halfway wall placement.",
+          body: "Step 2 explored vortex shedding around a cylinder in open flow, yet how do we verify that solid boundaries enforce exact zero-slip friction with no hidden offset? We now remove the cylinder and switch to a textbook benchmark: a straight periodic channel with $N_y = 24$ rows, solid wall cells on `row 0` and `row 23`, and uniform **Guo body forcing** $F_x$ acting as a steady pressure gradient.\n\nReversing populations that stream toward solid nodes (**halfway bounce-back**) enforces no-slip friction directly along wall links. Next, you will inspect the simulated velocity profile against the white analytical **Poiseuille** parabola and pinpoint where the zero-velocity wall actually lands.",
+          callout: "Orange simulated dots landing on the white analytical parabola validate exact no-slip wall placement.",
           presetPatch: {
             mode: "lbm",
             lbmChannel: "poiseuille",
@@ -982,9 +982,9 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
         }
       ],
       body:
-        "Before engineers trust any CFD code on aircraft wings, they validate wall friction on a flow with an exact textbook solution. In this $N_y = 24$-row channel, a uniform driving force $F_x$ balances viscous drag from kinematic viscosity $\\nu = (\\tau - 0.5)/3$, producing the exact **Poiseuille parabola** $u(y) = (F_x / 2\\nu)(y - y_{\\text{bot}})(y_{\\text{top}} - y)$ drawn in white.\n\nNotice how the orange LBM speed dots sit directly on that white curve all the way to both walls because **halfway bounce-back** reverses incoming particles mid-link. Adjust relaxation time $\\tau$ to change viscosity and peak channel speed, or drag the population probe close to the top or bottom wall, then answer the boundary-placement check.",
+        "In this $N_y = 24$-row periodic channel (`row 0` and `row 23` solid, $\\tau = 0.85$), uniform Guo forcing $F_x$ balances viscous drag from $\\nu = (\\tau - 0.5)/3$, producing the white analytical **Poiseuille parabola** $u(y) = \\frac{F_x}{2\\nu}(y - y_{\\text{bot}})(y_{\\text{top}} - y)$.\n\nA developer validating this code plugs the solid node centers ($y_{\\text{bot}} = 0.0, y_{\\text{top}} = 23.0$) into the analytical formula and finds a systematic velocity mismatch at every row. Probe near the solid boundaries and vary viscosity to see how tightly the orange dots track the exact parabola, then diagnose where halfway bounce-back actually places the $u = 0$ walls.",
       tryPrompt:
-        "Vary relaxation time to watch the orange LBM profile track the white analytical parabola, probe near a solid wall, and answer the bounce-back check.",
+        "Inspect the near-wall rows and viscosity response against the analytical Poiseuille parabola, then diagnose where the true zero-velocity walls sit.",
       presetPatch: {
         mode: "lbm",
         lbmChannel: "poiseuille",
@@ -1002,22 +1002,22 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       microCheck: {
         question:
-          "You configure a straight D2Q9 Poiseuille channel with $N_y = 24$ rows (`row 0` and `row 23` marked solid) using halfway bounce-back, then compare against the analytical parabola $u(y)$. Where do the effective zero-velocity ($u = 0$) no-slip walls actually lie?",
+          "In a $N_y = 24$-row D2Q9 Poiseuille channel (`row 0` and `row 23` solid) using halfway bounce-back, where do the effective zero-velocity ($u = 0$) walls actually lie, and what happens if you mistakenly compute the analytical parabola using channel height $H = 23$ instead of the true effective height?",
         options: [
-          "At $y = 0.0$ and $y = 23.0$, directly on the centers of the solid boundary nodes",
-          "At $y = 1.0$ and $y = 22.0$, directly on the outermost fluid node centers",
-          "Midway between solid and adjacent fluid nodes at $y = 0.5$ and $y = N_y - 1.5 = 22.5$",
-          "At the channel centerline $y = 11.5$, where shear stress reaches zero"
+          "The walls sit on the solid node centers (`0.0` and `23.0`), so $H = 23$ is exact.",
+          "The walls sit on the outermost fluid node centers (`1.0` and `22.0`), so true height is $H = 21$.",
+          "The walls sit midway between solid and fluid nodes at $y = 0.5$ and $y = 22.5$ ($H = 22$), so plugging $H = 23$ overpredicts centerline speed $u_{\\max} \\propto H^2$ by $(23/22)^2 - 1 \\approx 9.3\\%$.",
+          "The wall position shifts linearly with viscosity $\\nu$, moving outward by $\\tau$ cells as relaxation time increases."
         ],
         correctIndex: 2,
-        hint: "Trace a single lattice tick: a particle travels half a cell from the fluid node to the wall link and half a cell back.",
+        hint: "In one lattice tick, a reflected packet travels half a cell from the fluid node to the wall link and half a cell back; what effective channel width $H = y_{\\text{top}} - y_{\\text{bot}}$ does that leave?",
         explanation:
-          "Halfway bounce-back reflects outgoing populations mid-link, placing the zero-velocity wall exactly `0.5` lattice units from the solid node centers at $y_{\\text{bot}} = 0.5$ and $y_{\\text{top}} = N_y - 1.5 = 22.5$. Using full-grid coordinates $0$ and $23$ instead produces an apparent `1`-cell channel-width error."
+          "Halfway bounce-back reflects outgoing packets mid-link, placing the zero-velocity wall `0.5` lattice units from each solid node center at $y_{\\text{bot}} = 0.5$ and $y_{\\text{top}} = 22.5$ ($H = 22$). Because peak Poiseuille speed scales quadratically as $u_{\\max} = F_x H^2 / (8\\nu)$, mistakenly using $H = 23$ inflates the analytical prediction by $(23/22)^2 \\approx 1.093$ (`+9.3%`)."
       },
       whyExplanation:
-        "You just verified a classic wall-boundary benchmark that catches subtle slip bugs before production runs. Because each reflected population spends half a timestep traveling to the wall link and half a timestep returning, the zero-velocity boundary sits halfway between solid and fluid nodes, giving second-order agreement with the analytical Poiseuille parabola.",
+        "You just diagnosed the classic half-cell wall offset that catches boundary bugs before production CFD runs. Each bounced population spends half a timestep traveling to the solid-fluid link midpoint and half a timestep returning, locating $u = 0$ at $y = 0.5$ and $y = N_y - 1.5$ with second-order accuracy. The engineering tradeoff: halfway bounce-back conserves mass effortlessly on voxelized CAD, yet curved surfaces suffer staircasing unless upgraded to interpolated bounce-back, and large $\\tau > 1$ introduces subtle $\\mathcal{O}(\\tau^2)$ slip under single-relaxation BGK.",
       takeaway:
-        "Halfway bounce-back places the effective no-slip boundary midway between solid and fluid nodes, recovering exact second-order Poiseuille flow.",
+        "Halfway bounce-back places the effective no-slip boundary midway between solid and fluid nodes, recovering second-order Poiseuille flow.",
       formalization: {
         label: "Formalize the Math",
         formula:
@@ -1035,8 +1035,8 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
           id: "bridge-lbm-to-vram",
           kicker: "Concept Bridge",
           title: "Why Uniform 3D Cubes Hit a 24 GB GPU Wall Near Wings",
-          body: "Steps 2 and 3 showcased why uniform Lattice Boltzmann is fast, local, and accurate on 2D channels. Now we scale up to a real 3D aircraft wing to see the honest engineering tradeoff between LBM and FVM. A 3D **D3Q19** lattice stores `19` velocity directions (about `184` bytes per voxel across double buffers) on uniform cubes that cannot flatten thin only perpendicular to the surface.\n\nHalving cube edge $\\Delta x$ therefore multiplies total cells and GPU memory by $2^3 = 8\\times$. Below, compare the uniform-LBM memory bar against the vertical black `24 GB` GPU limit line and the compact green **stretched FVM** bar (`4.5M` anisotropic cells achieving $y^+ \\le 1$ in about `1.1 GB`). Next, try shrinking the 3D cubes toward the thin boundary layer yourself.",
-          callout: "The vertical black line marks a 24 GB GPU ceiling: uniform 3D LBM runs out of memory long before reaching y+ = 1.",
+          body: "Steps 2 and 3 showcased why uniform Lattice Boltzmann is fast, local, and accurate in 2D channels. Now we scale up to a real 3D aircraft wing to see the honest hardware tradeoff between uniform LBM and anisotropic FVM. A 3D **D3Q19** lattice stores `19` velocity links (`~184` bytes per voxel across double buffers) on uniform cubes that cannot flatten strictly normal to the wing.\n\nHalving cube edge $\\Delta x$ therefore multiplies total cells and GPU memory by $2^3 = 8\\times$. Below, compare the uniform-LBM memory bar against the vertical black `24 GB` GPU limit line and the compact green **stretched FVM** bar (`4.5M` anisotropic cells achieving $y^+ \\le 1$ in `~1.1 GB`). Next, test how far uniform refinement gets before hitting memory limits.",
+          callout: "The vertical black line marks a `24 GB` GPU ceiling: compare how uniform 3D cubes and stretched FVM trade memory against $y^+$.",
           presetPatch: {
             mode: "vram_trap",
             lbmChannel: "cylinder",
@@ -1053,9 +1053,9 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
         }
       ],
       body:
-        "Around a high-speed 3D wing, skin friction lives inside a microscopic boundary layer where **dimensionless near-wall height** $y^+ = (\\Delta x / 2)\\,u_\\tau / \\nu$ (first-cell thickness measured in viscous wall units) should reach $y^+ \\le 1$. Right now, the uniform 3D **D3Q19** cubes start coarse enough to fit inside a `24 GB` GPU, yet $y^+$ sits in the hundreds, completely missing the viscous sublayer.\n\nUse the **Voxel Δx** handle or slider to refine the uniform cubic grid toward the wing surface until uniform 3D LBM smashes past the vertical black `24 GB` GPU memory wall. Notice how **stretched body-fitted FVM** avoids this cubic trap by flattening cells strictly normal to the wall while keeping wide spans along the wing.",
+        "Around a high-speed 3D wing ($Re = 10^{6.7}$), skin friction lives inside a razor-thin boundary layer where dimensionless first-cell height $y^+ = (\\Delta x / 2)\\,u_\\tau / \\nu$ should reach $y^+ \\le 1$. At the starting uniform spacing $\\Delta x = 5.0\\text{ mm}$, D3Q19 LBM fits comfortably inside a `24 GB` GPU, yet $y^+$ sits in the high hundreds.\n\nSeeing ample spare VRAM at `5.0 mm`, a junior engineer assumes cutting uniform voxel size $\\Delta x$ by a factor of two or more will easily resolve the viscous sublayer ($y^+ \\le 1$) on a single `24 GB` GPU. Test that assumption by refining toward the wing surface and checking what $y^+$ remains when uniform D3Q19 breaches the `24 GB` ceiling.",
       tryPrompt:
-        "Refine the uniform 3D voxel spacing toward the wall until uniform D3Q19 LBM overflows the 24 GB GPU limit while y+ still sits in the hundreds.",
+        "Falsify the single-GPU uniform-refinement assumption by refining the 3D cubes toward the boundary layer until uniform D3Q19 breaches the 24 GB VRAM ceiling.",
       presetPatch: {
         mode: "vram_trap",
         lbmChannel: "cylinder",
@@ -1072,8 +1072,8 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
         prompt:
-          "Shrink the uniform 3D lattice spacing toward the boundary layer until uniform D3Q19 LBM breaches the 24 GB GPU memory ceiling.",
-        hint: "Drag the Voxel height handle downward (or lower the 3D Uniform Voxel spacing slider) until the red 3D LBM memory bar crosses well past the vertical 24 GB limit.",
+          "Falsify the single-GPU uniform-refinement claim by driving uniform D3Q19 LBM past the 24 GB VRAM ceiling and inspecting the remaining $y^+$.",
+        hint: "In 3D, voxel count scales as $V_{\\text{domain}} / \\Delta x^3$; by what factor does VRAM multiply each time uniform cube edge $\\Delta x$ is halved, and where does $y^+$ still sit at `24 GB`?",
         check: (sim, params) => getEffectiveVoxelMm(sim, params) <= 2.5,
         progressText: (sim, params) => {
           const vox = getEffectiveVoxelMm(sim, params);
@@ -1083,9 +1083,9 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
         }
       },
       whyExplanation:
-        "You just uncovered the core hardware-memory tradeoff separating uniform Cartesian LBM from anisotropic FVM. Because uniform cubes refine equally in all three directions, halving $\\Delta x$ inflates memory by $2^3 = 8\\times$, exhausting a `24 GB` GPU while $y^+$ still sits in the hundreds. Production 3D aerodynamics therefore pairs either stretched body-fitted FVM meshes or hierarchical octree-refined LBM with wall models.",
+        "You just refuted the single-GPU uniform-refinement assumption and uncovered the hardware wall separating uniform Cartesian LBM from anisotropic FVM. Because uniform cubes refine equally in all three axes, halving $\\Delta x$ multiplies memory by $2^3 = 8\\times$, exhausting `24 GB` while $y^+$ still sits in the hundreds. Production 3D aerodynamics resolves this tradeoff either with body-fitted stretched FVM prism layers (thin normal to the wall, wide along the chord, fitting in `~1.1 GB`) or with octree-refined GPU LBM paired with turbulent wall models.",
       takeaway:
-        "Cubic uniform-grid memory scaling traps 24 GB 3D LBM at coarse wall units, whereas anisotropic stretched FVM resolves $y^+ \\le 1$ compactly.",
+        "Cubic $1/\\Delta x^3$ scaling traps uniform 24 GB 3D LBM at coarse wall units, whereas anisotropic stretched FVM resolves $y^+ \\le 1$ compactly.",
       formalization: {
         label: "Formalize the Math",
         formula:
@@ -1099,57 +1099,57 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
   masteryQuiz: [
     {
       id: "lab16-q1-fvm-conservation",
-      title: "Why Skewed FVM Keeps Exact Global Mass",
+      title: "Global Conservation vs Local Accuracy on Skewed FVM",
       question:
-        "An aerodynamicist warps a four-cell mesh around a sharp wing leading edge until cells skew past `50%`, yet the Finite Volume solver's global mass conservation error stays below `10⁻¹³`. What guarantees this exact balance?",
+        "An aerodynamicist warps a four-cell mesh around a sharp wing leading edge past `50%` skewness. A teammate claims that because FVM keeps global mass conservation error below `10⁻¹³`, skewness has zero downside for FVM accuracy. Which statement is actually correct?",
       options: [
-        "Finite Volume skips all cells whose corner angles deviate more than `45` degrees from a square.",
-        "Every shared interior face evaluates one single flux added to the receiving cell and subtracted identically from its neighbor, canceling pairwise.",
-        "Finite Volume automatically projects every warped quadrilateral back onto a uniform 1D line.",
-        "Fluid velocity is forced to zero along every skewed interior edge to stop leaks."
+        "FVM eliminates both global mass drift and local truncation error completely on skewed cells.",
+        "Single-valued shared face fluxes guarantee exact pairwise cancellation ($F_{L\\to R} + F_{R\\to L} = 0$) to machine zero globally, even though severe skewness still degrades local face-gradient accuracy.",
+        "Chain-rule FDM conserves global mass identically whenever every cell's area Jacobian $J$ stays positive.",
+        "FVM maintains machine-zero conservation only on orthogonal Cartesian cells and leaks once skewness exceeds `45%`."
       ],
       correctIndex: 1,
-      hint: "Picture the green outward arrow and orange inward arrow crossing the exact same shared wall between two adjacent cells.",
+      hint: "Separate global telescoping of shared interior face fluxes from local interpolation accuracy across non-orthogonal cell centers: which one stays exact regardless of skewness?",
       explanation:
-        "By discrete Gauss divergence, summing cell balances sums fluxes over all faces. Computing one single flux $F_f$ on each shared interior wall guarantees $F_{L\\to R} + F_{R\\to L} = 0$ to floating-point machine precision regardless of skewness, leaving only outer boundary fluxes.",
+        "Computing one shared flux $F_f$ per interior face guarantees $F_{L\\to R} + F_{R\\to L} = 0$ to floating-point machine zero globally on arbitrarily skewed cells. However, non-orthogonality between cell-center lines and face normals still adds local truncation error and requires skewness corrections in industrial FVM solvers.",
       presetPatch: { mode: "fvm_fdm", tau: 0.62, uInlet: 0.095, lbmChannel: "cylinder", voxelMm: 1.8, reynoldsExp: 6.5 },
       visibleLayers: ["fvm_mesh", "fvm_audit"],
       hudIndices: [0, 1, 2]
     },
     {
       id: "lab16-q2-lbm-tau",
-      title: "Stability Limit on BGK Relaxation τ",
+      title: "Stability Cliff on BGK Relaxation τ",
       question:
-        "While tuning a D2Q9 BGK cylinder wake to reach a higher Reynolds number, a student lowers relaxation time $\\tau$ to `0.48`. Using $\\nu = (\\tau - 0.5)/3$, what happens immediately and why?",
+        "To push a D2Q9 BGK cylinder wake to a higher Reynolds number without shrinking grid spacing, a student lowers relaxation time $\\tau$ from `0.58` to `0.48`. Using $\\nu = (\\tau - 0.5)/3$, what happens immediately and why?",
       options: [
-        "The lattice switches smoothly into supersonic compressible shock-capturing mode.",
-        "Halfway bounce-back shifts the solid wall ten cells deeper into the fluid domain.",
-        "Kinematic viscosity $\\nu$ turns negative, acting like numerical anti-friction that amplifies oscillations into immediate blowup.",
-        "The nine lattice weights rescale automatically to equal `1/9` in every direction."
+        "Kinematic viscosity drops smoothly to $+0.0067\\text{ lu}$, producing crisp high-Reynolds turbulence.",
+        "The BGK relaxation factor $1/\\tau$ drops below `1`, overdamping the wake back to laminar flow.",
+        "Kinematic viscosity turns negative ($\\nu \\approx -0.0067\\text{ lu}$), making BGK over-relax past equilibrium ($1/\\tau > 2$) and amplify grid modes into immediate numerical blowup.",
+        "The effective lattice sound speed $c_s$ doubles automatically to compensate for the smaller $\\tau$."
       ],
       correctIndex: 2,
-      hint: "Substitute $\\tau = 0.48$ into the Chapman-Enskog viscosity formula $\\nu = (\\tau - 0.5)/3$ and check its sign.",
+      hint: "Substitute $\\tau = 0.48$ into both $\\nu = (\\tau - 0.5)/3$ and the BGK update $f^* = f - (1/\\tau)(f - f^{\\text{eq}})$; what happens when $1/\\tau > 2$?",
       explanation:
-        "Because $\\nu = c_s^2(\\tau - 0.5)$ with $c_s^2 = 1/3$, setting $\\tau \\le 0.5$ produces zero or negative kinematic viscosity. Instead of damping tiny perturbations, the BGK collision overshoots equilibrium and causes exponential numerical blowup.",
+        "At $\\tau = 0.48$, $\\nu = (0.48 - 0.5)/3 \\approx -0.0067\\text{ lu}$ is strictly negative and $1/\\tau \\approx 2.08 > 2$. Each collision flips the sign of $(f - f^{\\text{eq}})$ with larger amplitude than before, acting like numerical anti-diffusion that causes exponential blowup.",
       presetPatch: { mode: "lbm", lbmChannel: "cylinder", tau: 0.56, uInlet: 0.105, voxelMm: 1.8, reynoldsExp: 6.5 },
       visibleLayers: ["lbm_field", "lbm_stencil"],
       hudIndices: [2, 3]
     },
     {
       id: "lab16-q3-bounce-back-location",
-      title: "Effective Wall Position in Halfway Bounce-Back",
+      title: "Quantifying the Halfway Bounce-Back Channel Height",
       question:
-        "In a grid-aligned D2Q9 channel validation test, solid wall cells sit on `row 0` and `row 23`. Where does halfway bounce-back enforce the effective zero-velocity ($u = 0$) wall?",
+        "You run a D2Q9 Poiseuille channel with $N_y = 24$ rows (`row 0` and `row 23` solid) using halfway bounce-back and uniform Guo forcing $F_x$. If you compare simulated centerline speed against $u_{\\max} = F_x H^2 / (8\\nu)$, which effective height $H$ matches the simulation to second order?",
       options: [
-        "Directly on top of the outermost fluid node centers at `y = 1.0` and `y = 22.0`.",
-        "Three lattice cells inside the solid wall buffer.",
-        "Along the exact channel centerline where velocity is highest.",
-        "Midway (`0.5` lattice units) between solid boundary nodes and adjacent fluid nodes, at `y = 0.5` and `y = 22.5`."
+        "$H = 23.0\\text{ lu}$, measuring center-to-center between solid `row 0` and solid `row 23`.",
+        "$H = 21.0\\text{ lu}$, measuring center-to-center between outermost fluid `row 1` and `row 22`.",
+        "$H = 24.0\\text{ lu}$, equal to the total number of grid rows $N_y$.",
+        "$H = 22.0\\text{ lu}$, because halfway bounce-back places the zero-velocity walls mid-link at $y = 0.5$ and $y = 22.5$."
       ],
       correctIndex: 3,
-      hint: "Count the round-trip distance a particle travels leaving a fluid node, hitting the wall link, and returning in one timestep.",
+      hint: "If solid centers sit at `0` and `23` and halfway bounce-back places each $u = 0$ wall `0.5` lattice units inside the fluid gap, what is $y_{\\text{top}} - y_{\\text{bot}}$?",
       explanation:
-        "In one lattice tick, a reflected particle travels `0.5` cell widths to the mid-link wall and `0.5` cell widths back to its starting fluid node. That places the zero-velocity wall at $y = 0.5$ and $y = N_y - 1.5$, giving second-order parity with the exact Poiseuille parabola.",
+        "Reflected populations travel `0.5` cell to the link midpoint and `0.5` cell back in one tick, placing $u = 0$ at $y_{\\text{bot}} = 0.5$ and $y_{\\text{top}} = N_y - 1.5 = 22.5$. The true hydraulic channel height is $H = 22.5 - 0.5 = 22.0\\text{ lu}$, giving exact second-order Poiseuille parity.",
       presetPatch: { mode: "lbm", lbmChannel: "poiseuille", tau: 0.85, uInlet: 0.08, voxelMm: 1.8, reynoldsExp: 6.5 },
       visibleLayers: ["lbm_field", "lbm_stencil"],
       hudIndices: [0, 1]
@@ -1158,36 +1158,36 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       id: "lab16-q4-3d-vram-scaling",
       title: "3D Uniform Cubic Grid Scaling",
       question:
-        "A uniform 3D D3Q19 LBM simulation around a car mirror uses `8 GB` of GPU VRAM at voxel edge $\\Delta x = 2.0\\text{ mm}$. To sharpen wake details, the team cuts uniform spacing in half to $\\Delta x = 1.0\\text{ mm}$. How much VRAM does the refined grid require?",
+        "A uniform 3D D3Q19 LBM simulation around a side mirror uses `8 GB` of GPU VRAM at voxel edge $\\Delta x = 2.0\\text{ mm}$. To sharpen boundary-layer detail, the team cuts uniform spacing in half to $\\Delta x = 1.0\\text{ mm}$. How much VRAM does the refined uniform grid demand?",
       options: [
-        "`64 GB`, because halving uniform spacing across all three axes multiplies voxel count and memory by $2^3 = 8\\times$.",
-        "`16 GB`, because halving cell width only doubles memory linearly.",
-        "`32 GB`, because 3D grids scale quadratically like $\\Delta x^{-2}$.",
-        "`8 GB`, because D3Q19 always keeps `19` velocity links per node."
+        "`64 GB`, because halving uniform spacing along all three axes multiplies voxel count and memory by $2^3 = 8\\times$.",
+        "`16 GB`, because halving voxel width doubles memory linearly.",
+        "`32 GB`, because surface-area refinement scales quadratically as $2^2 = 4\\times$.",
+        "`128 GB`, because D3Q19 doubles both cell count ($8\\times$) and timestep count ($2\\times$) inside GPU memory."
       ],
       correctIndex: 0,
-      hint: "Count how many `1 mm` cubes pack inside a single `2 mm` cube along length, width, and height.",
+      hint: "How many `1 mm` cubes fill a single `2 mm` cube in 3D, and do extra explicit timesteps increase *memory* footprint or *runtime*?",
       explanation:
-        "Refining a uniform 3D lattice by a factor of two doubles grid points along $x$, $y$, and $z$ simultaneously: $2 \\times 2 \\times 2 = 8\\times$ more voxels. Multiplying `8 GB` by `8` demands `64 GB`, immediately overflowing a `24 GB` GPU.",
+        "Halving uniform spacing doubles nodes along $x$, $y$, and $z$ simultaneously, multiplying voxel count and VRAM by $2^3 = 8\\times$ (`8 GB x 8 = 64 GB`). Note that halving $\\Delta x$ also doubles explicit timestep count (`16x` total compute), but extra timesteps extend wall-clock runtime rather than doubling instantaneous GPU VRAM.",
       presetPatch: { mode: "vram_trap", tau: 0.62, uInlet: 0.095, lbmChannel: "cylinder", voxelMm: 1.2, reynoldsExp: 6.7 },
       visibleLayers: ["vram_grid", "vram_meter"],
       hudIndices: [0, 1, 3]
     },
     {
       id: "lab16-q5-noneq-meaning",
-      title: "What Non-Equilibrium Populations Encode",
+      title: "Non-Equilibrium Populations & Local Strain Rate",
       question:
-        "When you drag the D2Q9 population probe from calm upstream air into the swirling cylinder wake, why does the non-equilibrium norm $\\|f - f^{\\text{eq}}\\|_2$ jump sharply upward?",
+        "Why can a D2Q9 Lattice Boltzmann solver compute local viscous shear stress (and even a Smagorinsky turbulence strain rate $|\\bar{S}|$) purely inside a single grid cell without finite-differencing neighbor velocities?",
       options: [
-        "Because Lattice Boltzmann stops conserving local mass inside turbulent wakes.",
-        "Because steep velocity gradients and viscous shear stress inside vortices push particle populations away from local equilibrium.",
-        "Because the lattice sound speed $c_s$ flips sign behind solid obstacles.",
-        "Because the resting weight $w_0 = 4/9$ drops to zero wherever vorticity is nonzero."
+        "Because LBM assumes inviscid Euler flow where shear stress is identically zero everywhere.",
+        "Because Chapman-Enskog expansion ties the second velocity moment of the local non-equilibrium departure $(f_q - f_q^{\\text{eq}})$ directly to the viscous strain-rate tensor $S_{\\alpha\\beta}$.",
+        "Because macroscopic velocity $\\mathbf{u}$ is stored as a global polynomial across the entire channel.",
+        "Because halfway bounce-back broadcasts wall shear stress instantaneously to every interior node."
       ],
       correctIndex: 1,
-      hint: "Recall which physical stress tensor Chapman-Enskog theory connects to the departure $f^{\\text{neq}} = f - f^{\\text{eq}}$.",
+      hint: "In Chapman-Enskog theory, what macroscopic quantity does $f_q^{\\text{eq}}$ encode versus the second moment of $(f_q - f_q^{\\text{eq}})$?",
       explanation:
-        "Equilibrium populations $f^{\\text{eq}}$ encode local density and bulk velocity, while the non-equilibrium part $(f - f^{\\text{eq}})$ directly encodes the viscous shear-stress tensor. Strong velocity gradients in the wake therefore drive $\\|f - f^{\\text{eq}}\\|_2$ much higher than in calm freestream flow.",
+        "Equilibrium populations $f_q^{\\text{eq}}$ encode local $\\rho$ and $\\mathbf{u}$, whereas the non-equilibrium second moment $\\sum_q c_{q\\alpha} c_{q\\beta}(f_q - f_q^{\\text{eq}})$ is directly proportional to viscous stress $-2\\rho\\nu S_{\\alpha\\beta}$. That lets GPU LBM compute shear stress and subgrid eddy viscosity completely locally with zero neighbor reads.",
       presetPatch: { mode: "lbm", lbmChannel: "cylinder", tau: 0.58, uInlet: 0.105, voxelMm: 1.8, reynoldsExp: 6.5 },
       visibleLayers: ["lbm_field", "lbm_stencil"],
       hudIndices: [0, 2]
@@ -1202,7 +1202,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       formula:
         "\\frac{d}{dt}\\int_{\\Omega_i} q\\,dV + \\oint_{\\partial\\Omega_i} \\mathbf{F}\\cdot\\mathbf{n}\\,dS = 0",
       markdown:
-        "The differential PDE $\\partial_t q + \\nabla\\cdot\\mathbf{F} = 0$ assumes smooth derivatives, whereas the integral form over every control volume $\\Omega_i$ holds even across shocks and bent unstructured cells [@leveque2002]. Discretizing the integral form directly is the defining foundation of the Finite Volume Method (FVM) and modern conservative neural operators [@cfo2025].",
+        "Applying Gauss's divergence theorem to $\\partial_t q + \\nabla\\cdot\\mathbf{F} = 0$ converts pointwise spatial derivatives into a surface flux balance around control volume $\\Omega_i$ [@leveque2002]. Critically, the integral balance remains exact across shock discontinuities and arbitrarily distorted polyhedral cells where classical derivatives fail to exist. Modern Conservative Flux Operators (`CFO`) embed this exact edge-antisymmetric flux structure inside graph neural networks so learned CFD surrogates inherit machine-precision conservation [@cfo2025].",
       citations: ["leveque2002", "cfo2025"]
     },
     {
@@ -1213,7 +1213,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       formula:
         "\\frac{\\partial}{\\partial x} = \\frac{1}{J}\\left(y_\\eta\\frac{\\partial}{\\partial\\xi} - y_\\xi\\frac{\\partial}{\\partial\\eta}\\right), \\qquad \\sum_{f\\in\\text{int}} (F_{L\\to R} + F_{R\\to L}) = 0",
       markdown:
-        "When non-conservative chain-rule FDM transforms derivatives onto curvilinear $(\\xi, \\eta)$ coordinates, discrete metric factors ($y_\\eta, y_\\xi$) fail to telescope across adjacent vertices unless special conservative metric identities are enforced [@ferziger2020]. FVM bypasses coordinate-mapping errors entirely because each shared face computes one flux used with opposite signs by its two neighboring cells.",
+        "In non-conservative curvilinear FDM, finite-differencing metric factors $(y_\\eta, y_\\xi, J)$ independently violates the discrete **Geometric Conservation Law (GCL)** $\\partial_\\xi(y_\\eta) - \\partial_\\eta(y_\\xi) = 0$, injecting spurious mass sources even in uniform freestream flow on skewed or moving grids [@ferziger2020]. FVM bypasses coordinate-transformation metrics completely by computing one shared flux $F_f$ per face, guaranteeing exact telescoping to $\\mathcal{O}(10^{-15})$ while focusing engineering effort on non-orthogonal gradient corrections [@leveque2002].",
       citations: ["ferziger2020", "leveque2002"]
     },
     {
@@ -1224,7 +1224,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       formula:
         "\\sum_{q=0}^8 w_q = 1, \\quad \\sum_{q=0}^8 w_q c_{q\\alpha} c_{q\\beta} = c_s^2 \\delta_{\\alpha\\beta}, \\quad \\sum_{q=0}^8 w_q c_{q\\alpha} c_{q\\beta} c_{q\\gamma} c_{q\\delta} = c_s^4(\\delta_{\\alpha\\beta}\\delta_{\\gamma\\delta} + \\delta_{\\alpha\\gamma}\\delta_{\\beta\\delta} + \\delta_{\\alpha\\delta}\\delta_{\\beta\\gamma})",
       markdown:
-        "The D2Q9 weights ($w_0 = 4/9$, $w_{1..4} = 1/9$, $w_{5..8} = 1/36$) come from a tensor product of 3-point Gauss-Hermite quadrature rules [@kruger2017lbm]. Satisfying isotropic lattice moments up to fourth order guarantees that the viscous stress tensor in the recovered Navier-Stokes equations has zero directional grid bias.",
+        "Projecting the continuous Maxwell-Boltzmann equilibrium onto Hermite polynomials and integrating with a 2D tensor product of 3-point Gauss-Hermite nodes ($c_i \\in \\{-1, 0, 1\\}$, weights $1/6, 2/3, 1/6$) produces the exact D2Q9 weights $w_0 = 4/9$, $w_{1..4} = 1/9$, $w_{5..8} = 1/36$ [@kruger2017lbm]. Fourth-order tensor isotropy is essential: a simpler D2Q5 compass-only lattice fails the fourth-moment condition, causing directional viscosity bias along the `0°` and `45°` grid axes.",
       citations: ["kruger2017lbm"]
     },
     {
@@ -1235,62 +1235,62 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       formula:
         "f_q(\\mathbf{x}+\\mathbf{c}_q, t+1) = f_q(\\mathbf{x}, t) - \\frac{1}{\\tau}\\left(f_q - f_q^{\\text{eq}}\\right), \\qquad Ma = \\frac{|\\mathbf{u}|}{c_s} \\ll 1",
       markdown:
-        "Standard single-relaxation BGK LBM recovers the weakly compressible Navier-Stokes equations with density fluctuations scaling as $\\mathcal{O}(Ma^2)$ [@kruger2017lbm]. Keeping lattice velocity $|\\mathbf{u}| \\lesssim 0.15\\text{ lu}$ ($Ma \\lesssim 0.26$) suppresses compressibility artifacts, while keeping $\\tau$ safely above `0.5` avoids over-relaxation instability.",
+        "Because D2Q9 truncates the Hermite expansion of $f_q^{\\text{eq}}$ at second order in $\\mathbf{u}$, isothermal BGK LBM recovers the weakly compressible Navier-Stokes equations with density fluctuations $\\delta\\rho/\\rho \\sim \\mathcal{O}(Ma^2)$ and cubic Galilean-invariance stress error $\\mathcal{O}(Ma^3)$ [@kruger2017lbm]. Keeping $|\\mathbf{u}| \\lesssim 0.15\\text{ lu}$ ($Ma \\lesssim 0.26$) suppresses both artifacts, whereas diffusive acoustic scaling ($\\Delta t \\propto \\Delta x^2$) keeps $Ma$ vanishingly small under grid refinement.",
       citations: ["kruger2017lbm"]
     },
     {
       id: "dd-lab16-intro-5",
       slideId: "intro-5-poiseuille",
-      title: "Guo Body Forcing & Elimination of Discrete Forcing Artifacts",
+      title: "Guo Body Forcing & Elimination of Discrete Lattice Artifacts",
       category: "theory",
       formula:
         "S_q = \\left(1 - \\frac{1}{2\\tau}\\right) w_q \\left[\\frac{\\mathbf{c}_q - \\mathbf{u}}{c_s^2} + \\frac{(\\mathbf{c}_q\\cdot\\mathbf{u})\\mathbf{c}_q}{c_s^4}\\right]\\cdot\\mathbf{F}, \\qquad \\rho\\mathbf{u} = \\sum_q f_q\\mathbf{c}_q + \\frac{1}{2}\\mathbf{F}",
       markdown:
-        "Naively adding a constant body force into $f_q$ injects spurious $\\mathcal{O}(\\Delta t)$ momentum errors into the continuity and stress equations [@kruger2017lbm]. Guo's forcing scheme introduces the $(1 - 1/(2\\tau))$ prefactor and half-step velocity shift, eliminating discrete forcing artifacts so Poiseuille flow matches the analytical parabola cleanly.",
+        "Simply adding a body-force term directly into post-collision populations leaves $\\mathcal{O}(\\Delta t)$ cross-terms between $\\mathbf{F}$ and $\\nabla\\mathbf{u}$ in the Chapman-Enskog momentum balance, distorting Poiseuille profiles and creating spurious velocities near curved interfaces [@kruger2017lbm]. Guo's scheme splits the force symmetrically across pre- and post-collision steps via the $(1 - 1/(2\\tau))$ prefactor and half-step velocity shift $+\\frac{1}{2}\\mathbf{F}$, recovering second-order accuracy cleanly.",
       citations: ["kruger2017lbm"]
     },
     {
       id: "dd-lab16-intro-6",
       slideId: "intro-6-vram-trap",
-      title: "D3Q19 Memory Footprint & Streaming Bandwidth Limits",
+      title: "D3Q19 Memory Footprint, AA-Pattern Streaming & Bandwidth Limits",
       category: "systems",
       formula:
         "\\text{Bytes/voxel} = 2 \\times 19 \\times 4\\text{ B} + \\text{aux} \\approx 184\\text{ B}, \\qquad N_{\\text{vox}} = \\frac{V_{\\text{domain}}}{\\Delta x^3}",
       markdown:
-        "In 3D FP32 LBM, standard ping-pong double buffering of `19` populations plus solid flags and macroscopic fields consumes roughly `184` bytes per voxel (`~76` bytes with advanced in-place AA-pattern streaming) [@kruger2017lbm]. Even with memory compression, cubic $1/\\Delta x^3$ growth makes uniform-grid $y^+ \\le 1$ wing aerodynamics infeasible on single GPUs without octree refinement.",
+        "In 3D FP32 LBM, naive ping-pong double buffering of `19` populations plus solid flags and macroscopic caches uses `~184` bytes per voxel; in-place **AA-pattern** streaming cuts memory roughly in half (`~76` bytes/voxel in FP32, or `~38` bytes in FP16 storage with FP32 collision) [@kruger2017lbm]. Even with half-precision storage, cubic $1/\\Delta x^3$ growth still pushes a uniform $y^+ \\le 1$ full-wing domain past `10¹²` voxels (`> 30 TB`), proving why uniform Cartesian LBM cannot resolve high-Re wall sublayers without octree refinement [@ferziger2020].",
       citations: ["kruger2017lbm", "ferziger2020"]
     },
     {
       id: "dd-lab16-step-1",
       slideId: "fvm-telescoping",
-      title: "Discrete Gauss Conservation & Conservative Neural Fluxes",
+      title: "Discrete Gauss Conservation, Non-Orthogonality & Neural Fluxes",
       category: "theory",
       formula:
         "\\sum_{i}\\int_{\\Omega_i}\\nabla\\cdot\\mathbf{F}\\,dV = \\sum_{i}\\sum_{f\\in\\partial\\Omega_i} F_f = \\sum_{f\\in\\partial\\Omega_{\\text{ext}}} F_f",
       markdown:
-        "Because every internal face $f$ is shared by cells $L$ and $R$ with opposite outward normals $\\mathbf{n}_L = -\\mathbf{n}_R$, evaluating one single-valued numerical flux $\\hat{\\mathbf{F}}_f$ guarantees $F_{L\\to R} + F_{R\\to L} = 0$ to `10⁻¹⁵` even on heavily skewed quads [@ferziger2020]. Conservative Flux Operators (`CFO`) embed this exact edge-antisymmetry directly into graph neural networks so learned PDE surrogates inherit exact conservation [@cfo2025].",
+        "Because every internal face $f$ joins cells $L$ and $R$ with opposite outward normals $\\mathbf{n}_L = -\\mathbf{n}_R$, evaluating one single-valued numerical flux $\\hat{\\mathbf{F}}_f$ guarantees $F_{L\\to R} + F_{R\\to L} = 0$ to `10⁻¹⁵` even on badly skewed quads [@ferziger2020]. Note the distinction between conservation and consistency: extreme non-orthogonality still degrades diffusive face-gradient interpolation unless corrected explicitly. Conservative Flux Operators (`CFO`) wire this exact antisymmetric edge-flux sum into graph neural operators so learned surrogates conserve mass and momentum exactly [@cfo2025].",
       citations: ["ferziger2020", "cfo2025"]
     },
     {
       id: "dd-lab16-bridge-2a",
       slideId: "bridge-2a-d2q9-weights",
-      title: "Split Collide-Stream Parallelism on GPU Architectures",
+      title: "Split Collide-Stream Parallelism & Roofline Bandwidth",
       category: "systems",
       formula:
         "\\text{Collision (local): } f_q^*(\\mathbf{x}) = \\mathcal{C}(f(\\mathbf{x})), \\qquad \\text{Streaming (shift): } f_q(\\mathbf{x}+\\mathbf{c}_q) = f_q^*(\\mathbf{x})",
       markdown:
-        "Unlike implicit FVM, which solves a global coupled linear system for pressure across the entire mesh at every step, explicit LBM decouples nonlinear physics into purely cell-local collisions and regular memory shifts [@kruger2017lbm]. That locality lets GPU LBM codes achieve billions of lattice-site updates per second on memory-bandwidth-bound hardware.",
+        "Implicit incompressible FVM must assemble and solve a global sparse Poisson system for pressure every timestep, creating global synchronization bottlenecks across GPUs. Explicit LBM avoids global elliptic solves altogether by splitting nonlinear relaxation into purely cell-local arithmetic followed by coalesced neighbor reads/writes [@kruger2017lbm]. Because arithmetic intensity is low (`~1-2 FLOP/byte`), GPU LBM performance is strictly memory-bandwidth-bound, routinely sustaining several billion lattice-site updates per second (GLUPS) on HBM3 accelerators.",
       citations: ["kruger2017lbm"]
     },
     {
       id: "dd-lab16-bridge-2b",
       slideId: "bridge-2b-bgk-lu",
-      title: "MRT & Regularized Collision Fixes Near Low Viscosity",
+      title: "MRT, Cumulant & Regularized Collisions Near Low Viscosity",
       category: "architecture",
       formula:
         "\\mathbf{f}^* = \\mathbf{f} - \\mathbf{M}^{-1}\\mathbf{S}\\mathbf{M}(\\mathbf{f} - \\mathbf{f}^{\\text{eq}})",
       markdown:
-        "Single-relaxation BGK relaxes both physical shear modes and unphysical high-order ghost modes at the same rate $1/\\tau$, causing checkerboard instabilities as $\\tau \\to 0.5^+$ [@kruger2017lbm]. Multi-Relaxation-Time (`MRT`) and regularized LBM transform populations into moment space $\\mathbf{M}\\mathbf{f}$ so non-hydrodynamic modes damp rapidly while shear viscosity stays crisp.",
+        "Single-relaxation BGK decays both physical shear-stress modes and unphysical high-order ghost moments (energy flux, kinetic energy squared) at the identical rate $1/\\tau$, causing odd-even checkerboard blowups whenever $\\tau \\to 0.5^+$ at high Reynolds numbers [@kruger2017lbm]. Multi-Relaxation-Time (`MRT`), regularized, and cumulant collision operators transform populations into moment space $\\mathbf{M}\\mathbf{f}$ so non-hydrodynamic ghost modes damp rapidly (`s_ghost ~ 1`) while physical shear viscosity remains arbitrarily small.",
       citations: ["kruger2017lbm"]
     },
     {
@@ -1301,18 +1301,18 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       formula:
         "\\sigma_{\\alpha\\beta}^{\\text{visc}} = -\\left(1 - \\frac{1}{2\\tau}\\right)\\sum_{q=0}^8 c_{q\\alpha} c_{q\\beta}\\left(f_q - f_q^{\\text{eq}}\\right), \\qquad \\nu = \\frac{1}{3}\\left(\\tau - \\frac{1}{2}\\right)",
       markdown:
-        "A multi-scale Chapman-Enskog expansion proves that the second velocity moment of the non-equilibrium population $f_q^{\\text{neq}} = f_q - f_q^{\\text{eq}}$ is directly proportional to the viscous strain-rate tensor $S_{\\alpha\\beta}$ [@kruger2017lbm]. Consequently, LBM computes local wall shear stress and Smagorinsky turbulence strain rates purely locally without finite-difference neighbor stencils.",
+        "Expanding $f_q = f_q^{(0)} + \\epsilon f_q^{(1)} + \\epsilon^2 f_q^{(2)}$ across acoustic ($t_1$) and diffusive ($t_2$) timescales proves that $f_q^{(1)} = -\\tau (\\partial_{t_1} + \\mathbf{c}_q\\cdot\\nabla_1) f_q^{\\text{eq}}$, whose second velocity moment is directly proportional to the viscous strain-rate tensor $S_{\\alpha\\beta}$ [@kruger2017lbm]. Consequently, LBM evaluates wall shear stress, drag, and Smagorinsky LES strain rates $|\\bar{S}|$ strictly locally inside each voxel with zero finite-difference neighbor stencils.",
       citations: ["kruger2017lbm"]
     },
     {
       id: "dd-lab16-bridge-3",
       slideId: "bridge-wake-to-poiseuille",
-      title: "Link-Wise Halfway Bounce-Back vs Wet-Node Boundaries",
+      title: "Link-Wise Halfway Bounce-Back vs Interpolated Curved Walls",
       category: "architecture",
       formula:
         "f_{\\bar{q}}(\\mathbf{x}_f, t+1) = f_q^*(\\mathbf{x}_f, t), \\qquad y_{\\text{wall}} = y_s + \\frac{1}{2}\\Delta x",
       markdown:
-        "Halfway bounce-back belongs to the family of link-wise wall schemes that require only flipping opposite lattice indices $\\bar{q}$ whenever a neighbor is marked solid [@kruger2017lbm]. It conserves mass exactly on arbitrary voxelized CAD geometries, though curved walls incur staircasing unless paired with interpolated Bouzidi bounce-back.",
+        "Halfway bounce-back flips outgoing links $q \\to \\bar{q}$ whenever a neighbor voxel is solid, guaranteeing exact discrete mass conservation on arbitrarily complex voxelized CAD or porous-media scans [@kruger2017lbm]. Its subtle pathology appears on curved walls oblique to the grid: binary solid/fluid masks degrade geometry to first-order staircasing, so aerodynamic solvers use Bouzidi linear/quadratic interpolated bounce-back weighted by the exact sub-voxel link distance $q_{\\text{wall}} \\in (0, 1]$ to restore second-order surface drag.",
       citations: ["kruger2017lbm"]
     },
     {
@@ -1323,7 +1323,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       formula:
         "\\Lambda = \\left(\\tau^+ - \\frac{1}{2}\\right)\\left(\\tau^- - \\frac{1}{2}\\right) = \\frac{3}{16}",
       markdown:
-        "Although halfway bounce-back is second-order accurate on straight channels, single-relaxation BGK introduces a subtle $\\mathcal{O}(\\tau^2)$ slip error when $\\tau$ grows far above `1.0` [@kruger2017lbm]. Two-Relaxation-Time (`TRT`) LBM splits symmetric and antisymmetric populations with two rates satisfying the magic parameter $\\Lambda = 3/16$, placing the exact Poiseuille wall at $y = 0.5$ independently of viscosity.",
+        "Although halfway bounce-back is second-order exact on straight channels at moderate $\\tau$, single-relaxation BGK introduces a numerical slip error proportional to $(\\tau - 0.5)^2 - 3/16$ that shifts the apparent wall inward whenever $\\tau$ rises well above `1.0` [@kruger2017lbm]. Two-Relaxation-Time (`TRT`) LBM splits symmetric ($f_q^+ = \\frac{1}{2}(f_q + f_{\\bar{q}})$) and antisymmetric ($f_q^-$) modes with independent rates locked to the magic parameter $\\Lambda = 3/16$, pinning the exact Poiseuille wall at $y = 0.5$ identically across all viscosities.",
       citations: ["kruger2017lbm"]
     },
     {
@@ -1334,7 +1334,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       formula:
         "AR_{\\text{wall}} = \\frac{\\Delta x_{\\parallel}}{\\Delta y_{\\perp}} \\sim 10^2\\text{ to }10^3, \\qquad y^+ = \\frac{\\Delta y_1\\,u_\\tau}{2\\nu} \\le 1",
       markdown:
-        "Because boundary-layer velocity gradients are hundreds of times steeper normal to a wing than along the chord, body-fitted FVM inflates razor-thin anisotropic prism layers with aspect ratios up to `1000:1` [@ferziger2020]. That directional stretching achieves $y^+ \\le 1$ across an entire aircraft wing in a few million cells (`~1.1 GB`), avoiding uniform-cube explosion.",
+        "Inside an attached aircraft boundary layer, wall-normal velocity gradients $\\partial u/\\partial y$ exceed streamwise gradients $\\partial u/\\partial x$ by two to three orders of magnitude [@ferziger2020]. Body-fitted FVM exploits this anisotropy by extruding thin prism/hexahedral layers with aspect ratios up to `1000:1`, achieving $y^+ \\le 1$ across an entire 3D wing in a few million cells (`~1.1 GB`). The tradeoff is stiffer algebraic coupling across high-aspect-ratio cells, requiring implicit multigrid or line-relaxation linear solvers instead of simple explicit stepping.",
       citations: ["ferziger2020"]
     },
     {
@@ -1345,7 +1345,7 @@ export const lab16FvmFdmLbm: LabDefinition<FvmFdmLbmSim> = {
       formula:
         "\\text{VRAM}_{\\text{D3Q19}} \\approx 184\\,\\text{B} \\times \\frac{V_{\\text{domain}}}{\\Delta x^3}, \\qquad y^+ = \\frac{(\\Delta x / 2)\\,u_\\tau}{\\nu}",
       markdown:
-        "At flight Reynolds numbers ($Re \\approx 5\\times 10^6$), resolving $y^+ \\le 1$ requires first-cell height $\\Delta y_1 \\sim 10\\,\\mu\\text{m}$. Uniform D3Q19 grids hit `24 GB` OOM around $y^+ \\approx 300\\text{ to }560+$ [@kruger2017lbm; @ferziger2020]. Industrial GPU LBM solvers bridge this gap with multi-level octree grid refinement near surfaces combined with equilibrium wall functions.",
+        "At flight Reynolds numbers ($Re \\approx 5\\times 10^6$), resolving $y^+ \\le 1$ requires first-cell height $\\Delta y_1 \\sim 10\\,\\mu\\text{m}$, forcing uniform D3Q19 grids into `24 GB` OOM around $y^+ \\approx 300\\text{ to }560+$ [@kruger2017lbm; @ferziger2020]. Industrial GPU LBM solvers bridge this gap with multi-level octree refinement (halving $\\Delta x$ and $\\Delta t$ locally around surfaces under acoustic scaling while rescaling non-equilibrium populations across coarse-fine interfaces) paired with algebraic wall functions for $y^+ \\sim 30\\text{ to }150$.",
       citations: ["ferziger2020", "kruger2017lbm"]
     }
   ],

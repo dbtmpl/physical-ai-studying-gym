@@ -800,7 +800,7 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
       id: "intro-3",
       kicker: "Hard-Negative Contrast",
       title: "3. Why Softmax Weights Concentrate on Nearby Neighbors",
-      body: "Slide 2 showed how pulling $z_a$ and $z_p$ together builds invariance to camera augmentations. Now imagine a multiple-choice quiz with $K + 1$ answers: given anchor $z_a$, the encoder must pick its matching positive $z_p$ out of $K$ unrelated negative keys $z_{n,j}$. **InfoNCE** (short for Noise-Contrastive Estimation) converts those cosine similarities into choice probabilities using a softmax layer, then charges negative log-likelihood $-\\ln p_{\\text{pos}}$ for the true match.\n\nWhy are the orange negative dots around the left circle drawn at completely different sizes? Not all distractors confuse the model equally. Faraway negatives on the opposite side of the circle (**easy negatives**) have low cosine similarity and already sit safely away from $z_a$. Nearby orange dots (**hard negatives**), representing look-alike scenes that sit close to $z_a$, earn much higher softmax probability $p_j$. Because the gradient pushes each negative away in proportion to $p_j$, those close look-alikes draw larger circle radii and receive the strongest repulsive force. Next, we see how one dial sharpens or softens that spotlight.",
+      body: "Slide 2 showed how pulling $z_a$ and $z_p$ together builds invariance to camera augmentations. Now imagine a multiple-choice quiz with $K + 1$ answers: given anchor $z_a$, the encoder must pick its matching positive $z_p$ out of $K$ unrelated negative keys $z_{n,j}$. **InfoNCE** (Noise-Contrastive Estimation) converts temperature-scaled cosine similarities into softmax probabilities via $L_{\\mathrm{InfoNCE}} = -\\ln \\frac{\\exp(z_a^\\top z_p / \\tau)}{\\exp(z_a^\\top z_p / \\tau) + \\sum_{j=1}^K \\exp(z_a^\\top z_{n,j} / \\tau)}$.\n\nWhy are the orange negative dots around the left circle drawn at completely different sizes? Faraway negatives on the opposite side of the circle (**easy negatives**) have low cosine similarity and already sit safely away from $z_a$. Nearby orange dots (**hard negatives**), representing look-alike scenes close to $z_a$, earn much higher softmax probability $p_j$. Because the anchor gradient pushes each negative away in proportion to $p_j$, those close look-alikes draw larger radii and receive the strongest repulsive force. Next, we see how one dial sharpens or softens that spotlight.",
       callout: "Softmax probability weights focus repulsive gradients automatically onto nearby look-alike distractors rather than distant easy negatives.",
       presetPatch: { tau: 0.18, numNegatives: 12, spread: 0.45, showCollapsed: false },
       visibleLayers: ["ring", "negatives"],
@@ -820,8 +820,8 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
       id: "intro-5",
       kicker: "Uniformity vs Collapse",
       title: "5. Avoiding Constant-Vector Dimensional Collapse",
-      body: "Slides 2 through 4 showed how alignment pulls matching views together while negative keys push unrelated scenes apart. What happens if you try to learn without negatives, rewarding only tight alignment? The neural network immediately discovers a trivial shortcut called **dimensional collapse**: map every single input frame to the exact same constant point $(1, 0)$, shown by the red dashed cluster on the left panel. That collapsed encoder achieves zero alignment error while throwing away 100 percent of visual information.\n\nNotice how the right panel catches collapse immediately: when every vector piles onto $(1, 0)$, all $K + 1$ quiz options tie at probability $1/(K+1)$, pinning InfoNCE loss at the dashed red ceiling $\\ln(K+1)$ and driving **uniformity** to `0`. Negative repulsion defeats collapse by spreading features evenly around $S^1$, making the Gaussian **uniformity potential** $L_{\\mathrm{unif}} = \\ln \\mathbb{E}[e^{-2\\|z_i - z_j\\|^2}]$ strongly negative and lifting the mutual-information lower bound $I(z_a; z_p) \\ge \\ln(K+1) - L_{\\mathrm{InfoNCE}}$ (connecting directly back to [Lab M.1](#lab=bayes-decision-kl-divergence)). Smooth, well-spread representations also support adversarial margin safety in [Lab M.9](#lab=adversarial-geometry-fgsm-pgd-robustness) and latent world models in [Lab 4.3](#lab=world-models-jepa-mpc). Next, take the controls yourself.",
-      callout: "Without negative repulsion, alignment alone collapses every input to one constant vector at loss ceiling ln(K + 1).",
+      body: "Slides 2 through 4 aligned matching views while pushing unrelated scenes apart. What happens if you train without negatives, rewarding only alignment? The encoder immediately exploits an objective-shortcut artifact called **dimensional collapse**: map every input to the constant point $(1, 0)$ (red dashed cluster on the left), scoring zero alignment error while discarding all visual information.\n\nThe right chart catches collapse immediately: when every vector piles onto $(1, 0)$, all $K + 1$ quiz options tie at $1/(K+1)$, pinning loss at the dashed red ceiling $\\ln(K+1)$ and driving **uniformity** to `0`. Negative repulsion defeats collapse by spreading features evenly on $S^1$, making $L_{\\mathrm{unif}} = \\ln \\mathbb{E}[e^{-2\\|z_i - z_j\\|^2}]$ strongly negative and lifting the mutual-information bound $I(z_a; z_p) \\ge \\ln(K+1) - L_{\\mathrm{InfoNCE}}$ ([Lab M.1](#lab=bayes-decision-kl-divergence)). Uniform representations also aid adversarial margins ([Lab M.9](#lab=adversarial-geometry-fgsm-pgd-robustness)) and world models ([Lab 4.3](#lab=world-models-jepa-mpc)). Next, take the controls yourself.",
+      callout: "Without negative repulsion, alignment alone collapses every input to one constant vector at loss ceiling $\\ln(K + 1)$.",
       presetPatch: { tau: 0.22, numNegatives: 12, spread: 0.35, showCollapsed: true },
       visibleLayers: ["ring", "collapse", "sweep"],
       canvasStage: "collapse"
@@ -832,34 +832,34 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
     {
       id: "step-1",
       title: "Positive Pair Alignment",
-      body: "Start by putting the unit-circle geometry from Slide 2 directly under your fingers. Right now, the green **positive view** $z_p$ sits far away from the blue **anchor** $z_a$ at $(1, 0)$, stretching a long dashed green chord across $S^1$. Because the angle $\\theta$ between the two crops of the same scene is wide, alignment error $\\|z_a - z_p\\|^2$ is high and the positive logit barely stands out from nearby orange distractors.\n\nDrag the green `Positive z_p` handle around the circle toward the blue anchor (or use the Spread Angle slider) until the two augmented views align tightly and the dashed chord nearly vanishes. Watch both the `Alignment` readout and the orange dot on the right-hand InfoNCE curve respond as cosine similarity approaches `+1`.",
-      tryPrompt: "Pull the green positive view tightly onto the blue anchor on the unit circle until the alignment chord nearly vanishes and InfoNCE loss falls.",
+      body: "Put the unit-circle geometry from Slide 2 to the test on the live ring. Right now, green **positive view** $z_p$ sits at a wide angular separation (`0.55 rad`) from blue **anchor** $z_a$ at $(1, 0)$, stretching a long dashed green chord across $S^1$ with substantial alignment error $\\|z_a - z_p\\|^2$ and elevated InfoNCE loss.\n\nA student notices that $z_p$ already lies in the same quadrant as $z_a$ ($\\cos(0.55) \\approx 0.85$) and conjectures that narrowing the angular gap further barely moves alignment error or InfoNCE loss because $\\cos\\theta$ flattens out near zero. Test that conjecture on the unit circle by reaching a tightly aligned positive-pair configuration.",
+      tryPrompt: "Test the flat-cosine conjecture on $S^1$ by reaching a tightly aligned positive-pair configuration where the alignment chord nearly vanishes.",
       whyExplanation:
-        "You just minimized contrastive alignment error on the unit circle $S^1$. Closing the angular gap $\\theta$ raises the positive cosine similarity $s_{\\text{pos}} = \\cos\\theta$ toward `+1` and shrinks squared chord distance $\\|z_a - z_p\\|^2 = 2 - 2\\cos\\theta$ toward zero. Boosting the numerator $\\exp(s_{\\text{pos}}/\\tau)$ lifts the positive softmax probability and builds invariance across camera crops and lighting shifts.",
+        "You just tested positive-pair alignment on $S^1$ and refuted the flat-cosine claim. Squared chord distance $\\|z_a - z_p\\|^2 = 2 - 2\\cos\\theta \\approx \\theta^2$ falls quadratically as $\\theta \\to 0$, boosting positive similarity $s_{\\text{pos}} = \\cos\\theta$ toward `+1` and lifting the numerator $\\exp(s_{\\text{pos}}/\\tau)$ cleanly above the distractors. In practice, models like SimCLR and CLIP apply this tight alignment after a discardable MLP projection head so backbone features still retain useful geometric cues.",
       takeaway:
-        "Tight positive alignment maps augmented views of the same scene to nearly identical unit vectors on the hypersphere.",
+        "Tight positive alignment shrinks squared chord error quadratically on $S^1$, mapping augmented views of the same scene to nearly identical unit directions.",
       presetPatch: { tau: 0.30, numNegatives: 8, spread: 0.55, showCollapsed: false },
       visibleControls: ["spread"],
       visibleLayers: ["ring", "alignment"],
       focusHandles: ["spread"],
       goal: {
-        prompt: "Align the augmented positive view closely with the anchor on the unit circle so alignment error approaches zero and InfoNCE loss drops.",
-        hint: "Drag the green Positive handle upward toward the blue anchor or reduce the Spread Angle slider until the dashed green chord becomes very short.",
+        prompt: "Achieve tight positive-pair alignment on $S^1$ so alignment error approaches zero and InfoNCE loss falls.",
+        hint: "Because squared chord distance equals $\\|z_a - z_p\\|^2 = 2 - 2\\cos\\theta$, what must happen to the angular separation $\\theta$ between $z_a$ and $z_p$ for chord error to approach zero?",
         check: (sim: LabM8Sim) => sim.spread < 0.2
       },
       microCheck: {
         question:
-          "During contrastive training on autonomous driving video, an encoder receives two different camera crops of the same intersection as $(z_a, z_p)$. What geometric property does pulling $z_a$ and $z_p$ together on $S^1$ create?",
+          "During contrastive training on $S^1$, an encoder cuts the positive angular spread $\\theta$ between $z_a$ and $z_p$ in half, from `0.60 rad` down to `0.30 rad`. Using $\\cos\\theta \\approx 1 - \\theta^2/2$, roughly how does alignment error $\\|z_a - z_p\\|^2 = 2 - 2\\cos\\theta$ change?",
         options: [
-          "Augmentation invariance, because both views map to nearly the same unit direction with near-zero chord distance",
-          "Maximum gradient variance across mini-batches by pushing all embeddings toward infinite length",
-          "Dimensional collapse, because aligning two views of one scene forces every unrelated scene onto the same point",
-          "Elimination of the softmax denominator so negative keys no longer affect training"
+          "It drops by roughly `4x` (from `0.35` down to `0.09`), because squared chord distance scales quadratically as $\\theta^2$ for small angles",
+          "It drops by exactly `2x`, because Euclidean chord length on a circle is proportional to $\\theta^2$",
+          "It stays nearly unchanged because $\\cos\\theta$ is flat near $\\theta = 0$",
+          "It increases slightly because $L_2$ normalization rescales the chord back to unit length"
         ],
         correctIndex: 0,
-        hint: "Think about what happens to two views of the same scene when their angle $\\theta$ on the unit circle shrinks to zero.",
+        hint: "If $\\cos\\theta \\approx 1 - \\theta^2 / 2$ makes $2 - 2\\cos\\theta \\approx \\theta^2$, by what factor does $\\theta^2$ shrink when $\\theta$ is halved?",
         explanation:
-          "Minimizing $\\|z_a - z_p\\|^2$ on the unit sphere encourages **alignment**: different crops or lighting shifts of the same scene land at the same direction, making downstream perception invariant to nuisance changes."
+          "Substituting $\\cos\\theta \\approx 1 - \\theta^2 / 2$ yields $\\|z_a - z_p\\|^2 \\approx \\theta^2$. Halving $\\theta$ therefore divides squared chord error by roughly four (`0.349` down to `0.089`), strongly rewarding tight alignment."
       },
       formalization: {
         label: "InfoNCE Loss",
@@ -876,38 +876,38 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
           id: "bridge-m8-2",
           kicker: "Softmax Hardness Filter",
           title: "How Temperature Controls Gradient Focus",
-          body: "In Step 1, you improved InfoNCE by moving the positive view $z_p$ closer to the anchor $z_a$. In real perception stacks and latent world models such as [Lab 4.3](#lab=world-models-jepa-mpc), the harder challenge is separating visually similar states that happen to be different moments in time. Unlike faraway antipodal negatives on the opposite side of $S^1$, these nearby **hard negatives** sit right beside $z_a$ and easily fool downstream planners.\n\nDividing every cosine similarity by **temperature** $\\tau$ turns the softmax denominator into an automatic hardness filter. When $\\tau$ is high, repulsive gradient spreads thinly across all $K$ keys. When $\\tau$ is small, the exponential magnifies tiny similarity gaps so the closest distractors absorb almost all of the repulsive push. Next, tune temperature directly and watch the orange circles resize.",
-          callout: "Temperature tau acts as a zoom lens on similarity gaps, shifting softmax weight onto the hardest nearby distractors."
+          body: "In Step 1, you improved InfoNCE by moving the positive view $z_p$ closer to the anchor $z_a$. In real perception stacks and latent world models such as [Lab 4.3](#lab=world-models-jepa-mpc), the harder challenge is separating visually similar states that happen to be different moments in time. Unlike faraway antipodal negatives on the opposite side of $S^1$, these nearby **hard negatives** sit right beside $z_a$ and easily fool downstream planners.\n\nDividing every cosine similarity by **temperature** $\\tau$ turns the softmax denominator into an automatic hardness filter. When $\\tau$ is high, repulsive gradient spreads thinly across all $K$ keys. When $\\tau$ is small, the exponential magnifies tiny similarity gaps so the closest distractors absorb almost all of the repulsive push. Next, test that sensitivity directly on the live ring.",
+          callout: "Temperature $\\tau$ acts as a zoom lens on similarity gaps, shifting softmax weight onto the hardest nearby distractors."
         }
       ],
-      body: "Right now, the positive pair starts moderately aligned while **temperature** $\\tau$ sits fairly high, flattening the logit gaps. Because a large $\\tau$ dilutes similarity differences, all ten orange negative circles around $S^1$ look nearly the same size, meaning distant easy distractors steal gradient attention away from close look-alikes.\n\nMove the Temperature Tau control into the sharp hard-negative mining regime (and optionally vary Negative Keys K to see denser distractors). Watch the closest orange neighbors swell in radius while faraway antipodal dots shrink, and track the orange marker sliding steeply downward along the blue loss curve on the right panel.",
-      tryPrompt: "Sharpen temperature tau into the hard-negative regime so softmax penalty concentrates onto the closest orange distractors and InfoNCE loss drops steeply.",
+      body: "Right now, the positive pair starts moderately aligned (`0.32 rad`) against $K = 10$ distractors, while **temperature** $\\tau$ sits high (`0.45`). At this baseline, all ten orange negative circles around $S^1$ appear nearly equal in size, spreading repulsive gradient almost evenly across distant and nearby keys.\n\nA colleague inspects the InfoNCE formula and claims that $\\tau$ merely multiplies the loss by an overall constant scale factor without changing which negative keys absorb the strongest repulsive gradient. Refute their claim by entering a sharp hard-negative regime where softmax weight concentrates overwhelmingly onto the closest distractors.",
+      tryPrompt: "Refute the constant-scale claim by entering a sharp hard-negative regime where softmax penalty concentrates onto the closest orange distractors.",
       whyExplanation:
-        "You just activated InfoNCE's built-in hard-negative mining mechanism. Scaling cosine similarities by $1/\\tau$ amplifies gaps between neighboring and distant keys before exponentiation, causing softmax weights $p_j$ to decay exponentially for faraway vectors and concentrate onto the closest neighbors. Because $s_{\\text{pos}}$ beats every $s_{\\text{neg}}$, sharpening drives InfoNCE steeply downward, though pushing $\\tau$ too low in real datasets risks over-repelling same-class false negatives.",
+        "You just refuted the constant-scale claim and activated InfoNCE's implicit hard-negative mining. Because logits enter the softmax as $s_j / \\tau$, shrinking $\\tau$ magnifies similarity gaps exponentially so faraway keys lose weight while the nearest hard negatives absorb almost all repulsive gradient $\\frac{1}{\\tau}\\sum_j p_j (z_{n,j} - z_p)$. The honest tradeoff is that excessively tiny $\\tau$ inflates gradient norms by $1/\\tau$ and over-repels same-class false negatives.",
       takeaway:
-        "Low temperature tau concentrates softmax probability and repulsive gradient onto the closest hard-negative neighbors.",
+        "Low temperature $\\tau$ concentrates softmax probability and repulsive gradient onto the closest hard-negative neighbors rather than scaling all keys equally.",
       presetPatch: { tau: 0.45, numNegatives: 10, spread: 0.32, showCollapsed: false },
       visibleControls: ["tau", "numNegatives"],
       visibleLayers: ["ring", "negatives", "sweep"],
       focusHandles: [],
       goal: {
-        prompt: "Enter the sharp hard-negative regime where softmax weight concentrates onto the closest orange distractors and InfoNCE loss drops steeply.",
-        hint: "Lower Temperature Tau toward the left end of the curve until the nearest orange dots grow noticeably larger than distant ones.",
+        prompt: "Enter the sharp hard-negative mining regime where softmax probability focuses onto the closest orange distractors and InfoNCE loss drops steeply.",
+        hint: "Because cosine similarities are divided by $\\tau$ inside $\\exp(s_j / \\tau)$, how does changing $\\tau$ affect the weight ratio $\\exp((s_{\\text{hard}} - s_{\\text{easy}})/\\tau)$ between nearby and distant negatives?",
         check: (sim: LabM8Sim) => sim.tau < 0.15
       },
       microCheck: {
         question:
-          "While $s_{\\text{pos}} > s_{\\text{neg}}$ on the unit circle, an engineer sharply decreases temperature $\\tau$ toward `0.05`. How do the repulsive softmax weights $p_j$ across the $K$ negative keys change?",
+          "Suppose a single hard negative accidentally sits *closer* to anchor $z_a$ than the positive view ($s_{n,1} = 0.90 > s_p = 0.80$). An engineer shrinks temperature $\\tau \\to 0^+$ expecting InfoNCE loss $L(\\tau)$ to drop toward zero. What actually happens?",
         options: [
-          "Every negative key approaches an identical uniform weight $1/K$ around the circle",
-          "Distant antipodal negatives on the far side of the circle absorb the strongest gradient push",
-          "Softmax weight concentrates sharply onto the closest hard negatives while distant keys shrink near zero",
-          "The positive chord distance $\\|z_a - z_p\\|^2$ automatically doubles on the unit circle"
+          "Loss drops exponentially to zero because the positive logit $s_p / \\tau$ grows toward $+\\infty$",
+          "Loss stabilizes at the collapse ceiling $\\ln(K+1)$ regardless of $\\tau$",
+          "Loss explodes toward $+\\infty$ as $(s_{n,1} - s_p)/\\tau$, because the misranked hard negative dominates the log-sum-exp denominator",
+          "All $K$ negative softmax weights equalize toward $1/K$ as $\\tau \\to 0^+$"
         ],
         correctIndex: 2,
-        hint: "Check how dividing cosine logits by a tiny $\\tau$ affects $\\exp(s_j / \\tau)$ for large versus small similarities $s_j$.",
+        hint: "What happens to the dominant term $\\exp((s_{n,1} - s_p)/\\tau)$ inside $L(\\tau) = \\ln\\big(1 + \\sum_j \\exp((s_{n,j} - s_p)/\\tau)\\big)$ when $s_{n,1} - s_p = +0.10 > 0$ and $\\tau \\to 0^+$?",
         explanation:
-          "Small $\\tau$ multiplies logit gaps by $1/\\tau$, so the exponential gives exponentially more weight to the largest negative similarities (the closest hard negatives) while suppressing distant distractors."
+          "Lowering $\\tau \\to 0^+$ sends InfoNCE to zero only when $s_p > \\max_j s_{n,j}$. Whenever any negative outranks the positive ($s_{n,1} > s_p$), its positive exponent $(s_{n,1} - s_p)/\\tau$ diverges linearly to $+\\infty$."
       },
       formalization: {
         label: "Temperature Gradient",
@@ -928,19 +928,19 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
           callout: "Alignment without uniformity collapses all features to a single constant point; negative repulsion preserves information capacity."
         }
       ],
-      body: "On screen right now, the red dashed cluster overlay illustrates **dimensional collapse**: every representation piles onto anchor $z_a$ at $(1, 0)$, pinning the right panel's dashed red line at the random-guess ceiling $\\ln(K+1)$. In addition, only a handful of negative keys are active, leaving wide empty arcs around the circle and a low mutual-information ceiling.\n\nTurn off the collapse overlay to inspect the uniform hypersphere distribution cleanly, and substantially expand the pool of Negative Keys K so distractors populate the ring densely. Watch the dashed $\\ln(K+1)$ ceiling climb on the right chart while the active InfoNCE loss stays well below it, widening the mutual-information gap.",
-      tryPrompt: "Dismiss the collapse overlay and build a densely populated uniform ring of negative keys that lifts the ln(K+1) ceiling well above the active loss.",
+      body: "On screen right now, the red dashed overlay shows **dimensional collapse**: every representation piles onto anchor $z_a$ at $(1, 0)$, pinning the dashed red ceiling at $\\ln(K+1) = \\ln 5 \\approx 1.61$ nats. Meanwhile, only $K = 4$ negative keys populate $S^1$, capping the mutual-information lower bound $I(z_a; z_p) \\ge \\ln(K+1) - L_{\\mathrm{InfoNCE}}$ below `1.61` nats.\n\nA teammate claims that `4` evenly spaced negatives already provide all the contrastive signal an encoder needs to certify high mutual information. Dismiss the collapsed baseline and construct a dense uniform ring of negatives that lifts the $\\ln(K+1)$ ceiling well above `2.5` nats.",
+      tryPrompt: "Dismiss the collapsed baseline and establish a dense uniform ring of negative keys that lifts the $\\ln(K+1)$ mutual-information ceiling above `2.5` nats.",
       whyExplanation:
-        "You just saw why large negative batches strengthen self-supervised representation learning. Populating $S^1$ with many evenly spaced distractors raises the ceiling $\\ln(K+1)$ in the mutual-information lower bound $I(z_a; z_p) \\ge \\ln(K+1) - L_{\\mathrm{InfoNCE}}$, while wide pairwise separation keeps the Gaussian uniformity potential $L_{\\mathrm{unif}}$ strongly negative instead of collapsing to `0`.",
+        "You just verified why large negative batches matter in self-supervised representation learning. Populating $S^1$ with many evenly spaced distractors raises the ceiling $\\ln(K+1)$ in $I(z_a; z_p) \\ge \\ln(K+1) - L_{\\mathrm{InfoNCE}}$ while keeping Gaussian uniformity $L_{\\mathrm{unif}}$ strongly negative instead of collapsing to `0`. Because $\\ln(K+1)$ grows only logarithmically, systems like SimCLR, CLIP, and MoCo trade extra cross-GPU memory or momentum queues to scale $K$ into the thousands.",
       takeaway:
-        "Useful contrastive embeddings balance tight positive alignment against dense, uniform hypersphere spread.",
+        "Useful contrastive embeddings balance tight positive alignment against dense, uniform hypersphere spread to certify high mutual information.",
       presetPatch: { tau: 0.20, numNegatives: 4, spread: 0.30, showCollapsed: true },
       visibleControls: ["numNegatives", "showCollapsed"],
       visibleLayers: ["ring", "collapse", "sweep"],
       focusHandles: [],
       goal: {
-        prompt: "Replace the collapsed baseline with a densely populated uniform ring of negative keys that pushes the ln(K+1) ceiling well above the active InfoNCE curve.",
-        hint: "Toggle Collapse Overlay off and raise Negative Keys K toward the upper end of its slider so many evenly spaced orange keys encircle the ring.",
+        prompt: "Replace the collapsed baseline with a densely populated uniform ring of negative keys that raises the $\\ln(K+1)$ ceiling well above the active InfoNCE curve.",
+        hint: "Since $L_{\\mathrm{InfoNCE}} \\ge 0$, what is the maximum mutual information $\\ln(K+1) - L_{\\mathrm{InfoNCE}}$ can certify at $K = 4$ versus a much larger negative pool, and which overlay shows the collapsed baseline?",
         check: (sim: LabM8Sim) => sim.numNegatives >= 12 && !sim.showCollapsed
       },
       formalization: {
@@ -955,35 +955,35 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
   masteryQuiz: [
     {
       id: "quiz-1",
-      title: "Why Negatives Prevent Collapse",
+      title: "Why Normalization Alone Cannot Stop Collapse",
       question:
-        "An engineer removes all negative keys from a contrastive encoder and trains it purely to minimize $\\|z_a - z_p\\|^2$ on augmented camera views. What failure mode occurs immediately?",
+        "An engineer removes all negative keys from a contrastive loss so it minimizes only $\\|z_a - z_p\\|^2$, arguing that $L_2$ normalization ($\\|z\\|_2 = 1$) already prevents collapse because outputs cannot shrink to the zero vector. What flaw breaks their argument?",
       options: [
-        "Dimensional collapse, where the encoder maps every input frame to the same constant vector with zero discriminative value",
-        "Gradient explosion, because unit-circle cosine similarity becomes unbounded without negative keys",
-        "Perfect uniformity, because minimizing chord distance automatically spreads unrelated scenes evenly around $S^1$",
-        "Super-Gaussian rotation, because positive pairs force embeddings onto orthogonal axes"
+        "The encoder can still output the exact same unit vector $(1, 0)$ for every input, satisfying $\\|z\\|_2 = 1$ and zero alignment error while destroying all scene information",
+        "Without negative keys, $L_2$ normalization causes cosine similarities to diverge above `+1`",
+        "Minimizing positive chord distance on $S^1$ automatically maximizes hypersphere uniformity $L_{\\text{unif}}$",
+        "Removing negative keys forces positive pairs to sit on opposite sides of $S^1$"
       ],
       correctIndex: 0,
-      hint: "Check what loss a constant function $f(x) = (1, 0)$ gets when only positive alignment is minimized.",
+      hint: "Does the constant function $f(x) = (1, 0)$ satisfy both $\\|f(x)\\|_2 = 1$ and $\\|f(x_a) - f(x_p)\\|^2 = 0$?",
       explanation:
-        "Without negative repulsion (or explicit variance/covariance regularizers such as VICReg), outputting one constant vector achieves exact zero alignment error while destroying all semantic information."
+        "$L_2$ normalization prevents zero-norm collapse and norm inflation, not constant-vector collapse. Mapping every frame to one unit vector achieves zero alignment loss on $S^1$ unless negative repulsion (or explicit variance/covariance terms like VICReg) pushes distinct scenes apart."
     },
     {
       id: "quiz-2",
-      title: "Temperature Tau and Hard Negatives",
+      title: "Temperature Scaling With a Misranked Negative",
       question:
-        "In an InfoNCE batch containing both visually similar hard negatives and unrelated easy negatives, what happens to the per-sample gradients when you decrease temperature $\\tau$ from `0.50` to `0.10`?",
+        "In an InfoNCE batch, positive similarity is $s_p = 0.80$ while one hard look-alike negative sits closer at $s_{n,1} = 0.90$. What happens to $L_{\\mathrm{InfoNCE}}$ when you slash temperature $\\tau$ from `0.50` down to `0.05`?",
       options: [
-        "Gradient weight spreads evenly across all $K$ negatives regardless of their angle to the anchor",
-        "Repulsive gradient concentrates sharply onto the closest hard negatives near the anchor",
-        "Positive pairs stop receiving any gradient because $1/\\tau$ cancels out of the numerator",
-        "The collapse ceiling $\\ln(K+1)$ drops to zero regardless of how many negatives are present"
+        "Loss drops steadily toward `0` because low $\\tau$ always improves hard-negative separation",
+        "Loss jumps sharply upward because the misranked negative's positive gap $(0.90 - 0.80)/\\tau$ magnifies `10x` inside the exponential",
+        "Loss stays fixed at $\\ln(K+1)$ because $s_p$ and $s_{n,1}$ are both positive",
+        "Gradient on $z_a$ drops to zero because all softmax probabilities equalize to $1/K$"
       ],
       correctIndex: 1,
-      hint: "Remember that cosine logits are divided by $\\tau$ before entering the softmax exponential.",
+      hint: "How does $(s_{n,1} - s_p)/\\tau = (0.90 - 0.80)/\\tau$ behave at $\\tau = 0.50$ versus $\\tau = 0.05$ inside $L(\\tau) = \\ln(1 + \\sum_j e^{(s_{n,j} - s_p)/\\tau})$?",
       explanation:
-        "Lowering $\\tau$ amplifies similarity differences by $1/\\tau$, causing softmax weights $p_j$ to concentrate onto the highest-similarity nearby negatives and focus repulsive gradient directly on hard look-alikes."
+        "At $\\tau = 0.50$, the exponent $(0.10)/0.50 = 0.20$ is mild; at $\\tau = 0.05$, it jumps `10x` to `2.0`, driving $L_{\\mathrm{InfoNCE}}$ sharply above `2.0` nats and concentrating massive corrective gradient on the misranked hard negative."
     },
     {
       id: "quiz-3",
@@ -992,46 +992,46 @@ export const labM8ContrastivePgd: LabDefinition<LabM8Sim> = {
         "After training a contrastive model with $K$ negatives, you observe alignment error $\\|z_a - z_p\\|^2 = 0$, uniformity potential $L_{\\text{unif}} = 0$, and InfoNCE loss equal to $\\ln(K+1)$. What do these three numbers prove?",
       options: [
         "The encoder achieved the theoretical maximum mutual information possible for batch size $K$",
-        "Every negative key sits directly opposite the anchor on the unit circle",
+        "Every negative key sits diametrically opposite the anchor on the unit circle",
         "All representations have collapsed to a single constant vector, giving random-chance probability $1/(K+1)$ and zero separability",
-        "Temperature $\\tau$ was set too small, causing numerical underflow in the softmax"
+        "Temperature $\\tau$ was set too small, causing floating-point underflow in the softmax"
       ],
       correctIndex: 2,
-      hint: "Evaluate $L_{\\text{unif}} = \\ln \\mathbb{E}[e^{-2\\|z_i - z_j\\|^2}]$ when every pair $(z_i, z_j)$ has distance `0`.",
+      hint: "What does $L_{\\text{unif}} = \\ln \\mathbb{E}[e^{-2\\|z_i - z_j\\|^2}] = 0$ tell you about every pairwise distance $\\|z_i - z_j\\|$?",
       explanation:
-        "When every input maps to the same point, all pairwise distances vanish ($L_{\\text{unif}} = \\ln 1 = 0$) and every softmax logit ties, pinning InfoNCE right at the random-guess ceiling $\\ln(K+1)$."
+        "For $e^{-2\\|z_i - z_j\\|^2}$ to average to `1` ($\\ln 1 = 0$), every pairwise distance must be `0`. All vectors sit at one point, tying all $K + 1$ softmax logits and pinning InfoNCE at the random-guess ceiling $\\ln(K+1)$."
     },
     {
       id: "quiz-4",
-      title: "Mutual Information Bound and Negative Count K",
+      title: "Logarithmic Scaling of the Mutual Information Bound",
       question:
-        "Using the InfoNCE mutual-information bound $I(z_a; z_p) \\ge \\ln(K+1) - L_{\\text{InfoNCE}}$, why do practical contrastive methods like SimCLR and CLIP train with very large numbers of negatives $K$?",
+        "Using the InfoNCE bound $I(z_a; z_p) \\ge \\ln(K+1) - L_{\\text{InfoNCE}}$, a team wants to raise their certifiable mutual-information ceiling by $+2.30$ nats (approximately $\\ln 10$). Roughly how must they change the number of negative keys $K$?",
       options: [
-        "Because larger $K$ lifts the upper ceiling $\\ln(K+1)$, allowing InfoNCE to bound and capture far more shared information between views",
-        "Because larger $K$ forces L2 normalization to map embeddings onto a 1D line instead of a hypersphere",
-        "Because increasing $K$ eliminates the need for data augmentations when forming positive pairs",
-        "Because larger $K$ makes temperature $\\tau$ mathematically irrelevant to the softmax weights"
+        "Multiply $K$ by roughly `10x`, because the ceiling grows only logarithmically as $\\ln(K+1)$",
+        "Add `2` or `3` extra negative keys per batch, because $\\ln(K+1)$ grows linearly with $K$",
+        "Halve temperature $\\tau$ instead, which raises the $\\ln(K+1)$ ceiling without changing $K$",
+        "Double the embedding dimension $d$, which multiplies $\\ln(K+1)$ by $d$"
       ],
       correctIndex: 0,
-      hint: "Because $L_{\\text{InfoNCE}} \\ge 0$, what is the largest mutual information the bound $\\ln(K+1) - L_{\\text{InfoNCE}}$ can ever certify?",
+      hint: "How much larger must $K + 1$ become so that $\\ln(K_{\\text{new}} + 1) - \\ln(K_{\\text{old}} + 1) \\approx \\ln 10 \\approx 2.30$?",
       explanation:
-        "Since $L_{\\text{InfoNCE}} \\ge 0$, the bound can never certify more than $\\ln(K+1)$ nats of mutual information (connecting back to KL divergence in [Lab M.1](#lab=bayes-decision-kl-divergence)). Larger $K$ raises that ceiling and provides harder distractors."
+        "Because $\\ln(10(K+1)) = \\ln(K+1) + \\ln 10 \\approx \\ln(K+1) + 2.30$, each additive $+2.30$ nat increase in the certifiable mutual-information ceiling requires an order-of-magnitude (`10x`) increase in negatives $K$, motivating large cross-GPU batches (SimCLR/CLIP) and momentum queues (MoCo)."
     },
     {
       id: "quiz-5",
       title: "Uniformity-Tolerance Tradeoff at Tiny Tau",
       question:
-        "Why can setting an excessively tiny temperature $\\tau$ hurt downstream classification accuracy even when it drives the contrastive training loss very low?",
+        "Why can setting an excessively tiny temperature $\\tau$ hurt downstream linear-probe classification accuracy even when it drives the contrastive training loss very low?",
       options: [
         "It pushes positive augmented views toward opposite sides of the unit circle",
-        "It forces every negative key to receive identical uniform softmax weight $1/K$",
-        "It removes L2 normalization so embedding norms diverge to infinity",
-        "It concentrates almost all repulsion onto the nearest neighbors, pushing apart semantically identical instances that appear as chance false negatives in the batch"
+        "It flattens softmax weights toward $1/K$, weakening repulsion on hard distractors",
+        "It disables $L_2$ normalization so embedding norms diverge during backpropagation",
+        "It concentrates almost all repulsion onto the nearest neighbors, pushing apart semantically identical instances that appear as chance false negatives in unlabeled batches"
       ],
       correctIndex: 3,
       hint: "In an unlabeled mini-batch, what happens when two different photos of stop signs appear as an anchor and a batch negative?",
       explanation:
-        "With unlabeled batches, nearby negatives often belong to the same semantic class (false negatives). Excessively tiny $\\tau$ places extreme repulsive gradient on those closest neighbors, fracturing semantic clusters needed by downstream linear probes."
+        "In unlabeled batches, the closest negative keys often belong to the same semantic class (false negatives). Excessively tiny $\\tau$ focuses extreme repulsive gradient onto those nearest neighbors, fracturing tight semantic clusters needed downstream."
     }
   ],
 

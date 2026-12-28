@@ -403,7 +403,7 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
       id: "intro-1-hook",
       kicker: "Fluid Fundamentals",
       title: "Why Real Water Never Suffers Mass or Volume Leaks",
-      body: "Try squeezing a sealed plastic bottle filled to the brim with water. Unlike air inside a bicycle pump, water refuses to compress under everyday pushes. On screen right now is a top-down 2D slice of flowing water where every arrow shows local **velocity** $\\mathbf{u}$ (speed and direction at that spot) and drifting blue dye dots trace the current.\n\nBecause water keeps a constant density, any fluid entering a small region must immediately push an equal amount out. Physicists measure local expansion using **divergence**, written $\\nabla\\cdot\\mathbf{u}$, which counts net outward flow per unit area. In bulk real water or slow air moving below `Mach 0.3` (less than `30%` of the speed of sound), internal pressure pushes back instantaneously so **mass and volume leaks never happen in nature** and $\\nabla\\cdot\\mathbf{u} = 0$ everywhere. Next, we uncover why computer fluid simulators accidentally break that law and how pressure fixes it.",
+      body: "Squeezing a sealed plastic bottle filled to the brim with water feels rock-solid because everyday pushes cannot compress a liquid. On screen right now is a top-down 2D slice of flowing water where every arrow shows local **velocity** $\\mathbf{u} = (u, v)$ (horizontal and vertical flow speed at that spot) and drifting blue dye dots trace the current.\n\nBecause water keeps a constant density, any fluid entering a tiny region must immediately push an equal amount out. Physicists measure local expansion using **divergence**, written $\\nabla\\cdot\\mathbf{u} = \\partial_x u + \\partial_y v$, which counts net outward flow per unit area. In bulk real water or slow air moving below `Mach 0.3` (less than `30%` of the speed of sound), internal pressure pushes back instantaneously so **mass and volume leaks never happen in nature** and $\\nabla\\cdot\\mathbf{u} = 0$ everywhere. Next, we uncover why computer fluid simulators accidentally break that law and how pressure fixes it.",
       callout: "Real incompressible fluids never invent or lose volume: internal pressure pushes back instantaneously to keep divergence at zero.",
       presetPatch: {
         geomMode: "mac",
@@ -445,7 +445,7 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
       id: "intro-3-loop",
       kicker: "Measuring Conservation",
       title: "How a Closed Loop Catches Simulation Leaks (Out − In)",
-      body: "Slide 2 showed how an unprojected solver step $\\mathbf{u}^*$ can invent phantom fluid volume. To locate those leaks without guessing, physicists draw an imaginary closed hoop around any region and count every drop crossing the rim. On screen, that detector is the blue dashed **Measuring Loop**, ringed with small arrows pointing straight across its border.\n\nOrange arrows pointing outward add to the tally while blue arrows pointing inward subtract from it, producing **net outward flux** (labeled `Out − In` below the hoop). Why is this boundary check so useful? In real open water, every drop entering one side of the loop exits the other side, so `Out − In` cancels cleanly to zero no matter how fast the river flows. Inside an unprojected simulation, however, any nonzero flux reading pinpoints an artificial leak trapped inside the loop. Next, we test whether a fast real whirlpool fools this detector.",
+      body: "Slide 2 showed how an unprojected solver step $\\mathbf{u}^*$ can invent phantom fluid volume. To locate those leaks without guessing, physicists draw an imaginary closed hoop $\\partial\\Omega$ around any region $\\Omega$ and integrate flow crossing the rim, shown on screen by the blue dashed **Measuring Loop** ringed with arrows pointing straight along the outward unit normal $\\mathbf{n}$.\n\nOrange outward arrows add to the tally while blue inward arrows subtract from it, producing **net outward flux** $\\Phi = \\oint_{\\partial\\Omega} \\mathbf{u}\\cdot\\mathbf{n}\\,ds$ (labeled `Out − In` below the hoop). By Gauss's Divergence Theorem, $\\Phi$ equals the exact area integral $\\iint_\\Omega (\\nabla\\cdot\\mathbf{u})\\,dA$ inside the hoop. In real open water, every drop entering one side exits the other so `Out − In` cancels to zero at any river speed; inside an unprojected simulation, nonzero flux pinpoints an artificial leak trapped inside. Next, we test whether a fast real whirlpool fools this detector.",
       callout: "Zero net flux (`Out − In = 0`) matches real incompressible flow; nonzero flux catches artificial volume creation or loss inside $\\mathbf{u}^*$.",
       presetPatch: {
         geomMode: "mac",
@@ -466,7 +466,7 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
       id: "intro-4-vortex",
       kicker: "Real Motion vs. Artifacts",
       title: "Real Physical Whirlpools Spin Without Leaking Volume",
-      body: "Slide 3 showed how a closed loop flags the simulator's unphysical orange Fluid Source with positive outward flux. Now look to the right at the purple **Swirling Vortex**, surrounded by tiny colored corner dots that mark local spin, called **vorticity** (purple spins counter-clockwise, green spins clockwise). Unlike the phantom orange source, a vortex is a **real physical flow feature**, like a river eddy or an airplane wingtip swirl.\n\nWhy does a fast whirlpool not trigger a volume leak? Because its fluid races in tight circles *along* the rim of the hoop rather than bursting straight across it. Adding up velocity along the rim gives **circulation** $\\Gamma$, which measures total swirling strength and stays large even while `Out − In` stays zero. That contrast defines the central challenge of fluid simulation: our pressure fix must erase artificial leaks while leaving real swirling eddies completely alive. Next, you will take control of the Measuring Loop to test both laws yourself.",
+      body: "Slide 3 showed how a closed loop flags the simulator's unphysical orange Fluid Source with positive outward flux. Now look to the right at the purple **Swirling Vortex**, surrounded by tiny colored corner dots marking local spin, called **vorticity** $\\omega_z = \\partial_x v - \\partial_y u$ (purple spins counter-clockwise, green spins clockwise). Unlike the phantom orange source, a vortex is a **real physical flow feature**, like a river eddy or an airplane wingtip swirl.\n\nWhy does a fast whirlpool not trigger a volume leak? Because its fluid races in tight circles *along* the rim's unit tangent $\\mathbf{t}$ rather than crossing outward along $\\mathbf{n}$. Integrating tangential velocity along the rim gives **circulation** $\\Gamma = \\oint_{\\partial\\Omega} \\mathbf{u}\\cdot\\mathbf{t}\\,ds$, which stays large even while `Out − In` stays zero. That contrast defines the central challenge of fluid simulation: our pressure fix must erase artificial leaks while leaving real swirling eddies alive. Next, you will take control of the Measuring Loop to test both laws yourself.",
       callout: "Orange source = simulation-only volume leak (positive `Out − In`). Purple vortex = real physical swirl (large circulation $|\\Gamma|$, zero `Out − In`).",
       presetPatch: {
         geomMode: "mac",
@@ -591,8 +591,8 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
     {
       id: "conservation-flux",
       title: "Step 1 · Catching Volume Creation with Gauss's Flux Law",
-      body: "Now put Slide 3's conservation detector to work on an unprojected simulation velocity field $\\mathbf{u}^*$, before any pressure correction runs. **Gauss's Divergence Theorem** states that net flow crossing a closed boundary (`Out − In`) equals the total fluid volume being invented or destroyed inside that boundary.\n\nRight now, the blue **Measuring Loop** sits in calm pass-through current, where inward blue arrows and outward orange arrows roughly cancel. Test the theorem directly: move the loop to capture the simulator's artificial leak so net outward flux climbs strongly positive. Notice how changing source strength or loop radius changes the reading once the leak sits inside, preparing us for Step 2's comparison against real swirling eddies.",
-      tryPrompt: "Move the blue Measuring Loop into the region where the unprojected solver invents fluid volume so net outward boundary flux climbs strongly positive.",
+      body: "Now put Slide 3's conservation detector to work on an unprojected simulation velocity field $\\mathbf{u}^*$, before any pressure correction runs. Right now, the blue **Measuring Loop** sits in calm pass-through current where inward blue normal arrows and outward orange normal arrows nearly cancel, keeping net outward flux (`Out − In`) close to zero.\n\nA student watches those canceling rim arrows and conjectures that because fluid streams smoothly across the sheet, any placement of the Measuring Loop will keep `Out − In` near zero unless the background crossflow speeds up. Put that conjecture to the test on $\\mathbf{u}^*$: explore the domain with the Measuring Loop to find where boundary flux cancellation breaks and `Out − In` climbs strongly positive.",
+      tryPrompt: "Falsify the uniform-cancellation conjecture by positioning the blue Measuring Loop where net outward boundary flux (`Out − In`) rises strongly above zero.",
       presetPatch: {
         geomMode: "mac",
         projFrac: 0.0,
@@ -610,8 +610,8 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
       autoPlay: true,
       camera: { scale: 1.15, nx: 0.39, ny: 0.50, allowBleed: true },
       goal: {
-        prompt: "Trap the unprojected solver's artificial volume leak inside the Measuring Loop so net outward flux rises strongly above zero.",
-        hint: "Look for the glowing orange Fluid Source where velocity arrows radiate outward in every direction, and drag the blue dashed hoop directly over it.",
+        prompt: "Falsify uniform flux cancellation by finding a loop position where net outward flux (`Out − In`) climbs strongly above zero.",
+        hint: "Where on the sheet do velocity arrows radiate outward in every direction rather than entering one side and exiting the other, and what happens to $\\mathbf{u}\\cdot\\mathbf{n}$ along the rim if you enclose that spot?",
         check: (sim, params) => ensureField(sim, params).loopFlux > 0.35,
         progressText: (sim, params) =>
           `Out − In: ${ensureField(sim, params).loopFlux >= 0 ? "+" : ""}${ensureField(sim, params).loopFlux.toFixed(3)}`,
@@ -619,7 +619,7 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
           "Only unprojected numerical sources or sinks (or external pipes entering a 2D slice) create net boundary flux; pure pass-through flow cancels cleanly."
       },
       whyExplanation:
-        "You just verified Gauss's Divergence Theorem directly on an unprojected velocity field $\\mathbf{u}^*$. In open pass-through current, every drop entering the left arc of the hoop exits the right arc, keeping net boundary flux near zero. Centering the loop on the orange Fluid Source enclosed a region with positive divergence ($\\nabla\\cdot\\mathbf{u}^* > 0$), flipping every rim arrow outward and producing a strong positive reading; in real bulk water, instantaneous pressure prevents this leak everywhere.",
+        "You just refuted the uniform-cancellation conjecture using **Gauss's Divergence Theorem**, $\\oint_{\\partial\\Omega} \\mathbf{u}\\cdot\\mathbf{n}\\,ds = \\iint_\\Omega (\\nabla\\cdot\\mathbf{u})\\,dA$. In open pass-through flow, every drop entering the upstream arc exits the downstream arc so `Out − In` cancels to zero. Enclosing the orange Fluid Source trapped positive divergence ($\\nabla\\cdot\\mathbf{u}^* > 0$), flipping every rim arrow outward and driving flux strongly positive; in real bulk water, instantaneous pressure eliminates this leak everywhere.",
       takeaway:
         "Net boundary flux measures the exact total volume created or destroyed inside a closed loop, ignoring pass-through current.",
       formalization: {
@@ -633,8 +633,8 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
     {
       id: "vortex-circulation",
       title: "Step 2 · Why Whirling Vortices Conserve Volume",
-      body: "In Step 1, enclosing the simulator's artificial orange leak drove net outward flux sharply positive. Now test whether fast spinning water also registers as a volume leak by comparing the orange source on the left against the purple **Swirling Vortex** on the right, surrounded by corner vorticity dots.\n\nA real river whirlpool or hurricane spins rapidly, yet it does not invent or destroy water. **Circulation** $\\Gamma$ sums the fluid velocity running *tangent* to the loop rim, whereas flux (`Out − In`) sums only the velocity punching *straight across* the rim. Reposition the Measuring Loop to isolate the real swirling eddy so circulation grows strong while net outward flux stays near zero, confirming what Step 4's pressure projection must preserve.",
-      tryPrompt: "Reposition the blue Measuring Loop to enclose pure swirling motion so tangential circulation is strong while net outward flux stays near zero.",
+      body: "In Step 1, enclosing the simulator's artificial orange leak drove net outward flux sharply positive. Now two active features share the sheet: the orange **Fluid Source** on the left and the purple **Swirling Vortex** on the right, ringed by corner vorticity dots. Recall that tangential **circulation** $\\Gamma = \\oint \\mathbf{u}\\cdot\\mathbf{t}\\,ds$ sums flow along the rim, whereas flux (`Out − In`) sums only flow crossing straight across it.\n\nA colleague claims that any region with strong swirling speeds must also register a large outward volume leak. Test that claim directly with the Measuring Loop: find a placement where tangential circulation $|\\Gamma|$ grows strong while net outward flux (`Out − In`) stays near zero.",
+      tryPrompt: "Falsify the colleague's claim by finding a Measuring Loop placement with strong tangential circulation $|\\Gamma|$ and near-zero net outward flux.",
       presetPatch: {
         geomMode: "mac",
         projFrac: 0.0,
@@ -653,8 +653,8 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
       camera: { scale: 1.15, nx: 0.62, ny: 0.48, allowBleed: true },
       goal: {
         prompt:
-          "Isolate a divergence-free swirling eddy inside the Measuring Loop so circulation is large while net outward volume leak remains near zero.",
-        hint: "Move the dashed blue hoop away from the outward-pushing orange leak and center it over the purple Swirling Vortex whose arrows run tangent to the circle.",
+          "Find a loop placement where tangential circulation $|\\Gamma|$ is large while net outward volume flux (`Out − In`) remains near zero.",
+        hint: "Around which flow feature do velocity arrows sweep parallel to a circular rim (large $\\mathbf{u}\\cdot\\mathbf{t}$) while crossing neither in nor out ($\\mathbf{u}\\cdot\\mathbf{n} \\approx 0$)?",
         check: (sim, params) => {
           const f = ensureField(sim, params);
           return Math.abs(f.loopFlux) < 0.08 && Math.abs(f.loopCirculation) > 0.3;
@@ -667,7 +667,7 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
           "A pure vortex is already divergence-free (zero net flux), carrying its motion in tangential circulation rather than radial expansion."
       },
       whyExplanation:
-        "You separated normal boundary flux from tangential circulation around a real physical eddy. Because arrows around the purple vortex sweep parallel to the circular rim instead of crossing outward through it, the normal component vanishes and `Out − In` stays near zero while tangential circulation $|\\Gamma|$ grows large. By Stokes' theorem, circulation equals the total enclosed vorticity, proving that pressure projection must strip out divergent leaks without damping real swirl.",
+        "You refuted the claim by separating normal flux from tangential circulation around a real physical eddy. Around the purple vortex, arrows sweep parallel to the circular rim instead of crossing outward through it, so the normal component $\\mathbf{u}\\cdot\\mathbf{n}$ vanishes and `Out − In` stays near zero while $|\\Gamma|$ grows large. By Stokes' theorem, $\\Gamma$ equals enclosed vorticity $\\iint \\omega_z\\,dA$, proving that pressure projection must strip divergent leaks without damping real swirl.",
       takeaway:
         "Pure vortices conserve volume with zero net flux, so incompressible solvers must remove sources while preserving swirling circulation.",
       formalization: {
@@ -725,8 +725,8 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
           camera: { scale: 1.10, nx: 0.5, ny: 0.5, allowBleed: true }
         }
       ],
-      body: "On screen right now is a **collocated** pressure grid filled with alternating red and blue squares. Remember that this checkerboard pattern is purely a **computer grid artifact**, never a real physical pressure wave in water. Because the wide collocated slope skips cell $i$, adjacent positive and negative squares cancel out and the fluid feels zero restoring push.\n\nUse the **Discretization** control below to change from the cell-centered layout to the staggered face-velocity layout so touching pressure cells couple directly across shared walls. Watch the red-blue checkerboard disappear while `max|∇×∇p|` stays at machine zero, giving us the clean discrete foundation needed for Step 4's full pressure projection.",
-      tryPrompt: "Switch Discretization to the staggered face-velocity grid layout so adjacent pressure cells couple directly and eliminate the checkerboard defect.",
+      body: "On screen right now is a **collocated** pressure grid filled with alternating red and blue squares. Remember that this checkerboard pattern is purely a **numerical discretization artifact**, never a real physical pressure wave in water: because the wide collocated slope $(p_{i+1} - p_{i-1}) / (2h)$ skips cell $i$, adjacent positive and negative squares cancel out and the fluid feels zero restoring push.\n\nA junior developer argues that any fixed Cartesian grid discretization suffers from this same pressure-velocity blind spot unless you abandon grids for particles. Test the available **Discretization** layouts below to find an Eulerian grid representation that eliminates the numerical checkerboard while keeping `max|∇×∇p|` at machine zero.",
+      tryPrompt: "Falsify the developer's claim by finding an Eulerian grid discretization that eliminates the numerical pressure checkerboard while keeping `max|∇×∇p|` at machine zero.",
       presetPatch: {
         geomMode: "collocated",
         projFrac: 1.0,
@@ -744,8 +744,8 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
       autoPlay: false,
       camera: { scale: 1.12, nx: 0.5, ny: 0.5, allowBleed: true },
       goal: {
-        prompt: "Eliminate the numerical red-blue pressure checkerboard by switching to the staggered cell-wall discretization.",
-        hint: "In the Discretization control bar, choose the Marker-and-Cell (MAC) staggered option where velocity lives on cell faces instead of cell centers.",
+        prompt: "Eliminate the numerical red-blue pressure checkerboard using an Eulerian grid discretization that couples adjacent pressure cells directly.",
+        hint: "Which grid discretization places pressure at cell centers and velocity on shared cell walls so the pressure slope reads immediate neighbors $(p_{i+1} - p_i)/h$ instead of skipping cell $i$?",
         check: (_sim, params) => String(params.geomMode ?? "collocated") === "mac",
         progressText: (_sim, params) =>
           `Layout: ${String(params.geomMode ?? "collocated") === "mac" ? "MAC Staggered (coupled)" : "Collocated (decoupled ±p)"}`,
@@ -753,20 +753,20 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
           "Staggered face differences couple immediate neighbor cells so alternating checkerboards can no longer hide in the discrete gradient nullspace."
       },
       whyExplanation:
-        "You just resolved the classic collocated checkerboard decoupling problem. On a cell-centered collocated grid, the wide difference $(p_{i+1} - p_{i-1}) / (2h)$ skips cell $i$, allowing alternating $+1, -1, +1$ pressure modes to produce zero force unless extra **Rhie-Chow** face stabilization is added. Shifting velocity components onto staggered MAC cell faces computes $(p_{i+1} - p_i) / h$ across touching neighbors, wiping out checkerboards automatically and keeping discrete $\\nabla_h\\times\\nabla_h p$ at machine zero so pressure never fabricates fake spin.",
+        "You just refuted the developer's claim by resolving the classic collocated checkerboard decoupling problem. On a cell-centered collocated grid, the wide difference $(p_{i+1} - p_{i-1}) / (2h)$ skips cell $i$, allowing alternating $+1, -1, +1$ pressure modes to produce zero force unless extra **Rhie-Chow** face stabilization is added. Shifting velocity components onto staggered MAC cell faces computes $(p_{i+1} - p_i) / h$ across touching neighbors, wiping out checkerboards automatically and keeping discrete $\\nabla_h\\times\\nabla_h p$ at machine zero so pressure never fabricates fake spin.",
       microCheck: {
         question:
-          "A fluid engineer tests a brand-new cell-centered (collocated) incompressible solver and spots wild alternating `+10, -10, +10` pressure stripes that leave velocity arrows completely unaffected. What is causing this failure?",
+          "A fluid engineer tests a cell-centered (collocated) incompressible solver and spots alternating `+10, -10, +10` pressure stripes that leave velocity arrows completely unaffected. A colleague blames the Poisson tolerance and recommends running `10x` more SOR iterations. What is the real root cause?",
         options: [
-          "The centered difference $(p_{i+1} - p_{i-1}) / (2h)$ samples two cells of identical sign and yields zero pressure gradient on alternating $(-1)^{i+j}$ modes.",
-          "Real incompressible water naturally breaks into microscopic high- and low-pressure squares whenever crossflow is present.",
-          "Staggered MAC grids store pressure on cell corners, which amplifies vorticity when solving the Poisson equation.",
-          "The Measuring Loop radius was too small to enclose the fluid source during the forward advection tick."
+          "The centered difference $(p_{i+1} - p_{i-1}) / (2h)$ samples two cells of identical sign and yields zero pressure gradient on alternating $(-1)^{i+j}$ modes, placing checkerboards in the discrete nullspace.",
+          "Insufficient Red-Black SOR sweeps leave high-frequency pressure waves unconverged until residual drops below `1e-12`.",
+          "Real incompressible water spontaneously splits into microscopic high- and low-pressure cells whenever vorticity interacts with crossflow.",
+          "The collocated discrete curl of a pressure gradient $\\nabla_h\\times\\nabla_h p$ becomes nonzero and cancels out the pressure push."
         ],
         correctIndex: 0,
-        hint: "Plug alternating values `+1, -1, +1` for cells `i-1, i, i+1` into the wide central-difference formula $(p_{i+1} - p_{i-1}) / (2h)$.",
+        hint: "What value does $(p_{i+1} - p_{i-1}) / (2h)$ evaluate to when you plug in alternating cell pressures `+10, -10, +10` for `i-1, i, i+1`?",
         explanation:
-          "In a collocated central-difference stencil, cells $i+1$ and $i-1$ always share the same sign on a checkerboard pattern $(-1)^{i+j}$, so their difference vanishes identically. That places checkerboards inside the discrete gradient nullspace, a purely numerical artifact cured by MAC staggering or Rhie-Chow interpolation."
+          "In a collocated central-difference stencil, cells $i+1$ and $i-1$ always share the same sign on a checkerboard pattern $(-1)^{i+j}$, so their difference vanishes identically regardless of how many SOR iterations run. Because checkerboards sit inside the discrete gradient nullspace, curing this purely numerical artifact requires MAC staggering or Rhie-Chow face interpolation."
       },
       takeaway:
         "Staggered MAC face differences couple adjacent pressure cells directly, eliminating checkerboards and keeping discrete curl of a pressure gradient equal to zero.",
@@ -825,8 +825,8 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5, allowBleed: true }
         }
       ],
-      body: "Now bring Steps 1 through 3 together on our checkerboard-free staggered MAC grid. Both Step 1's unphysical orange Fluid Source and Step 2's real purple Swirling Vortex are active inside the raw velocity field $\\mathbf{u}^*$. The solver computes the pressure field $p$ from $\\nabla^2 p = \\nabla\\cdot\\mathbf{u}^*$ and applies **Leray projection**, $\\mathbf{u} = \\mathbf{u}^* - \\alpha\\nabla p$, where blending fraction $\\alpha$ controls how much of the pressure correction is applied.\n\nUse the projection control to drive the fluid into the nearly incompressible regime where almost all artificial domain divergence disappears. Watch three things happen together: domain divergence plunges (`Div ↓`), the purple vortex keeps spinning cleanly, and the green top banner confirms the exact Pythagorean energy split $\\|\\mathbf{u}^*\\|^2 = \\|\\mathbf{u}_{\\mathrm{sol}}\\|^2 + \\|\\nabla p\\|^2$. This exact projection step reappears across later fluid solvers and physics-constrained neural models.",
-      tryPrompt: "Apply Leray pressure projection until almost all artificial volume divergence vanishes across the domain while the real swirling vortex survives intact.",
+      body: "On our checkerboard-free staggered MAC grid, both Step 1's unphysical orange Fluid Source and Step 2's real purple Swirling Vortex are active inside the raw velocity field $\\mathbf{u}^*$. Starting with zero pressure correction ($\\alpha = 0\\%$) in $\\mathbf{u} = \\mathbf{u}^* - \\alpha\\nabla p$, domain divergence sits high (`Div ↓ = 0%`).\n\nA skeptical student worries that applying pressure projection strongly enough to erase artificial divergence will also damp out the real swirling vortex or inject extra kinetic energy. Put that worry to the test on the MAC grid: drive the domain into the nearly incompressible regime (`Div ↓` past `95%`) and inspect whether the purple vortex survives and how kinetic energy splits across $\\|\\mathbf{u}_{\\mathrm{sol}}\\|^2$ and $\\|\\nabla p\\|^2$.",
+      tryPrompt: "Test whether erasing artificial divergence preserves the real vortex by driving domain divergence reduction past `95%` on the staggered MAC grid.",
       presetPatch: {
         geomMode: "mac",
         projFrac: 0.0,
@@ -853,8 +853,8 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
       autoPlay: true,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5, allowBleed: true },
       goal: {
-        prompt: "Eliminate almost all artificial volume divergence across the domain using Leray projection to recover pure divergence-free flow.",
-        hint: "Advance Leray Projection toward full strength on the MAC grid and watch the divergence reduction percentage climb past 95% while the vortex keeps spinning.",
+        prompt: "Recover a nearly divergence-free flow (`Div ↓` past `95%`) on the MAC grid while verifying that the swirling vortex and Pythagorean energy balance remain intact.",
+        hint: "In $\\mathbf{u} = \\mathbf{u}^* - \\alpha\\nabla p$ where $\\nabla^2 p = \\nabla\\cdot\\mathbf{u}^*$, what does $\\nabla\\cdot\\mathbf{u} = (1 - \\alpha)\\nabla\\cdot\\mathbf{u}^*$ tell you about how much pressure gradient must be subtracted to eliminate more than `95%` of divergence?",
         check: (sim, params) =>
           Number(params.projFrac ?? 0) >= 0.95 &&
           ensureField(sim, params).divReductionPct >= 95,
@@ -864,7 +864,7 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
           "At full projection, the corrected velocity field is strictly solenoidal (divergence-free) and satisfies the exact Pythagorean kinetic-energy split."
       },
       whyExplanation:
-        "You just executed Chorin's fractional-step Leray projection on a staggered MAC grid. Solving $\\nabla^2 p = \\nabla\\cdot\\mathbf{u}^*$ built the exact pressure hill whose gradient $\\nabla p$ cancels Step 1's divergent source without touching Step 2's curl. By the Helmholtz-Hodge decomposition, the solenoidal component $\\mathbf{u}_{\\mathrm{sol}}$ and irrotational gradient $\\nabla p$ are strictly orthogonal, guaranteeing that kinetic energy splits cleanly as $\\|\\mathbf{u}^*\\|^2 = \\|\\mathbf{u}_{\\mathrm{sol}}\\|^2 + \\|\\nabla p\\|^2$ with zero invented energy.",
+        "You just refuted the student's worry by executing Chorin's fractional-step Leray projection on a staggered MAC grid. Solving $\\nabla^2 p = \\nabla\\cdot\\mathbf{u}^*$ constructed the exact pressure hill whose gradient $\\nabla p$ cancels Step 1's divergent source while leaving Step 2's curl untouched ($\\nabla_h\\times\\nabla_h p \\equiv 0$). By Helmholtz-Hodge orthogonality, $\\langle \\mathbf{u}_{\\mathrm{sol}}, \\nabla p \\rangle = 0$, guaranteeing $\\|\\mathbf{u}^*\\|^2 = \\|\\mathbf{u}_{\\mathrm{sol}}\\|^2 + \\|\\nabla p\\|^2$ so projection never fabricates kinetic energy.",
       takeaway:
         "Leray projection subtracts the Poisson pressure gradient to strip out artificial volume leaks while preserving orthogonal swirling flow.",
       formalization: {
@@ -879,19 +879,19 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
   masteryQuiz: [
     {
       id: "quiz-01-divergence-loop",
-      title: "Interpreting Net Boundary Flux",
+      title: "Crossflow Scaling and Net Boundary Flux",
       question:
-        "You place the blue Measuring Loop inside a fast, uniform wind tunnel stream moving left-to-right with zero internal sources or sinks. What value does net outward flux (`Out − In`) report?",
+        "Inside a source-free wind tunnel channel, an engineer doubles the uniform crossflow speed $U_\\infty$ from `0.4` to `0.8` and predicts that net outward flux (`Out − In`) through the Measuring Loop will double. What is the flaw in this prediction?",
       options: [
-        "A large positive number proportional to the crossflow speed $U_\\infty$.",
-        "Zero, because every unit of fluid entering the left side exits through the right side.",
-        "A negative number, because faster wind automatically compresses water inside the loop.",
-        "A value equal to the tangential circulation $\\Gamma$ measured around the loop perimeter."
+        "Net outward flux quadruples instead of doubling because kinetic energy scales with $U_\\infty^2$.",
+        "Net outward flux remains identically zero at both speeds because uniform pass-through inflow on the upstream arc cancels outflow on the downstream arc.",
+        "Net outward flux turns negative at higher crossflow because faster flow compresses incompressible water inside the hoop.",
+        "Net outward flux equals the loop's tangential circulation $\\Gamma$, which scales linearly with $U_\\infty$."
       ],
       correctIndex: 1,
-      hint: "Compare the inward blue normal arrows on the upstream half of the hoop against the outward orange normal arrows on the downstream half.",
+      hint: "By Gauss's Divergence Theorem, if $\\nabla\\cdot\\mathbf{u} = 0$ everywhere inside the loop, what happens to the difference between upstream inflow and downstream outflow when $U_\\infty$ doubles?",
       explanation:
-        "By Gauss's Divergence Theorem, net outward flux measures total volume creation or destruction strictly inside the loop. Uniform pass-through flow enters and exits at equal rates, so inflow and outflow cancel identically to zero regardless of speed.",
+        "Gauss's Divergence Theorem equates $\\oint_{\\partial\\Omega} \\mathbf{u}\\cdot\\mathbf{n}\\,ds$ to $\\iint_\\Omega (\\nabla\\cdot\\mathbf{u})\\,dA$. Doubling a uniform stream doubles both inward flux on the left arc and outward flux on the right arc equally, so their sum cancels identically to zero at any speed.",
       presetPatch: {
         geomMode: "mac",
         projFrac: 0.0,
@@ -906,19 +906,19 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
     },
     {
       id: "quiz-01-vortex-vs-source",
-      title: "Vortex vs. Volume Leak",
+      title: "Doubling Vortex Circulation vs. Volume Leak",
       question:
-        "Why does centering the Measuring Loop over a fast, pure Swirling Vortex register large circulation $|\\Gamma|$ while keeping net outward flux (`Out − In`) near zero?",
+        "Suppose you double the circulation strength $\\Gamma$ of a pure regularized vortex centered inside the Measuring Loop while keeping source strength $\\sigma = 0$. How do tangential circulation and net outward flux (`Out − In`) each respond?",
       options: [
-        "Swirling vortices automatically switch the grid from collocated to staggered MAC layout.",
-        "Fluid velocity drops to zero everywhere along the dashed circle around a vortex core.",
-        "Fluid arrows sweep tangent to the circular rim instead of bursting outward across the boundary.",
-        "Internal viscosity immediately compresses water volume inside every whirlpool core."
+        "Both circulation and net outward flux double because faster rotation flings fluid across the rim.",
+        "Circulation doubles while net outward flux turns negative because low vortex-core pressure draws fluid inward.",
+        "Circulation doubles while net outward flux remains zero because purely azimuthal velocity stays tangent to the circular rim ($\\mathbf{u}\\cdot\\mathbf{n} = 0$).",
+        "Both circulation and net outward flux stay unchanged until Leray projection is turned on."
       ],
       correctIndex: 2,
-      hint: "Compare the direction of the spinning velocity arrows against the outward normal vector $\\mathbf{n}$ of the circular loop.",
+      hint: "For a circular loop centered on a vortex whose arrows sweep purely tangent to the rim, how do $\\mathbf{u}\\cdot\\mathbf{t}$ and $\\mathbf{u}\\cdot\\mathbf{n}$ each scale when $\\Gamma$ doubles?",
       explanation:
-        "Boundary flux integrates only the normal velocity component $\\mathbf{u}\\cdot\\mathbf{n}$ crossing the rim, whereas circulation integrates the tangential component $\\mathbf{u}\\cdot\\mathbf{t}$ along the rim. A pure eddy spins parallel to the circle, so divergence is zero and Leray projection preserves it.",
+        "Flux integrates the normal projection $\\mathbf{u}\\cdot\\mathbf{n}$, which vanishes identically around a centered pure vortex regardless of swirl speed. Circulation integrates the tangential projection $\\mathbf{u}\\cdot\\mathbf{t}$, so doubling $\\Gamma$ doubles circulation while divergence and net flux stay zero.",
       presetPatch: {
         geomMode: "mac",
         projFrac: 0.0,
@@ -935,17 +935,17 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
       id: "quiz-01-mac-tradeoff",
       title: "Engineering Tradeoff: Collocated vs. MAC",
       question:
-        "An aerospace CFD team is choosing between a **Collocated** layout and a **Staggered MAC** layout for an incompressible flow solver. Which statement describes their real engineering tradeoff?",
+        "An aerospace CFD team is choosing between a **Collocated** layout and a **Staggered MAC** layout for an incompressible flow solver over a curved car body. Which statement describes their real engineering tradeoff?",
       options: [
-        "Collocated grids prevent pressure checkerboards automatically, while MAC grids require Rhie-Chow stabilization.",
-        "MAC grids store pressure and all velocity components at one shared point, making unstructured car meshes trivial.",
-        "Collocated grids cannot simulate uniform crossflow $U_\\infty$ without violating Gauss's theorem.",
-        "MAC grids prevent checkerboards and preserve $\\nabla_h\\times\\nabla_h p = 0$ naturally, while collocated grids simplify data structures on curved unstructured meshes when paired with stabilization."
+        "Collocated grids suppress pressure checkerboards automatically, while MAC grids need Rhie-Chow face stabilization.",
+        "MAC grids store pressure and all velocity components at one shared cell center, making unstructured polyhedral meshes simpler.",
+        "Collocated grids violate Gauss's theorem on uniform crossflows unless switched to Lagrangian particles.",
+        "MAC grids prevent checkerboards and preserve $\\nabla_h\\times\\nabla_h p = 0$ naturally on Cartesian cells, while collocated grids simplify unstructured mesh storage once paired with Rhie-Chow stabilization."
       ],
       correctIndex: 3,
-      hint: "Think about both accuracy (how neighboring pressures couple) and software geometry (how easy each layout is on complex curved meshes).",
+      hint: "How do the two layouts trade off natural neighbor pressure coupling on structured cells against data-structure simplicity on curved unstructured meshes?",
       explanation:
-        "Staggered MAC grids place normal velocities on cell faces so touching cells couple directly and discrete curl of a gradient vanishes. Collocated grids keep all fields at cell centers, which simplifies irregular unstructured meshes at the cost of needing Rhie-Chow face stabilization to suppress checkerboards.",
+        "Staggered MAC grids place normal velocities on cell faces so touching cells couple directly and discrete curl of a gradient vanishes identically. Collocated grids co-locate all variables at cell centers, simplifying irregular unstructured meshes at the cost of needing Rhie-Chow stabilization to kill checkerboard modes.",
       presetPatch: {
         geomMode: "collocated",
         projFrac: 1.0,
@@ -960,19 +960,19 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
     },
     {
       id: "quiz-01-pythagorean-energy",
-      title: "Helmholtz-Hodge Energy Split",
+      title: "Helmholtz-Hodge Kinetic Energy Accounting",
       question:
-        "After a full Leray projection splits an unprojected velocity field into $\\mathbf{u}^* = \\mathbf{u}_{\\mathrm{sol}} + \\nabla p$, what happens to the total kinetic energy $\\|\\mathbf{u}^*\\|_2^2$?",
+        "Before Leray projection on a MAC grid, an unprojected field has kinetic energy $\\|\\mathbf{u}^*\\|_2^2 = 10.0$, and the pressure-gradient correction carries $\\|\\nabla p\\|_2^2 = 3.6$. A colleague claims the projected divergence-free flow could still hold energy `7.5` if vorticity is strong. Why is that impossible?",
       options: [
-        "It splits cleanly as $\\|\\mathbf{u}^*\\|_2^2 = \\|\\mathbf{u}_{\\mathrm{sol}}\\|_2^2 + \\|\\nabla p\\|_2^2$ because the divergence-free and curl-free fields are orthogonal.",
-        "The projected flow energy $\\|\\mathbf{u}_{\\mathrm{sol}}\\|_2^2$ always exceeds $\\|\\mathbf{u}^*\\|_2^2$ because pressure injects fresh kinetic energy.",
-        "It obeys $\\|\\mathbf{u}^*\\|_2^2 = \\|\\mathbf{u}_{\\mathrm{sol}}\\|_2^2 - \\|\\nabla p\\|_2^2$ because vortices subtract from sources.",
-        "Both $\\|\\mathbf{u}_{\\mathrm{sol}}\\|_2^2$ and $\\|\\nabla p\\|_2^2$ drop to zero whenever a vortex is present."
+        "Because $\\mathbf{u}_{\\mathrm{sol}}$ and $\\nabla p$ are $L^2$-orthogonal, exact Pythagorean splitting fixes $\\|\\mathbf{u}_{\\mathrm{sol}}\\|_2^2 = 10.0 - 3.6 = 6.4$ regardless of vorticity.",
+        "Because Leray projection always cuts kinetic energy in half to guarantee numerical stability.",
+        "Because strong vorticity makes $\\langle \\mathbf{u}_{\\mathrm{sol}}, \\nabla p \\rangle$ strictly positive, lowering $\\|\\mathbf{u}_{\\mathrm{sol}}\\|_2^2$ below `3.6`.",
+        "Because $\\|\\mathbf{u}^*\\|_2^2$ must equal $\\|\\mathbf{u}_{\\mathrm{sol}}\\|_2^2 - \\|\\nabla p\\|_2^2$, forcing projected energy above `13.6`."
       ],
       correctIndex: 0,
-      hint: "Recall what perpendicular (orthogonal) vectors satisfy in a right triangle, and check the green banner in Step 4.",
+      hint: "If $\\mathbf{u}^* = \\mathbf{u}_{\\mathrm{sol}} + \\nabla p$ with inner product $\\langle \\mathbf{u}_{\\mathrm{sol}}, \\nabla p \\rangle = 0$, what exact value must $\\|\\mathbf{u}_{\\mathrm{sol}}\\|_2^2$ take?",
       explanation:
-        "Integration by parts shows that a divergence-free field $\\mathbf{u}_{\\mathrm{sol}}$ and a pure pressure gradient $\\nabla p$ have zero inner product under compatible boundary conditions. Therefore Leray projection is an orthogonal $L^2$ projection that strictly obeys the Pythagorean identity and never fabricates kinetic energy.",
+        "Integration by parts guarantees $\\langle \\mathbf{u}_{\\mathrm{sol}}, \\nabla p \\rangle = 0$ under compatible boundary conditions. Expanding $\\|\\mathbf{u}_{\\mathrm{sol}} + \\nabla p\\|_2^2$ leaves zero cross term, so $\\|\\mathbf{u}_{\\mathrm{sol}}\\|_2^2 = \\|\\mathbf{u}^*\\|_2^2 - \\|\\nabla p\\|_2^2 = 10.0 - 3.6 = 6.4$ exactly; projection is strictly energy non-expansive.",
       presetPatch: {
         geomMode: "mac",
         projFrac: 1.0,
@@ -987,19 +987,19 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
     },
     {
       id: "quiz-01-winding-number",
-      title: "Inside/Outside Masks on Unstructured Shapes",
+      title: "Robust Inside/Outside Masks on Imperfect CAD",
       question:
-        "In **Dual + Winding** mode, a mesh around an irregular 2D obstacle has tiny gaps and tricky corners. How does the generalized winding number $W(\\mathbf{x})$ decide whether a probe sits inside the solid or out in the fluid?",
+        "An industrial CAD obstacle mesh contains a small missing gap along one edge. Why does the generalized winding number $W(\\mathbf{x})$ still separate interior points from exterior points cleanly where a single ray-casting parity test flips erratically?",
       options: [
-        "It tests whether local fluid speed $|\\mathbf{u}|$ exceeds the domain's maximum vorticity.",
-        "It sums the signed angle swept by every boundary edge around the probe, giving $|W| \\approx 1$ inside and $W \\approx 0$ outside.",
-        "It counts how many alternating red-blue checkerboard stripes cross the obstacle boundary.",
-        "It integrates outward normal flux around the polygon until divergence exceeds `0.35`."
+        "Winding numbers automatically weld missing CAD edges by solving a global Pressure-Poisson equation first.",
+        "Winding numbers integrate the signed angle subtended by every boundary element, so a tiny gap shifts $W(\\mathbf{x})$ smoothly by only a small fraction instead of flipping odd/even ray parity.",
+        "Winding numbers classify any cell with high vorticity as solid and any cell with zero vorticity as fluid.",
+        "Winding numbers discard all boundary segments near corners so only flat walls contribute."
       ],
       correctIndex: 1,
-      hint: "Stand inside a closed room and sweep your gaze around every wall (`360` degrees total); stand outside the building and compare how the angles add up.",
+      hint: "If a ray shoots straight through a tiny crack, parity flips abruptly from `1` to `0`; how much does the total `360`-degree signed angle sum change when one tiny boundary segment is missing?",
       explanation:
-        "The winding number totals the signed angles subtended by every oriented boundary segment around the query point divided by $2\\pi$. Interior points accumulate one full turn ($|W| = 1$), whereas exterior points see opposite sides cancel cleanly ($W = 0$), remaining robust even on imperfect CAD soups.",
+        "Generalized winding numbers average signed angles (or 3D solid angles) over the entire oriented boundary divided by $2\\pi$ (or $4\\pi$). A tiny crack only removes a tiny fraction of the total solid angle, leaving $W(\\mathbf{x}) \\approx 1$ inside and $W(\\mathbf{x}) \\approx 0$ outside, whereas ray-casting parity flips discontinuously whenever a ray escapes through the gap.",
       presetPatch: {
         geomMode: "unstructured",
         projFrac: 1.0,
@@ -1064,7 +1064,7 @@ export const lab01Conservation: LabDefinition<Lab01Sim> = {
       title: "Integral vs. Differential Continuity on Discrete Loops",
       category: "theory",
       markdown:
-        "Evaluating $\\oint \\mathbf{u}\\cdot\\mathbf{n}\\,ds$ around the circular Measuring Loop samples normal velocity along the perimeter and integrates numerically via midpoint quadrature [@anderson2010]. For a regularized 2D source of strength $\\sigma$, enclosing the core captures almost the entire strength $\\iint (\\nabla\\cdot\\mathbf{u})\\,dA \\approx \\sigma$, whereas shifting the loop outside the core lets the $1/r$ radial flux entering the near arc cancel the flux leaving the far arc to zero [@ferziger2020].",
+        "Evaluating $\\oint \\mathbf{u}\\cdot\\mathbf{n}\\,ds$ around the circular Measuring Loop samples normal velocity along the perimeter and integrates numerically via periodic midpoint quadrature, which achieves $O(M^{-2})$ convergence (and exponential convergence for smooth periodic integrands) [@anderson2010]. For a regularized 2D source of strength $\\sigma$ and core radius $r_c$, enclosing $r \\gg r_c$ captures $\\iint (\\nabla\\cdot\\mathbf{u})\\,dA = \\sigma r^2/(r^2+r_c^2) \\to \\sigma$, whereas shifting the loop strictly outside the core cancels the $1/r$ radial flux between the near and far arcs to zero [@ferziger2020].",
       formula:
         "\\Phi(\\partial\\Omega) = \\oint_{\\partial\\Omega} \\mathbf{u}\\cdot\\mathbf{n}\\,ds \\approx \\sum_{k=1}^{M} (\\mathbf{u}_k\\cdot\\mathbf{n}_k)\\,\\Delta s_k",
       citations: ["anderson2010", "ferziger2020"]

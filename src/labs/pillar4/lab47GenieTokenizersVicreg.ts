@@ -539,7 +539,7 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
       id: "intro-1-genie-goal",
       kicker: "Action Discovery",
       title: "Learning Playable Controls From Unlabeled Raw Video",
-      body: "The internet contains billions of hours of video showing games, sports, and human hands at work, yet almost none of those clips include joystick logs or motor commands. Can a world model invent its own steering controls purely by watching raw pixels? An **inverse-dynamics Latent Action Model** (LAM), pioneered by Genie, tackles this puzzle by comparing two consecutive video frames $(x_t, x_{t+1})$ and inferring a compact hidden action code that explains what moved between them.\n\nOn screen right now, 40 colored dots represent observed frame-to-frame motion vectors $(\\Delta x, \\Delta y)$ extracted from unlabeled video. Four clean physical directions appear as distinct colored clusters: **Right** (blue), **Left** (orange), **Up** (green), and **Down** (purple), with mild random background distraction drawn by the dashed circle. Next, we see how a tiny discrete dictionary snaps these noisy transitions into clean, reusable action verbs.",
+      body: "Billions of hours of online video show games, sports, and human hands in motion without a single joystick log or motor torque label attached. An **inverse-dynamics Latent Action Model** (LAM), pioneered by Genie, learns playable controls from raw pixels by mapping consecutive video frames $(x_t, x_{t+1})$ into a compact hidden action code $a_t = \\operatorname{LAM}(x_t, x_{t+1})$ that predicts what changed between them. Without an information bottleneck, that model would simply copy raw pixels from $x_{t+1}$ instead of discovering reusable controls.\n\nOn screen right now, 40 colored dots represent observed frame-to-frame motion vectors $(\\Delta x, \\Delta y)$ extracted from unlabeled video. Four true physical directions appear as distinct colored clusters: **Right** (blue), **Left** (orange), **Up** (green), and **Down** (purple), with mild random background distraction drawn by the dashed circle. Next, we see how a tiny discrete dictionary snaps these noisy transitions into clean, reusable action verbs.",
       callout: "Four colored motion clusters show the true directional transitions hidden inside unlabeled consecutive video frames.",
       presetPatch: {
         mode: "lam",
@@ -564,7 +564,7 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
       id: "intro-2-vq-codebook",
       kicker: "VQ-VAE Bottleneck",
       title: "Snapping Motion Vectors Onto a K=4 Prototype Codebook",
-      body: "Slide 1 showed four clean directional clusters when backgrounds stay calm. Real videos add swaying trees, flickering shadows, and camera shake, shown here by the wider dashed orange **background clutter** ring of amplitude $\\sigma_{\\text{bg}}$. If the model uses a huge continuous vector to describe $(x_t, x_{t+1})$, it will cheat by encoding random pixel noise instead of controllable steering.\n\nGenie solves this with a **Vector-Quantized** (VQ-VAE) **codebook**: a tiny dictionary of $K$ learned prototype vectors (the black diamonds) where every transition dot snaps to its nearest diamond along a thin gray line. When $K = 4$, each diamond locks cleanly onto one true direction. That tight bottleneck delivers high **Directional Purity**, strong **Held-Out Acc** on unseen clips, and high **Normalized Mutual Information** $\\text{NMI}(A; C)$ (a score from $0$ to $1$ measuring how cleanly discrete codes $C$ align with true actions $A$). Next, we test what happens when we make that codebook far too generous.",
+      body: "Slide 1 showed four clean directional clusters when backgrounds stay calm. Real videos add swaying foliage, flickering shadows, and camera shake, shown here by the wider dashed orange **background clutter** ring of amplitude $\\sigma_{\\text{bg}}$. If the encoder outputs a high-dimensional continuous vector, it cheats by memorizing random pixel clutter instead of controllable steering.\n\nGenie prevents that shortcut with a **Vector-Quantized** (VQ-VAE) **codebook** of $K$ learned prototype vectors $e_1, \\dots, e_K$ (black diamonds), snapping each transition $z_e$ to its nearest prototype $k^* = \\arg\\min_k \\|z_e - e_k\\|_2$ along a thin gray line. At $K = 4$, each diamond locks cleanly onto one true direction, yielding high **Directional Purity**, strong **Held-Out Acc**, and high **Normalized Mutual Information** $\\operatorname{NMI}(A; C) = 2I(A; C)/(H(A)+H(C)) \\in [0, 1]$ between discrete codes $C$ and true actions $A$. Next, we see what fails when that discrete codebook grows far too generous.",
       callout: "Even under strong $\\sigma_{\\text{bg}}$ clutter, a compact $K = 4$ bottleneck anchors its four diamonds squarely on the four true directions.",
       presetPatch: {
         mode: "lam",
@@ -689,7 +689,7 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
       id: "intro-7-vicreg",
       kicker: "Anti-Collapse Math",
       title: "VICReg Variance-Covariance Forces and Singular-Value Rank",
-      body: "Slide 6 watched Naive MSE crush 32 embeddings into a dead dot at the origin. While architectures like V-JEPA prevent collapse asymmetrically using a frozen moving-average target (**Stop-Grad+EMA**), **VICReg** (Variance-Invariance-Covariance Regularization) prevents collapse symmetrically inside one explicit loss function with three cooperating forces. First, **Invariance** pulls matching views $(Z, Z')$ close. Second, the **Variance hinge** pushes each coordinate axis's standard deviation above the dashed unit target circle $\\gamma = 1.0$ so particles cannot shrink to zero.\n\nEven with unit variance on both axes, particles could still flatten onto one diagonal line ($z_2 = z_1$), wasting half their capacity. The third term, **Covariance penalty**, drives off-diagonal correlations to zero so the axes stay independent. On the right bar chart, **singular values** $\\sigma_1, \\sigma_2$ measure spread along the two perpendicular principal axes, keeping **Effective Rank** near $2.0$ (a rich 2D cloud) instead of $1.0$ (a flat line) or $0$ (a dead dot). Next, you take direct control across all three world-model subsystems.",
+      body: "Slide 6 watched Naive MSE crush 32 embeddings into a dead dot at the origin. While architectures like V-JEPA prevent collapse asymmetrically using a frozen moving-average target (**Stop-Grad+EMA**), **VICReg** (Variance-Invariance-Covariance Regularization) prevents collapse symmetrically inside one explicit loss with three cooperating forces. First, **Invariance** pulls matching views $(Z, Z')$ close. Second, the **Variance hinge** pushes each coordinate axis's standard deviation above the dashed unit target circle $\\gamma = 1.0$ so particles cannot shrink to zero.\n\nEven with unit variance on both axes, particles could still flatten onto one diagonal line ($z_2 = z_1$), wasting half their capacity. The third term, **Covariance penalty**, drives off-diagonal correlations $C_{ij}(Z)$ to zero so the axes stay orthogonal. On the right line chart, blue $\\sigma_1$ and green $\\sigma_2$ trace the two principal **singular values** across gradient-descent steps near the dashed $\\gamma = 1.0$ line, holding **Effective Rank** near $2.0$ (an isotropic 2D cloud) instead of $1.0$ (a line) or $0$ (a point). Next, you take direct control across all three world-model subsystems.",
       callout: "Variance hinge pushes spread out to $\\gamma = 1.0$ while covariance decorrelation keeps both singular values active (Effective Rank near $2.0$).",
       presetPatch: {
         mode: "vicreg",
@@ -715,9 +715,9 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
     {
       id: "step-lam-discovery",
       title: "Genie LAM: K=4 Pure Action Discovery",
-      body: "We begin inside Genie's Latent Action Model (LAM) from Slides 1 and 2. Right now, the discrete VQ-VAE codebook holds $K = 4$ black prototype diamonds and background clutter $\\sigma_{\\text{bg}}$ is mild, so the four directional clusters stand far apart and Directional Purity is high.\n\nReal video streams contain heavy visual distractions like swaying foliage, camera wobble, and flickering illumination. Stress-test the compact $K = 4$ information bottleneck by pushing background clutter deep into the high-noise regime (using either the slider or the draggable orange ring handle) and confirm whether the four codebook diamonds stay anchored on the four true directions with Directional Purity still above $75\\%$.",
+      body: "Slides 1 and 2 introduced Genie's inverse-dynamics Latent Action Model (LAM). Right now, the discrete VQ-VAE codebook holds $K = 4$ black prototype diamonds under mild background clutter ($\\sigma_{\\text{bg}} = 0.35$), so the four directional clusters stand well apart and Directional Purity is high.\n\nA skeptical researcher argues that unsupervised action discovery only works on sterile lab clips and that once random background clutter $\\sigma_{\\text{bg}}$ rivals the agent's own motion amplitude ($\\sigma_{\\text{bg}} \\ge 0.75$), a tiny $K = 4$ codebook must lose track of the four true verbs and collapse below $75\\%$ Directional Purity. Test that claim on the live transition plot.",
       tryPrompt:
-        "Stress-test the compact $K = 4$ codebook by driving background clutter into the high-noise regime and check whether Directional Purity stays above $75\\%$.",
+        "Falsify the researcher's noise-fragility claim by exposing the $K = 4$ codebook to heavy background clutter and checking whether Directional Purity survives above $75\\%$.",
       presetPatch: {
         mode: "lam",
         codebookK: "4",
@@ -741,8 +741,8 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.14, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Push the $K = 4$ Latent Action Model into a heavy background-clutter regime while verifying that Directional Purity stays above $75\\%$.",
-        hint: "Expand the orange clutter ring handle outward (or raise the Background Clutter slider) into the high-clutter zone above 0.75 while keeping K = 4.",
+        prompt: "Push the $K = 4$ Latent Action Model into a heavy background-clutter regime while verifying that Directional Purity survives above $75\\%$.",
+        hint: "When four systematic movement clusters are perturbed by zero-mean random clutter, where do four VQ centroids minimize squared reconstruction error even as $\\sigma_{\\text{bg}}$ grows large?",
         check: (sim, params) => {
           syncFromParams(sim, params);
           return sim.codebookK === 4 && sim.bgNoiseAmp >= 0.75 && runGenieVqVaeLam(4, sim.bgNoiseAmp).directionalPurity > 0.75;
@@ -755,7 +755,7 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
       },
       takeaway: "A tight $K = 4$ VQ bottleneck isolates controllable directional actions while filtering out high-amplitude background clutter.",
       whyExplanation:
-        "You just demonstrated why scarce discrete capacity acts as a natural regularizer in inverse-dynamics learning. Because only four VQ centroids exist, minimizing transition reconstruction error forces every prototype to track one of the four systematic agent displacements rather than zero-mean random background noise.",
+        "You just refuted the noise-fragility claim: scarce discrete capacity acts as a structural denoiser in inverse-dynamics learning. Because zero-mean clutter averages out around each cluster center, four VQ prototypes must spend their $\\log_2 4 = 2$ bits tracking the four systematic agent displacements rather than random background jitter. The tradeoff is under-expressivity if the real environment actually has more controllable verbs than $K$, which merges distinct motions together.",
       formalization: {
         label: "Formalize: Genie VQ-VAE Latent Action Bottleneck",
         formula: "\\mathcal{L}_{\\text{VQ}} = \\|\\operatorname{sg}[e(x_{t:t+1})] - e_k\\|_2^2 + \\beta\\|e(x_{t:t+1}) - \\operatorname{sg}[e_k]\\|_2^2",
@@ -766,9 +766,9 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
     {
       id: "step-lam-overfit",
       title: "Oversized Codebooks (K=32) Memorize Noise",
-      body: "Step 1 proved that a tight four-code bottleneck shrugs off heavy background clutter. Now examine the opposite extreme from Slide 3: what happens when you give the VQ codebook far more discrete slots than there are controllable physical verbs in the environment?\n\nWith heavy clutter active, the right panel sweeps codebook sizes from $K = 2$ up to $K = 32$, plotting green **Dir. Purity** beside orange **Bg Memorize**. Deliberately trigger the codebook capacity trap under heavy noise so surplus prototypes start memorizing stochastic background jitter, pushing **Bg Memorize** above $45\\%$ and fracturing the four clean movement clusters across dozens of noisy black diamonds.",
+      body: "Step 1 showed that a tight four-code bottleneck shrugs off heavy background clutter. Now examine the capacity sweep on the right panel under strong clutter ($\\sigma_{\\text{bg}} = 0.75$), plotting green **Dir. Purity** beside orange **Bg Memorize** across codebook sizes $K = 2, 4, 8, 32$.\n\nAn ML engineer looks at the noisy clusters and argues that giving the VQ codebook far more discrete prototypes will strictly improve action discovery because extra centroids can carve finer decision boundaries. Falsify that claim under heavy clutter by finding the codebook regime where background-noise memorization surges past $45\\%$ (`Bg Memorize > 45%`).",
       tryPrompt:
-        "Trigger the codebook capacity trap under heavy background clutter so excess prototypes memorize noise (**Bg Memorize** above $45\\%$) and fracture directional purity.",
+        "Falsify the 'more codes are always better' claim under heavy clutter by finding the discrete capacity regime where Bg Memorize exceeds $45\\%$.",
       presetPatch: {
         mode: "lam",
         codebookK: "4",
@@ -792,8 +792,8 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Induce severe background-noise memorization (`Bg Memorize > 45%`) by over-provisioning codebook capacity under strong visual clutter.",
-        hint: "Keep Background Clutter high and move the VQ Codebook Size control (or the codebook sweep handle) all the way up to the largest codebook size.",
+        prompt: "Expose the discrete-capacity overfitting regime under strong clutter where `Bg Memorize` surpasses $45\\%$.",
+        hint: "When an environment contains only four true movement verbs, what variation do surplus VQ prototypes start fitting once $K$ grows far above $4$?",
         check: (sim, params) => {
           syncFromParams(sim, params);
           return sim.codebookK === 32 && sim.bgNoiseAmp >= 0.6 && runGenieVqVaeLam(32, sim.bgNoiseAmp).bgMemorization > 0.45;
@@ -808,19 +808,19 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
         question:
           "A research team trains a Genie-style Latent Action Model on robotic tabletop videos with flickering overhead lights. Why does inflating the VQ codebook from $K = 4$ to $K = 32$ hurt held-out action accuracy?",
         options: [
-          "Because $K = 32$ forces every frame-to-frame motion vector to collapse to zero displacement.",
-          "Because spare codes beyond the true controllable degrees of freedom fit unpredictable lighting and background jitter, fracturing clean action verbs across noisy clusters.",
-          "Because $K = 32$ removes the stop-gradient commitment term from VQ-VAE training.",
-          "Because larger codebooks always increase training reconstruction error on the training clip."
+          "Larger codebooks disable the straight-through gradient estimator so prototype vectors stop updating during training.",
+          "Surplus codes beyond the true controllable degrees of freedom fit unpredictable lighting and background jitter, fracturing clean action verbs across noisy clusters.",
+          "Increasing $K$ forces codebook entropy $H(C)$ toward zero so all transitions map onto a single dead centroid.",
+          "Expanding $K$ always increases training pixel reconstruction loss on the training clips."
         ],
         correctIndex: 1,
-        hint: "Look at where the 28 extra black diamonds land inside the clutter ring on the left plot, and compare Bg Memorize across K on the right.",
+        hint: "Where do the 28 surplus prototypes land inside the clutter ring, and how does splitting each true verb across multiple noisy codes affect $\\operatorname{NMI}(A; C)$?",
         explanation:
           "Surplus discrete codes lower training pixel error by memorizing random nuisance variations rather than controllable motion. That inflates codebook entropy $H(C)$, fragments each true action across multiple codes, and degrades NMI and held-out purity."
       },
       takeaway: "Oversized VQ codebooks memorize unpredictable background jitter, fracturing clean action verbs and hurting held-out generalization.",
       whyExplanation:
-        "You just reproduced the discrete-capacity overfitting trap of unsupervised action discovery. Expanding $K$ far past the four true movement directions handed the encoder surplus clusters that partitioned stochastic noise instead of steering signals, inflating $H(C)$ while cutting directional purity sharply.",
+        "You just refuted the 'more codes are always better' claim by exposing discrete-capacity overfitting. Handing a 4-verb environment 32 centroids gave 28 surplus prototypes nothing systematic left to explain, so they partitioned stochastic clutter instead, inflating $H(C)$ without raising $I(A; C)$ and slashing directional purity. In practice, Genie intentionally keeps $K$ tiny ($K = 8$) and validates latent actions via held-out behavioral probing.",
       formalization: {
         label: "Formalize: Mutual Information & Code Entropy",
         formula: "\\operatorname{NMI}(A; C) = \\frac{2\\,I(A; C)}{H(A) + H(C)}, \\qquad K \\gg |A| \\implies H(C)\\uparrow,\\; \\text{Purity}\\downarrow",
@@ -836,8 +836,8 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
           id: "bridge-lam-to-tokens",
           kicker: "Concept Bridge",
           title: "From Discrete Action Codes to Scalable Video Tokenizers",
-          body: "Steps 1 and 2 showed how a tight VQ-VAE bottleneck extracts clean discrete actions from raw pixels. Now we move inside the generative dynamics engine that simulates future video frames conditioned on those actions. Slicing $T$ frames into $H \\times W$ spatial patches creates $T \\cdot H \\cdot W$ tokens, and naive joint 3D self-attention scales as $(T H W)^2$, blowing through GPU FLOPs and KV-cache memory.\n\nModern video world models including **Cosmos 3**, **GAIA-4**, and **DreamerV4** all break that scaling wall by factorizing attention into separate Space and Time passes ($T(HW)^2 + HW\\,T^2$). DreamerV4 goes one step further on the right plot, adding **block-causal shortcut forcing** so long imagined rollouts stay sharp instead of drifting away step by step.",
-          callout: "Factorized attention decouples spatial grid size $HW$ from clip length $T$, while DreamerV4 shortcuts curb long-horizon rollout drift.",
+          body: "Steps 1 and 2 showed how a tight VQ-VAE bottleneck extracts clean discrete actions from raw pixels. Now we move inside the generative dynamics engine that simulates future video frames conditioned on those actions. Slicing $T$ frames into $H \\times W$ spatial patches creates $T \\cdot H \\cdot W$ tokens, and naive joint 3D self-attention scales as $(T H W)^2$, blowing through GPU FLOPs and KV-cache memory.\n\nModern video world models including **Cosmos 3**, **GAIA-4**, and **DreamerV4** break that scaling wall by factorizing attention into alternating Space and Time passes ($T(HW)^2 + HW\\,T^2$), while **block-causal shortcut forcing** targets the compounding single-step drift shown on the right rollout curve. Next, you will put both compute scaling and long-horizon stability to the test.",
+          callout: "Factorized attention decouples spatial grid size $HW$ from clip length $T$, while block-causal shortcuts address long-horizon rollout drift.",
           presetPatch: {
             mode: "tokens",
             codebookK: "4",
@@ -859,9 +859,9 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "On screen now, the left log-scale chart compares attention FLOPs across joint 3D attention (red), factorized Space+Time attention (blue), and shortcut block-causal passes (green), while the right chart traces imagined rollout error over horizon $H$. At the current short 12-frame clip length, factorized speedup is still modest because $T$ is small.\n\nConfigure the world-model tokenizer for a long multi-second video clip using the **block-causal shortcut architecture** so factorized Space+Time attention beats a $10\\times$ compute reduction over joint 3D attention while curbing compounding autoregressive drift on the right plot. You can also drag the horizon handle $H$ to inspect how much wider the error gap grows over extended rollouts.",
+      body: "On screen now, the left log-scale chart compares attention FLOPs across joint 3D attention (red), factorized Space+Time attention (blue), and block-causal shortcut passes (green), while the right chart traces imagined rollout error over horizon $H$. At the current short 12-frame clip under Cosmos 3, factorized speedup is still single-digit and autoregressive drift climbs steeply.\n\nAn engineer examines this baseline and claims factorized Space+Time attention only saves a small single-digit factor over joint 3D attention and that long video rollouts inevitably suffer compounding autoregressive drift. Falsify both claims by finding a tokenizer architecture and clip-length regime that exceeds $10\\times$ attention FLOP speedup while deploying block-causal shortcuts to keep long-horizon drift flat.",
       tryPrompt:
-        "Configure the block-causal shortcut architecture on a long clip so factorized attention exceeds $10\\times$ FLOP speedup over joint 3D attention while suppressing rollout drift.",
+        "Falsify both claims by finding a block-causal tokenizer and clip-duration regime that surpasses $10\\times$ FLOP speedup over joint 3D attention while damping rollout drift.",
       presetPatch: {
         mode: "tokens",
         codebookK: "4",
@@ -885,8 +885,8 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Deploy the block-causal shortcut world-model architecture on an extended video clip so attention speedup surpasses $10\\times$ with damped long-horizon drift.",
-        hint: "Choose DreamerV4 in the Video WM Architecture selector and lengthen the Clip Frames (T) control until Speedup passes 10x.",
+        prompt: "Reach a multi-frame block-causal regime where factorized attention achieves $> 10\\times$ FLOP reduction over joint 3D attention with damped long-horizon drift.",
+        hint: "How does the speedup ratio $(T \\cdot HW)/(T + HW)$ grow as clip length $T$ increases, and which video world-model architecture adds block-causal shortcut forcing to curb compounding drift?",
         check: (sim, params) => {
           syncFromParams(sim, params);
           const arch = String(params.tokenizerArch ?? "cosmos3") as TokenizerArch;
@@ -912,7 +912,7 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
       },
       takeaway: "Factorized Space+Time attention breaks quadratic 3D scaling while block-causal shortcuts keep long imagined rollouts from drifting.",
       whyExplanation:
-        "You just verified both scaling levers behind modern video world models. Decoupling $(THW)^2$ into $T(HW)^2 + HW\\,T^2$ multiplies compute savings linearly as clip duration grows, and predicting coherent frame blocks with DreamerV4 shortcut forcing breaks the frame-by-frame error feedback loop that degrades plain autoregressive rollouts.",
+        "You just refuted both claims across compute scaling and rollout stability. Replacing $(THW)^2$ with $T(HW)^2 + HW\\,T^2$ yields speedup $(T\\cdot HW)/(T + HW)$, which grows nearly linearly with $T$ whenever $T \\ll HW$ and breaks well past $10\\times$ on multi-second clips, while DreamerV4's block-causal shortcuts curb teacher-forcing exposure bias. The tradeoff is that factorized layers need stacked depth for diagonal space-time interactions, and larger causal blocks trade single-frame reactivity against horizon stability.",
       formalization: {
         label: "Formalize: Joint 3D vs Factorized Attention FLOPs",
         formula: "\\text{FLOPs}_{\\text{joint}} \\propto (T H W)^2 \\;\\gg\\; \\text{FLOPs}_{\\text{fact}} \\propto T(HW)^2 + HW\\,T^2",
@@ -928,8 +928,8 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
           id: "bridge-tokens-to-vicreg",
           kicker: "Concept Bridge",
           title: "Preventing Representation Collapse: VICReg vs Stop-Grad+EMA",
-          body: "Step 3 scaled pixel-tokenized video world models across long horizons. Now we examine **decoder-free latent world models** like JEPA and V-JEPA 2.1, which predict directly in embedding space to avoid wasting compute on unpredictable pixel textures. Without a pixel decoder, training with Naive MSE alone pulls all 32 particles into one dead dot at the origin.\n\nEngineers prevent that collapse using two distinct families of defenses, both available in the objective selector ahead. **Stop-Grad+EMA** breaks symmetry by predicting a slowly moving exponential average copy of the encoder. **VICReg** instead keeps a single symmetric encoder healthy through explicit batch geometry: a variance hinge (weight $\\mu$) maintains unit spread around $\\gamma = 1.0$, and a covariance penalty (weight $\\nu$) decorrelates axes so Effective Rank stays close to $2.0$.",
-          callout: "Compare Naive MSE collapse against symmetric VICReg regularization and asymmetric Stop-Grad+EMA stabilization.",
+          body: "Step 3 scaled pixel-tokenized video world models across long horizons. Now we examine **decoder-free latent world models** like JEPA and V-JEPA 2.1, which predict directly in embedding space to avoid wasting compute on unpredictable pixel textures. Without a pixel decoder, training with Naive MSE alone pulls all 32 particles into one dead dot at the origin.\n\nTwo distinct families of anti-collapse defenses exist in modern self-supervised learning: **Stop-Grad+EMA** breaks symmetry using a slowly updated exponential moving-average target encoder, whereas **VICReg** keeps a single symmetric encoder healthy through explicit variance-hinge and off-diagonal covariance penalties on each batch. Next, you will put a common misconception about tiny invariance loss to the test.",
+          callout: "Compare Naive MSE collapse against symmetric variance-covariance regularization and asymmetric Stop-Grad+EMA stabilization.",
           presetPatch: {
             mode: "vicreg",
             codebookK: "4",
@@ -951,9 +951,9 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Watch the 32 blue embedding particles on the left right now under **Naive MSE** ($\\|Z - Z'\\|_F^2$): gradient descent sucks every particle straight into the origin $(0, 0)$. On the right singular-value spectrum, both $\\sigma_1$ and $\\sigma_2$ plummet toward zero and the HUD flashes `COLLAPSED!`, even though pair invariance loss looks near perfect.\n\nRescue the 32-particle batch using **symmetric variance-covariance regularization** (without relying on an EMA target encoder) so both principal singular values expand into a healthy, isotropic two-dimensional cloud around the dashed $\\gamma = 1.0$ circle, lifting the secondary singular value $\\sigma_2$ above $0.50$ and **Effective Rank** above $1.7$. You can also scrub the gradient-descent step rail or lower the variance weight to watch exactly where collapse returns.",
+      body: "Look at the 32 embedding particles on the left under **Naive MSE** ($\\|Z - Z'\\|_F^2$): gradient descent sucks every particle straight into $(0, 0)$, both singular values $\\sigma_1, \\sigma_2$ plummet on the right line chart, and the HUD flashes `COLLAPSED!`, even though invariance loss $L_{\\text{inv}}$ looks nearly zero.\n\nA teammate claims that once you remove a pixel decoder, only an asymmetric Stop-Grad+EMA target network can stop representation collapse. Falsify that claim using a purely **symmetric** batch objective that restores an isotropic 2D cloud around the dashed $\\gamma = 1.0$ circle, lifting minor singular value $\\sigma_2 > 0.50$ and **Effective Rank** above $1.7$.",
       tryPrompt:
-        "Rescue the collapsed 32-particle batch with symmetric variance-covariance regularization so both singular values expand isotropically and Effective Rank climbs above $1.7$.",
+        "Falsify the EMA-only claim with a purely symmetric anti-collapse objective so both singular values expand ($\\sigma_2 > 0.50$) and Effective Rank exceeds $1.7$.",
       presetPatch: {
         mode: "vicreg",
         codebookK: "4",
@@ -977,8 +977,8 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Restore an isotropic two-dimensional embedding manifold using explicit symmetric VICReg regularization so $\\sigma_2 > 0.50$ and Effective Rank exceeds $1.7$.",
-        hint: "Switch the Anti-Collapse Objective from Naive MSE to VICReg and verify that the Variance Weight (μ) is strong enough to hold particles out near the dashed γ = 1.0 circle.",
+        prompt: "Restore an isotropic 2D embedding cloud via explicit symmetric regularization so $\\sigma_2 > 0.50$ and Effective Rank exceeds $1.7$.",
+        hint: "Without an asymmetric EMA target encoder, which explicit batch objective pairs invariance with a variance hinge $\\mu$ and covariance penalty $\\nu$ to hold particles on the $\\gamma = 1.0$ circle?",
         check: (sim, params) => {
           syncFromParams(sim, params);
           const ssl = getSslState(sim, params);
@@ -992,7 +992,7 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
       },
       takeaway: "VICReg prevents collapse symmetrically by pairing view invariance with a variance hinge floor and off-diagonal covariance decorrelation.",
       whyExplanation:
-        "You just halted self-supervised representation collapse directly through batch-level geometric regularization. Adding the hinge penalty pushed every coordinate's standard deviation back toward $\\gamma = 1.0$, while the covariance penalty prevented both axes from collapsing onto one redundant diagonal line, restoring full two-dimensional rank.",
+        "You just refuted the EMA-only claim through explicit batch-level geometric regularization. VICReg's variance hinge pushed every coordinate's standard deviation back out to $\\gamma = 1.0$ while the off-diagonal covariance penalty prevented both axes from collapsing onto a redundant 1D line, restoring full 2D Effective Rank. The engineering tradeoff is that VICReg requires large enough minibatches to estimate clean feature covariances $C_{ij}(Z)$ and careful weighting of $(\\lambda, \\mu, \\nu)$, whereas EMA+Stop-Grad works smoothly at smaller batch sizes.",
       formalization: {
         label: "Formalize: VICReg Variance-Invariance-Covariance",
         formula: "\\mathcal{L}_{\\text{VICReg}} = \\lambda\\|Z - Z'\\|_F^2 + \\mu\\sum_{j=1}^d \\max(0, \\gamma - \\sqrt{\\operatorname{Var}(Z_{\\cdot j}) + \\epsilon}) + \\nu\\sum_{i \\neq j} C_{ij}(Z)^2",
@@ -1005,19 +1005,19 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
     {
       id: "lab47-q1",
       kicker: "Concept Check",
-      title: "Why Tight VQ-VAE Bottlenecks Discover Actions",
+      title: "Information-Theoretic Flaw in Oversized Action Codebooks",
       question:
-        "In Genie's unsupervised Latent Action Model, why does restricting the discrete codebook to a tiny size like $K = 4$ isolate true directional actions right through heavy background clutter $\\sigma_{\\text{bg}}$?",
+        "In a 4-verb environment with heavy background flicker, a colleague argues that enlarging Genie's VQ codebook from $K = 4$ to $K = 32$ can never lower $\\operatorname{NMI}(A; C) = 2 I(A; C)/(H(A) + H(C))$ because extra discrete codes can only preserve or increase mutual information $I(A; C)$. What is the flaw in their argument?",
       options: [
-        "Because VQ-VAE encoders mathematically erase all background pixels before reading frame $x_t$.",
-        "Because scarce codebook capacity forces the model to spend its four prototypes on the dominant, predictable agent displacements instead of random background jitter.",
-        "Because $K = 4$ recovers exact joint motor torques in Newton-meters without calibration.",
-        "Because shrinking $K$ drives codebook entropy $H(C)$ toward infinity."
+        "Increasing $K$ from $4$ to $32$ forces $H(A)$ to quadruple while keeping $H(C)$ constant.",
+        "Surplus codes spend their extra bits ($\\log_2 32 = 5$ vs. $\\log_2 4 = 2$) encoding stochastic background clutter, inflating denominator $H(C)$ without increasing true action information $I(A; C)$ and directly lowering NMI.",
+        "Mutual information $I(A; C)$ always becomes negative whenever $K > |A|$.",
+        "A $K = 32$ codebook disables nearest-neighbor quantization and collapses all transitions to one centroid."
       ],
       correctIndex: 1,
-      hint: "Ask what four centroids can afford to represent when four coherent directions explain far more variance than random noise.",
+      hint: "In $\\operatorname{NMI}(A; C) = 2 I(A; C)/(H(A) + H(C))$, what happens to codebook entropy $H(C)$ when 28 extra centroids partition random background noise instead of new physical verbs?",
       explanation:
-        "A tight discrete bottleneck limits total information capacity to $\\log_2 K$ bits per step. To predict $x_{t+1}$ from $x_t$, the encoder allocates those scarce bits to systematic controllable motions rather than unrepeatable background clutter.",
+        "True action information $I(A; C)$ is capped by $H(A) = \\log_2 4 = 2$ bits. Expanding $K$ to $32$ lets surplus codes memorize random background textures, raising $H(C)$ up toward $5$ bits in the denominator while $I(A; C)$ stagnates or drops, pushing NMI and held-out purity down.",
       presetPatch: { mode: "lam", codebookK: "4", bgNoiseAmp: 0.75, tokenizerArch: "cosmos3", framesT: 16, spatialSide: 16, rolloutHorizon: 24, sslMethod: "vicreg", varWeight: 8.0, covWeight: 4.0, gdSteps: 50 },
       visibleLayers: ["scatter"],
       canvasStage: "lam-scatter",
@@ -1026,19 +1026,19 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
     {
       id: "lab47-q2",
       kicker: "Concept Check",
-      title: "Factorized Space+Time vs Joint 3D Attention Cost",
+      title: "Quantitative Scaling of Factorized Space+Time Attention",
       question:
-        "A video world model processes $T$ frames with $HW$ spatial patch tokens per frame. How does factorized Space+Time attention reduce self-attention compute relative to full joint 3D attention?",
+        "A video world model uses $HW = 256$ spatial patch tokens per frame ($16\\times 16$) and doubles its clip duration from $T = 16$ to $T = 32$ frames. Using the asymptotic FLOP speedup ratio $(T \\cdot HW)/(T + HW)$ of factorized Space+Time attention over joint 3D attention, how does the speedup factor change?",
       options: [
-        "It deletes temporal connections completely so frames never exchange motion information.",
-        "It replaces every transformer weight matrix with a fixed 4-entry VQ codebook.",
-        "It reduces quadratic $(THW)^2$ scaling to $T(HW)^2 + HW\\,T^2$ by alternating within-frame spatial attention and across-frame temporal attention.",
-        "It caps clip duration strictly below $T = 4$ frames during training."
+        "It stays fixed at $1\\times$ because both joint and factorized attention scale identically with $T$.",
+        "It drops by half because longer clips make temporal attention costlier than joint 3D attention.",
+        "It nearly doubles, rising from $(16 \\cdot 256)/272 \\approx 15.1\\times$ to $(32 \\cdot 256)/288 \\approx 28.4\\times$, because $T \\ll HW$ makes the denominator $T + HW$ grow slowly while the numerator doubles.",
+        "It quadruples from $15\\times$ to $60\\times$ because factorized attention has zero temporal complexity."
       ],
       correctIndex: 2,
-      hint: "Compare the cost of attending across all $THW$ tokens together versus attending within $HW$ patches per frame and across $T$ frames per patch.",
+      hint: "When you substitute $HW = 256$ with $T = 16$ versus $T = 32$ into $(T \\cdot HW)/(T + HW)$, how do the two speedup ratios compare?",
       explanation:
-        "Separating spatial and temporal passes removes the cross-product $T^2(HW)^2$ bottleneck, shrinking attention FLOPs by roughly $(T\\cdot HW)/(T + HW)$, which exceeds $10\\times$ on multi-second clips.",
+        "Because $HW = 256$ dominates $T$, doubling $T$ from $16$ to $32$ doubles the numerator $T\\cdot HW$ while barely moving the denominator $T + HW$ ($272 \\to 288$). Factorized speedup therefore climbs from $\\approx 15.1\\times$ to $\\approx 28.4\\times$, saving an order of magnitude more compute on longer clips.",
       presetPatch: { mode: "tokens", codebookK: "4", bgNoiseAmp: 0.65, tokenizerArch: "dreamerv4", framesT: 24, spatialSide: 16, rolloutHorizon: 24, sslMethod: "vicreg", varWeight: 8.0, covWeight: 4.0, gdSteps: 50 },
       visibleLayers: ["flops", "rollout"],
       canvasStage: "tokens-split",
@@ -1047,19 +1047,19 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
     {
       id: "lab47-q3",
       kicker: "Concept Check",
-      title: "What Happens Under Naive MSE Embedding Training",
+      title: "Why Near-Zero Naive MSE Loss Signals Collapse",
       question:
-        "Suppose you train a decoder-free latent encoder using only pair invariance $\\|Z - Z'\\|_F^2$ (Naive MSE, with zero variance weight $\\mu = 0$ and zero covariance weight $\\nu = 0$). What happens to the 32 embedding particles?",
+        "An engineer trains a decoder-free JEPA encoder using only pair invariance $\\|Z - Z'\\|_F^2$ (Naive MSE, $\\mu = 0, \\nu = 0$) and celebrates when training loss drops to $10^{-6}$ within 50 steps. Why is this near-zero loss a catastrophic warning sign rather than a breakthrough?",
       options: [
-        "They spread uniformly around the unit circle $\\gamma = 1.0$ automatically.",
-        "They self-organize into four clean directional action clusters.",
-        "They diverge toward infinity because gradients blow up without a decoder.",
-        "They collapse to a single constant point at $(0, 0)$ with zero singular values, because a constant encoder trivially achieves zero MSE."
+        "A near-zero loss means the 32 particles have spread past the $\\gamma = 1.0$ unit circle and exploded to infinity.",
+        "It means the encoder has memorized pixel-level background clutter instead of latent actions.",
+        "It means the singular values have reached $\\sigma_1 = \\sigma_2 = 1.0$ too early in training.",
+        "A constant encoder $f_\\theta(x) \\equiv \\mathbf{c}$ trivially achieves $Z = Z'$ and zero MSE while driving all singular values $\\sigma_j \\to 0$ and erasing all mutual information with the input."
       ],
       correctIndex: 3,
-      hint: "Test the constant map $f(x) = \\mathbf{0}$ inside the Naive MSE loss $\\|f(x) - f(x')\\|^2$.",
+      hint: "What value does $\\|f_\\theta(x) - f_\\theta(x')\\|_F^2$ take if the neural network ignores its input completely and outputs the constant vector $\\mathbf{0}$ for every scene?",
       explanation:
-        "Mapping every input to the exact same constant vector makes $Z = Z'$ identically, yielding zero invariance loss while destroying all scene information (complete dimensional collapse).",
+        "Without a pixel decoder, repulsive variance floor, or asymmetric stop-gradient target, mapping every input to a single constant vector is an exact global minimum of Naive MSE ($L_{\\text{inv}} = 0$). Both singular values collapse to zero, destroying all scene information.",
       presetPatch: { mode: "vicreg", codebookK: "4", bgNoiseAmp: 0.65, tokenizerArch: "cosmos3", framesT: 16, spatialSide: 16, rolloutHorizon: 24, sslMethod: "naive_mse", varWeight: 0.0, covWeight: 0.0, gdSteps: 55 },
       visibleLayers: ["particles", "spectrum"],
       canvasStage: "vicreg-live",
@@ -1068,19 +1068,19 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
     {
       id: "lab47-q4",
       kicker: "Concept Check",
-      title: "Purpose of VICReg's Covariance Penalty",
+      title: "Edge-Case Collapse When VICReg Covariance Weight Is Zero",
       question:
-        "In VICReg, the variance hinge keeps every feature axis from shrinking to zero. What distinct failure mode does the off-diagonal covariance term $\\nu \\sum_{i \\neq j} C_{ij}(Z)^2$ prevent?",
+        "Suppose you train a 2D VICReg embedding batch with invariance and a strong variance hinge ($\\mu = 8.0, \\gamma = 1.0$) while setting the off-diagonal covariance penalty to $\\nu = 0$. All 32 particles land along the diagonal line $z_2 = z_1$ with $\\operatorname{Std}(z_1) = \\operatorname{Std}(z_2) = 1.0$. What are the variance hinge loss and the batch's Effective Rank in this state?",
       options: [
-        "Dimensional redundancy where different feature axes become identical copies of one direction (collapsing Effective Rank toward $1.0$ even though each axis has variance $1$).",
-        "Complete collapse to the origin $(0, 0)$ where both singular values equal zero.",
-        "Oversized VQ codebooks memorizing pixel background textures.",
-        "Quadratic KV-cache overflow during 3D video self-attention."
+        "Variance hinge loss is $0$, yet the singular values are $\\sigma_1 = \\sqrt{2}, \\sigma_2 = 0$, so Effective Rank collapses to $1.0$ (dimensional redundancy).",
+        "Variance hinge loss explodes to infinity, forcing both singular values to collapse to $0$.",
+        "Variance hinge loss is $0$ and Effective Rank reaches its maximum $2.0$ because both axes have unit variance.",
+        "Setting $\\nu = 0$ activates Stop-Grad+EMA automatically so Effective Rank stays at $2.0$."
       ],
       correctIndex: 0,
-      hint: "Picture a 2D batch where every particle lies strictly on the diagonal line $z_2 = z_1$ with standard deviation $1$ along both axes.",
+      hint: "If every particle satisfies $z_2 = z_1$ with unit standard deviation per axis, is $\\max(0, 1 - \\operatorname{Std}(z_j))$ nonzero, and how many perpendicular directions span the cloud?",
       explanation:
-        "Two perfectly correlated axes both satisfy the variance floor $\\operatorname{Std}(Z_j) \\ge 1$, yet encode only one effective dimension. Penalizing off-diagonal covariances forces distinct axes to capture independent directions, keeping Effective Rank near $2.0$.",
+        "When $z_2 = z_1$ with $\\operatorname{Std}(z_1) = \\operatorname{Std}(z_2) = 1.0$, the variance hinge is completely satisfied ($0$ penalty), yet all points lie on a 1D line ($\\sigma_2 = 0$, Effective Rank $= \\exp(-1\\ln 1) = 1.0$). The off-diagonal covariance penalty $\\nu\\sum_{i\\neq j} C_{ij}^2$ is required to push $C_{12} \\to 0$ and unlock full 2D rank.",
       presetPatch: { mode: "vicreg", codebookK: "4", bgNoiseAmp: 0.65, tokenizerArch: "cosmos3", framesT: 16, spatialSide: 16, rolloutHorizon: 24, sslMethod: "vicreg", varWeight: 8.0, covWeight: 4.0, gdSteps: 50 },
       visibleLayers: ["particles", "spectrum"],
       canvasStage: "vicreg-live",
@@ -1089,19 +1089,19 @@ export const lab47GenieTokenizersVicreg: LabDefinition<Lab47Sim> = {
     {
       id: "lab47-q5",
       kicker: "Concept Check",
-      title: "DreamerV4 Block-Causal Shortcut Forcing",
+      title: "Why Factorized Attention Alone Does Not Stop Rollout Drift",
       question:
-        "Why does DreamerV4 combine factorized Space+Time tokenization with block-causal shortcut forcing when imagining $24+$ step future rollouts?",
+        "A video world model replaces joint 3D self-attention with factorized Space+Time attention and achieves a $15\\times$ FLOP speedup, yet its imagined trajectories still blur and diverge over $H = 32$ steps. Why did factorizing attention fail to cure rollout drift, and what mechanism in DreamerV4 addresses it?",
       options: [
-        "To remove actions from the world model so rollouts run unconditionally.",
-        "To slash quadratic attention FLOPs while suppressing compounding frame-by-frame autoregressive drift over long horizons.",
-        "To turn off variance regularization inside latent embeddings.",
-        "To force GPU KV-cache memory to grow quadratically with clip length."
+        "Factorized attention drops all spatial tokens after frame 4; switching back to joint 3D attention eliminates exposure bias automatically.",
+        "Factorized attention solves quadratic compute scaling, not teacher-forcing exposure bias; DreamerV4 adds block-causal shortcut forcing to break frame-by-frame error compounding.",
+        "Rollout drift occurs only because VQ codebook size $K = 4$ is too small; raising $K$ to $32$ keeps $H = 32$ rollouts sharp.",
+        "Factorized attention turns off VICReg variance regularization, causing latent tokens to collapse to $(0, 0)$."
       ],
       correctIndex: 1,
-      hint: "Connect the left FLOP-scaling chart with the right horizon-drift curve in the Space+Time Tokens view.",
+      hint: "Does cutting quadratic attention FLOPs on the left chart remove single-step teacher-forcing exposure bias on the right rollout chart, or does a separate mechanism address horizon drift?",
       explanation:
-        "Factorized Space+Time attention keeps long-clip compute tractable ($>10\\times$ fewer FLOPs), while block-causal shortcut forcing breaks single-step error accumulation so multi-second imaginations remain coherent.",
+        "Factorized Space+Time attention accelerates attention from $(THW)^2$ to $T(HW)^2 + HW\\,T^2$, but a frame-by-frame autoregressive predictor still suffers exposure bias when conditioning on its own blurry outputs. Block-causal shortcut forcing predicts multi-frame chunks with shortcut jumps, breaking multiplicative error accumulation across horizon $H$.",
       presetPatch: { mode: "tokens", codebookK: "4", bgNoiseAmp: 0.65, tokenizerArch: "dreamerv4", framesT: 24, spatialSide: 16, rolloutHorizon: 24, sslMethod: "vicreg", varWeight: 8.0, covWeight: 4.0, gdSteps: 50 },
       visibleLayers: ["flops", "rollout"],
       canvasStage: "tokens-split",

@@ -513,8 +513,8 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       id: "intro-1-problem",
       kicker: "Computational Geometry",
       title: "Why Machined Parts Need Exact Curves Before Meshing",
-      body: "Imagine running your hand along a smooth airplane wing or a curved metal bracket cut on a milling machine. If an engineer tries to store that shape as a raw bag of flat triangles from the start, every curved fillet turns into a faceted staircase, and tiny gaps open wherever two curved panels intersect. Those leaks ruin both physical manufacturing toolpaths and downstream fluid or stress simulations.\n\nTo avoid those computer representation artifacts, engineering CAD kernels store exact smooth parametric curves first and build triangle meshes only later. Look at the canvas right now: the dark continuous arch is a smooth boundary curve guided by six draggable control pins labeled $P_0$ through $P_5$, surrounded by a dashed control polygon. The purple diamond marks a single point $C(u)$ evaluated along the curve as parameter $u$ runs from $0$ to $1$. Next, we see how numeric weights let this single curve bend into exact circular arcs without ever escaping its dashed frame.",
-      callout: "Exact smooth boundaries come first; triangle meshes and finite-element grids are generated downstream from them.",
+      body: "Run your hand along a milled airplane wing spar and every fillet feels seamlessly curved rather than faceted into flat stairs. **Parametric CAD geometry** represents that boundary as an exact vector function $C(u) = (x(u), y(u))$ over parameter $u \\in [0, 1]$, storing continuous tangents $C'(u)$ and curvature $\\kappa(u)$ before any mesh is ever built.\n\nStoring a raw bag of flat triangles from the start creates **discretization artifacts**: curved fillets break into polygonal steps, Boolean intersections leave microscopic seam cracks, and fluid or structural meshers inherit broken boundaries. Look at the canvas right now: the dark smooth arch is $C(u)$ guided by six control pins $P_0$ through $P_5$ inside a dashed control polygon, with the purple diamond marking a single point $C(u)$ along the curve. Next, we see how numeric weights let this parametric curve trace exact circular arcs without ever escaping its dashed frame.",
+      callout: "Exact parametric boundaries come first; triangle meshes and finite-element grids are generated downstream from them.",
       presetPatch: {
         fieldMode: "winding",
         openGap: false,
@@ -533,8 +533,8 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       id: "intro-2-nurbs",
       kicker: "Rational Splines",
       title: "Convex Hulls, Weights, and Exact Circular Arcs",
-      body: "Slide 1 introduced the six control pins $P_0$ through $P_5$ that guide our smooth boundary. How can a handful of pins draw both free-form aerodynamic curves and exact circular bolt holes? Engineers use **Non-Uniform Rational B-Splines (NURBS)**, which are smooth curves built as weighted averages of their control pins. Each pin $P_i$ carries a positive **weight** $w_i$ measuring how strongly that pin pulls the curve toward itself, divided by the total weighted sum of all active pins.\n\nWatch what changed on screen after raising the weight $w_2$ on pin $P_2$: the upper arch pulled sharply toward $P_2$ into a tighter bend. Even with a large weight, the curve can never shoot outside the dashed **convex hull** (the tightest rubber band wrapped around the control pins), because every normalized weight stays positive and all weights sum to `1`. Ordinary polynomial curves cannot trace exact circles, yet dividing by the sum of weights turns weighted averages into exact circles, ellipses, and conic arcs. Next, we zoom into why moving one pin reshapes only its local neighborhood.",
-      callout: "Raising weight $w_2$ pulls $C(u)$ tightly toward $P_2$ while rational normalization keeps exact circular arcs inside the convex hull.",
+      body: "Slide 1 introduced the six control pins $P_0$ through $P_5$ guiding our boundary curve. A **Non-Uniform Rational B-Spline (NURBS)** builds $C(u)$ as a weighted rational average of those $n + 1$ pins: $C(u) = \\frac{\\sum_{i=0}^n N_{i,p}(u)\\,w_i\\,P_i}{\\sum_{j=0}^n N_{j,p}(u)\\,w_j}$, where $N_{i,p}(u) \\ge 0$ is the degree-$p$ B-spline basis function for pin $P_i$ and $w_i > 0$ is its positive scalar **weight**.\n\nWhy divide by that weighted sum? Ordinary polynomial splines cannot represent exact circles, ellipses, or cylindrical bolt holes, causing round shafts to wobble into approximations; dividing by $\\sum_j N_{j,p}(u)w_j$ projects homogeneous polynomials into exact conic sections. Moreover, each normalized rational weight $R_{i,p}(u) = N_{i,p}(u)w_i / \\sum_j N_{j,p}(u)w_j$ stays non-negative and satisfies $\\sum_i R_{i,p}(u) = 1$, trapping $C(u)$ strictly inside the dashed **convex hull** (the tightest polygon enclosing the pins). Notice how raising $w_2$ pulled the upper arch tightly toward $P_2$ without leaving the dashed frame; next, we examine why distant ends stayed still.",
+      callout: "Raising weight $w_2$ pulls $C(u)$ tightly toward $P_2$ while rational normalization keeps exact conic arcs inside the convex hull.",
       presetPatch: {
         fieldMode: "winding",
         openGap: false,
@@ -553,8 +553,8 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       id: "intro-3-basis-knots",
       kicker: "Local Support",
       title: "Cubic Basis Bells and Local Knot Spans",
-      body: "Slide 2 showed that raising weight $w_2$ bends the curve toward pin $P_2$, yet notice that the far endpoints $P_0$ and $P_5$ barely moved. Why does a designer's edit near the middle of a wing stay local instead of warping the entire fuselage? The answer lies in **B-spline basis functions** $N_{i,p}(u)$, which are smooth bell-shaped influence curves assigned to each pin $P_i$ over segments of the parameter line called **knot spans**.\n\nHere we use cubic splines of degree $p = 3$, meaning each bell $N_{i,3}(u)$ rises smoothly over a few adjacent knot spans and drops cleanly to zero everywhere else. At every position $u$ between $0$ and $1$, the active bells add up to `1` (**partition of unity**), so the curve stays smooth and predictable. On screen, the purple diamond $C(u)$ has advanced further along the right flank of the arch, matching the dashed vertical line in the Inspector's Cox-de Boor bell plot. This **local support** lets engineers sculpt one fillet without disturbing distant seams, and next we see how CAD kernels stitch many curves into a watertight solid.",
-      callout: "Each cubic basis bell $N_{i,3}(u)$ peaks near its own pin and drops to zero outside its local knot spans.",
+      body: "Slide 2 showed that raising weight $w_2$ bent the middle arch toward pin $P_2$ while far endpoints $P_0$ and $P_5$ barely moved. That isolation comes from **B-spline basis functions** $N_{i,p}(u)$, smooth bell curves defined over a non-decreasing sequence of parameter breakpoints $t_0 \\le t_1 \\le \\dots \\le t_{n+p+1}$ called **knots**.\n\nFor cubic splines ($p = 3$), each bell $N_{i,3}(u)$ is nonzero strictly on its local knot interval $[t_i, t_{i+4})$ and vanishes identically everywhere outside those $p + 1 = 4$ knot spans, while active bells sum to one everywhere ($\\sum_i N_{i,3}(u) = 1$, **partition of unity**). Without this **local support**, global polynomial curves (like a single high-degree Bézier curve) warp the entire wing whenever one fillet shifts. On screen, the purple diamond $C(u)$ has advanced along the right flank, tracking the dashed vertical marker on the Cox-de Boor basis plot. Next, we stitch multiple smooth curves into a watertight solid.",
+      callout: "Each cubic basis bell $N_{i,3}(u)$ is supported on at most four local knot spans and sums to 1 across active bells.",
       presetPatch: {
         fieldMode: "winding",
         openGap: false,
@@ -573,7 +573,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       id: "intro-4-brep",
       kicker: "CAD Topology",
       title: "Stitching Curves Into Solids With 7-Tier B-Rep Trees",
-      body: "Slides 1 through 3 shaped a single smooth curve. A real machined part, however, is a closed 3D solid made of dozens of curved faces meeting along sharp or filleted seams. To keep those seams airtight, CAD kernels like OpenCASCADE use a **Boundary Representation (B-Rep)**, which stores exact NURBS curve math separately from a 7-tier connectivity tree shown in the new bottom panel: `Solid -> Shell -> Face -> Loop -> Coedge -> Edge -> Vertex`.\n\nThink of each **trimmed face** as a smooth sheet of paper cut cleanly along a closed boundary **Loop**, such as a metal plate with a circular bolt-hole loop punched out. Where two faces meet along a shared seam **Edge**, the kernel stores two directed half-edges called **Coedges** that walk that seam in opposite directions. Storing explicit Coedge links guarantees neighboring surfaces know they share the exact same boundary with zero cracks. Next, we ask how a physics solver tests whether any point in space sits inside or outside that closed loop.",
+      body: "Slides 1 through 3 shaped one smooth NURBS curve, whereas a machined part is a closed solid bounded by dozens of curved faces meeting along sharp or filleted seams. A **Boundary Representation (B-Rep)** separates exact NURBS geometry from discrete adjacency using the 7-tier tree shown in the bottom panel: `Solid -> Shell -> Face -> Loop -> Coedge -> Edge -> Vertex`.\n\nEach **Face** pairs an unbounded smooth surface with closed trimming **Loops** (such as a plate's outer contour and inner bolt-hole loops). Wherever two neighboring faces meet along one shared seam **Edge**, the kernel stores two oppositely directed half-edges called **Coedges** so both face loops reference the exact same boundary curve in opposing traversal directions. Storing independent face boundaries without twin Coedges allows microscopic numerical drift to split a solid open during Boolean cuts. Next, we ask how a physics solver tests whether any point lies inside or outside that closed loop.",
       callout: "Below the curve, the 7-tier B-Rep tree records exact face-to-edge connectivity separately from smooth NURBS geometry.",
       presetPatch: {
         fieldMode: "winding",
@@ -593,7 +593,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       id: "intro-5-winding",
       kicker: "Occupancy Queries",
       title: "Signed Angles, Orientation, and the Winding Field",
-      body: "Once Slide 4 closes our curves into a B-Rep boundary, any fluid or structural solver must answer a basic question at millions of grid points: is query point $q$ inside solid metal or outside in open air? Imagine standing inside a closed room and pointing your finger at a wall marker as it walks completely around the walls counter-clockwise. Because the wall wraps all the way around you, your arm sweeps through one full turn of $+360^\\circ$, or $+2\\pi$ radians. If you stand outside the room, your arm sweeps forward and back and returns to a net turn of $0$.\n\nDividing that total signed angle by $2\\pi$ gives the **Generalized Winding Number** $w(q)$. On screen right now, blue shading marks interior points where $w(q)$ sits near `+1.0`, white marks exterior space near `0.0`, and the dashed blue contour marks the `0.5` inside-outside threshold. Because each boundary segment's angle is computed cleanly via `atan2` of the 2D cross and dot products, reversing all edge directions would simply flip the interior value to `-1.0`. Next, we see why this angle-summing trick saves real engineering workflows when exported CAD files arrive damaged.",
+      body: "Stand inside a closed room tracking a marker walking counter-clockwise around the walls, and your pointing arm sweeps one full turn of $+2\\pi$ radians whereas standing outside sweeps net angle $0$. The **Generalized Winding Number** $w(q)$ turns that geometric invariant into a continuous inside-outside occupancy field at any query point $q \\in \\mathbb{R}^2$ by summing the signed angles subtended by every oriented boundary edge $(p_{j,0}, p_{j,1})$.\n\nFormally, $w(q) = \\frac{1}{2\\pi} \\sum_j \\Delta\\theta_j(q)$, where each edge angle $\\Delta\\theta_j = \\operatorname{atan2}\\!\\big((p_{j,0} - q)\\times(p_{j,1} - q),\\; (p_{j,0} - q)\\cdot(p_{j,1} - q)\\big) \\in (-\\pi, \\pi)$ uses the 2D cross product ($\\sin$) and dot product ($\\cos$) to keep exact sign. On screen, blue shading marks interior space near $w(q) = +1.0$, white marks exterior space near $0.0$, and the dashed blue curve traces the $w(q) = 0.5$ threshold; reversing loop orientation flips the interior cleanly to $-1.0$. Next, we see why this angle sum rescues real engineering pipelines when exported CAD arrives damaged.",
       callout: "Blue shading marks interior points near $w(q) = 1.0$, white marks exterior near $0.0$, and the dashed line marks the $0.5$ boundary.",
       presetPatch: {
         fieldMode: "winding",
@@ -613,8 +613,8 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       id: "intro-6-dirty-cad",
       kicker: "Dirty CAD Defects",
       title: "Why Exported Gaps and Flipped Normals Fool Naive Tests",
-      body: "A real machined metal bracket is completely solid and never develops phantom holes. Yet when engineers export industrial CAD files between different software packages, **CAD file-translation artifacts** routinely creep in: a seam edge can go missing (leaving an open crack) or a stored surface normal can point backward into the part instead of outward. Those file bugs break simple occupancy tests right before simulation meshing.\n\nLook at the canvas now: the dashed red line on the right flank marks a missing boundary edge. Naive **ray-casting parity** shoots a horizontal ray rightward from query point $q$ and counts wall crossings (odd means inside, even means outside). Whenever a ray slips straight out through the open crack, it misses one wall crossing and mislabels an entire red horizontal band inside the solid as empty air! In contrast, the angle-summing Generalized Winding Number loses only the tiny angle subtended by the crack and keeps interior points safely inside. Next, you will take the controls to test rational weights, B-Rep trees, and both dirty-CAD failure modes.",
-      callout: "Red horizontal leak bands expose ray-cast parity failure through a missing CAD edge; winding numbers stay coherent.",
+      body: "A machined steel bracket is physically solid and never springs phantom holes, yet exporting CAD across formats routinely injects **CAD file-translation artifacts** such as dropped seam edges or inverted face-normal flags. Look at the canvas right now: the dashed red opening on the right flank marks one missing boundary edge.\n\nNaive **ray-casting parity** shoots a single horizontal ray rightward from query point $q$ and counts wall crossings modulo `2` (odd means inside, even means outside). Any ray escaping through that open crack drops one crossing and paints a wide red false-outside leak band across solid metal. By contrast, the Generalized Winding Number $w(q)$ drops smoothly by only $\\Delta w = -\\varepsilon / (2\\pi)$ for a crack subtending angle $\\varepsilon$ radians, keeping interior points safely above the `0.5` cutoff. Next, you will put rational weights, B-Rep trees, and both dirty-CAD defects to the test yourself.",
+      callout: "Red horizontal leak bands expose ray-cast parity failure through a missing CAD edge; winding numbers degrade smoothly.",
       presetPatch: {
         fieldMode: "raycast",
         openGap: true,
@@ -634,9 +634,9 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
     {
       id: "nurbs-weights",
       title: "Rational NURBS Control Polygon & Weights",
-      body: "Let us test the local rational control from Slides 2 and 3 directly on the live curve. Imagine you are sculpting a tight aerodynamic fillet near pin $P_2$ while keeping the far endpoints $P_0$ and $P_5$ anchored to neighboring fuselage panels. Because each cubic basis bell $N_{i,3}(u)$ vanishes outside its own local knot spans, adjusting one pin or its rational weight reshapes only its local arch.\n\nNotice also that because every normalized rational basis weight stays non-negative and sums to `1`, the curve $C(u)$ always remains a convex combination of the control pins inside the dashed convex hull. Use the rational weight control for the selected pin (or drag $P_2$ on the canvas) to pull the arch into a tight local curve while confirming that the far ends remain untouched.",
+      body: "Slides 2 and 3 introduced rational weights $w_i$ and compact cubic basis bells $N_{i,3}(u)$. On screen right now, the cubic NURBS arch starts gently curved beneath control pin $P_2$ at baseline weight $w_2 = 2.2$, enclosed by the dashed control polygon connecting $P_0$ through $P_5$.\n\nA student inspecting this arch claims that pulling the curve sharply toward $P_2$ will eventually make $C(u)$ overshoot outside its dashed control polygon or shift the distant endpoints $P_0$ and $P_5$ to stay smooth. Test that claim on the live curve by sculpting a tightly attracted local arch around the active control pin while checking both the dashed boundary and the far endpoints.",
       tryPrompt:
-        "Pull the spline into a tight local arch around the active control point while watching the curve stay inside the dashed convex hull and leave far endpoints anchored.",
+        "Test the overshoot and global-drift claim by sculpting a tightly attracted local arch around the active control pin and checking the dashed hull and endpoints.",
       presetPatch: {
         fieldMode: "winding",
         openGap: false,
@@ -653,8 +653,8 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.12, nx: 0.50, ny: 0.48 },
       goal: {
-        prompt: "Sculpt a tight, high-attraction rational arc toward the selected control point without leaving the convex hull",
-        hint: "Increase the NURBS Weight slider for the active pin until the arch hugs the corner tightly while endpoints $P_0$ and $P_5$ stay fixed.",
+        prompt: "Sculpt a tightly attracted local rational arch around the active control pin to test whether $C(u)$ leaves the convex hull or moves distant ends",
+        hint: "In $C(u) = \\sum_i R_{i,3}(u)\\,P_i$, which scalar property of the active pin amplifies its share of the normalized sum without moving $P_2$ itself?",
         check: (sim, params) =>
           Math.max(Number(params.selectedWeight ?? 2.2), sim.weights[sim.selectedIdx] ?? 2.2) >= 3.8,
         progressText: (sim, params) => {
@@ -665,9 +665,9 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
           "Higher rational weights attract the spline locally toward $P_i$ without ever escaping the convex hull."
       },
       whyExplanation:
-        "You just demonstrated rational local control on a cubic NURBS arch. Raising the weight $w_i$ on a single pin increases that pin's share in the denominator-normalized blend, pulling the arch sharply into that corner. Distant endpoints $P_0$ and $P_5$ never budge because $N_{2,3}(u)$ has compact local support, and non-negative normalized weights mathematically trap $C(u)$ inside the dashed convex hull.",
+        "You just refuted both parts of the student's claim. Differentiating the rational spline gives $\\partial C(u)/\\partial w_i = (N_{i,3}(u)/\\sum_j N_{j,3}(u)w_j)(P_i - C(u))$, so raising $w_2$ pulls $C(u)$ monotonically toward $P_2$ along straight rays. Because every normalized weight $R_{i,3}(u)$ stays non-negative and sums to `1`, $C(u)$ remains trapped strictly inside the dashed convex hull, and compact support of $N_{2,3}(u)$ keeps $P_0$ and $P_5$ untouched. The engineering tradeoff is parameterization clustering: very large weights pack curve samples densely near $P_2$, requiring adaptive arc-length resampling downstream.",
       takeaway:
-        "Rational weights pull a NURBS curve locally toward a control point while keeping it strictly bounded inside the convex hull.",
+        "Positive rational weights pull a NURBS curve locally toward a control pin inside the convex hull, trading sharper local curvature for denser parameter clustering.",
       formalization: {
         label: "Rational Cox-de Boor NURBS",
         formula:
@@ -684,8 +684,8 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
           id: "bridge-nurbs-to-brep",
           kicker: "Concept Bridge",
           title: "From One Curve to a 7-Tier Watertight Solid Tree",
-          body: "Step 1 showed how a single NURBS curve bends locally under rational weights. To represent a complete 3D machined solid, however, a CAD kernel must combine many curved surfaces and track exactly which faces meet along every seam. Look at the bottom strip just revealed on screen: the 7-tier B-Rep hierarchy (`Solid -> Shell -> Face -> Loop -> Coedge -> Edge -> Vertex`) separates exact curve equations from face-to-edge connectivity.\n\nThis exact split creates a major design choice for generative CAD AI models. Should a neural network output a step-by-step recipe of 2D sketch-and-extrude commands, or should it generate the structured face-edge-vertex B-Rep tree directly? Next, you will toggle between both paradigms on the live tree strip and inspect how each handles curved surfaces.",
-          callout: "Inspect the 7-tier topology strip below the curve, then switch between the two generative CAD formats in Step 2.",
+          body: "Step 1 showed how a single NURBS curve bends locally under rational weights. Real machined parts combine many trimmed NURBS faces along shared seams, so CAD kernels pair continuous surface equations with the 7-tier incidence tree just revealed at the bottom of the canvas: `Solid -> Shell -> Face -> Loop -> Coedge -> Edge -> Vertex`.\n\nThis continuous-plus-discrete architecture forces a fundamental choice for generative CAD AI: predict a sequential script of 2D sketch-and-extrude operations, or generate the explicit `Face -> Edge -> Vertex` topology graph directly? Next, you will compare both generative paradigms side by side on the live B-Rep topology strip.",
+          callout: "The 7-tier topology strip below the curve separates continuous NURBS geometry from discrete face-edge connectivity.",
           presetPatch: {
             fieldMode: "winding",
             openGap: false,
@@ -701,9 +701,9 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now compare the two leading ways modern AI models generate editable CAD solids. **DeepCAD** treats CAD like a short programming sequence of 2D sketches and straight extrusions (`SketchLine`, `SketchArc`, `Extrude`), which is compact for blocky prismatic brackets yet struggles on doubly curved wings and organic blends. **BrepGen** instead uses a diffusion model to generate the explicit `Face -> Edge -> Vertex` B-Rep tree directly, keeping curved NURBS patches and watertight Coedge seams intact.\n\nLook at the bottom topology panel on screen right now and also sweep the curve parameter $u$ if you want to watch the cubic basis bells shift in the Inspector. Toggle the comparison pill inside the B-Rep tree strip to switch between both representations and inspect their tradeoff.",
+      body: "On screen right now, the bottom topology strip displays the **BrepGen** tree representation (`Face -> Edge -> Vertex`) beneath our smooth NURBS arch. A colleague proposes that because every valid CAD part compiles down to an OpenCASCADE solid anyway, an autoregressive **DeepCAD** sketch-and-extrude token sequence and a direct **BrepGen** topology tree must encode the exact same class of curved geometries with no structural tradeoff.\n\nInspect both generative CAD representations directly on the topology strip below the arch (and optionally sweep curve parameter $u$ along the spline) to evaluate what each format preserves and what it leaves out.",
       tryPrompt:
-        "Switch between the BrepGen tree view and the DeepCAD sequence view in the bottom topology strip to compare how each encodes solid geometry.",
+        "Inspect both generative CAD representations in the bottom topology strip to test whether command histories and explicit B-Rep trees encode curved seams identically.",
       presetPatch: {
         fieldMode: "winding",
         openGap: false,
@@ -720,18 +720,18 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Compare both BrepGen and DeepCAD representations inside the B-Rep topology strip below the curve",
-        hint: "Click the interactive pill button on the upper-right of the B-Rep Topology Tree panel at the bottom of the canvas.",
+        prompt: "Compare both BrepGen and DeepCAD encodings in the topology strip to identify their structural expressivity tradeoff",
+        hint: "Which encoding in the bottom topology panel relies on a fixed 2D sketch-and-extrude grammar versus explicit curved face-edge incidence, and how can you view its counterpart?",
         check: (sim) => sim.toggledRepView,
         progressText: (sim, params) =>
-          `Tree view: ${sim.toggledRepView ? `${sim.repView === "deepcad" ? "DeepCAD" : "BrepGen"} compared` : "awaiting representation toggle"} · u = ${Number(params.uEval ?? 0.32).toFixed(2)}`,
+          `Tree view: ${sim.toggledRepView ? `${sim.repView === "deepcad" ? "DeepCAD" : "BrepGen"} compared` : "awaiting representation comparison"} · u = ${Number(params.uEval ?? 0.32).toFixed(2)}`,
         insight:
           "B-Rep kernels preserve exact watertight adjacency by pairing NURBS surfaces with explicit topological Coedges."
       },
       whyExplanation:
-        "You just contrasted command-history CAD generation against direct B-Rep tree diffusion. Command tokens like DeepCAD shine on prismatic holes and extrusions but cannot easily describe free-form aerodynamic skins, whereas storing oriented Coedge adjacency in an explicit B-Rep tree ensures adjacent trimmed NURBS faces meet watertight along every shared seam.",
+        "Your comparison refutes the equivalence claim. **DeepCAD** serializes parts into fixed 2D sketch-and-extrude commands (`SketchLine`, `SketchArc`, `Extrude`), which are compact and easily edited for prismatic brackets yet cannot express doubly curved aerodynamic skins or complex multi-face blends outside that grammar. **BrepGen** diffuses the explicit `Face -> Edge -> Vertex` B-Rep tree directly so curved NURBS patches stitch along shared oriented Coedges, at the tradeoff of requiring tight geometric-topological alignment during stitching to avoid open seams.",
       takeaway:
-        "B-Rep kernels separate exact NURBS geometry from explicit Face-Edge-Vertex topology, which modern BrepGen models diffuse directly.",
+        "DeepCAD command histories stay compact on prismatic parts, whereas direct B-Rep tree diffusion handles free-form curved NURBS surfaces at higher seam-stitching complexity.",
       formalization: {
         label: "OpenCASCADE B-Rep Hierarchy",
         formula:
@@ -748,7 +748,7 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
           id: "bridge-brep-to-gwn",
           kicker: "Concept Bridge",
           title: "Testing Inside vs Outside When Real CAD Has Cracks",
-          body: "Step 2 assumed an ideal watertight B-Rep solid where every Coedge meets its twin cleanly. In industrial engineering pipelines, however, exporting CAD across file formats often drops a seam edge, creating a **CAD file-translation defect** like the dashed red gap now visible on the right flank of our loop.\n\nWhy does one tiny crack break traditional inside-outside testing? Naive **ray-casting parity** shoots a single horizontal ray rightward from query point $q$ and counts wall crossings (odd means inside, even means outside). If that ray slips out through the missing edge, it loses one crossing and paints a wide red false-outside leak band across the solid interior. By contrast, the **Generalized Winding Number** $w(q)$ sums signed angles from all surrounding edges smoothly, forming a **harmonic** field with no sudden interior jumps. Next, switch to winding queries and see the leak disappear.",
+          body: "Step 2 examined clean watertight B-Rep solids where every Coedge meets its twin cleanly. In industrial workflows, translating CAD files across software formats often drops a seam edge, injecting a **CAD file-translation artifact** like the dashed red gap now open on the right flank of our loop.\n\nWhy does one missing edge cause trouble before simulation meshing? Naive **ray-casting parity** shoots a horizontal ray rightward from query point $q$ and counts wall crossings modulo `2` (odd inside, even outside); whenever a ray slips straight out through the crack, its count drops by `1` and paints a wide red false-outside leak band across solid metal. Next, you will test whether an unpatched seam crack makes reliable inside-outside classification impossible.",
           callout: "Notice how one missing edge creates a wide red parity leak band under ray-casting, even though most of the boundary is intact.",
           presetPatch: {
             fieldMode: "raycast",
@@ -765,9 +765,9 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
           camera: { scale: 1.14, nx: 0.56, ny: 0.48 }
         }
       ],
-      body: "Look at the dashed horizontal ray shooting right from the orange query handle $q$: it escapes straight through the missing red edge on the right flank. Missing that single wall crossing flips the odd-even ray count from inside to false-outside, painting a broad red failure band across solid metal. This is a brittle algorithmic artifact, not a real hole in the physical part.\n\nThe **Generalized Winding Number** $w(q)$ avoids this trap because it integrates signed subtended angles across every remaining boundary segment. Since a narrow crack spans only a tiny angle $\\varepsilon$ as seen from the interior, $w(q)$ drops slightly by $\\varepsilon / (2\\pi)$ while staying well above the `0.5` inside cutoff. Change the occupancy query method to heal the red interior leak while leaving the CAD gap open, and drag probe $q$ across from the crack to verify.",
+      body: "On screen right now, the dashed horizontal ray from orange probe $q$ escapes directly through the missing red right-flank edge, painting a broad red false-outside band across the solid interior. Remember that this leak is an algorithmic artifact, not a physical hole in the bracket.\n\nSeeing that red band, a meshing engineer concludes that no occupancy test can classify the interior coherently while the seam gap remains open, so every dirty CAD file must be hand-repaired before voxelization. Keeping the CAD seam gap open, falsify that claim on the live occupancy field and drag probe $q$ opposite the crack to verify.",
       tryPrompt:
-        "Heal the red false-outside interior leak while the CAD seam gap stays open, then drag probe q opposite the gap to verify smooth interior occupancy.",
+        "Keep the CAD seam gap open and falsify the claim that an unpatched crack forces false-outside interior leaks across the solid.",
       presetPatch: {
         fieldMode: "raycast",
         openGap: true,
@@ -784,8 +784,8 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.14, nx: 0.56, ny: 0.48 },
       goal: {
-        prompt: "Eliminate the red ray-cast leak across the open CAD crack using a crack-tolerant occupancy field",
-        hint: "Switch the Occupancy Query Field control from Naive Ray / Normal to Winding w(q) while keeping the gap open.",
+        prompt: "Eliminate the red interior leak while leaving the right-flank CAD seam gap open",
+        hint: "If single-ray parity flips globally whenever one ray escapes the crack, which occupancy field integrates signed subtended angles smoothly across all remaining boundary edges?",
         check: (_sim, params) => String(params.fieldMode) === "winding",
         progressText: (_sim, params) =>
           String(params.fieldMode) === "winding"
@@ -795,9 +795,9 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
           "Because GWN is harmonic away from the boundary, small seam cracks cause only local perturbation instead of global parity failure."
       },
       whyExplanation:
-        "You just healed a classic dirty-CAD meshing failure without even patching the missing edge. Ray-casting depends on global odd-even parity, so a single escaped ray flips an entire horizontal swath from inside to outside. Summing signed angles in the Generalized Winding Number creates a smooth harmonic field where a crack of angular span $\\varepsilon$ shifts $w(q)$ by only $\\varepsilon / (2\\pi)$, keeping interior points cleanly above `0.5`.",
+        "You just refuted the claim that dirty CAD must be watertight before inside-outside classification. Single-ray modulo-2 parity is globally discontinuous across any open gap, flipping an entire horizontal shadow from inside to outside. The **Generalized Winding Number** $w(q) = \\frac{1}{2\\pi}\\sum_j \\Delta\\theta_j(q)$ is strictly harmonic ($\\Delta w = 0$) away from the boundary, so dropping an edge spanning angle $\\varepsilon$ lowers $w(q)$ smoothly by only $\\varepsilon / (2\\pi)$, keeping interior probes cleanly above `0.5`. The practical tradeoff is compute cost: summing all $N$ edges directly takes $O(N)$ per query unless accelerated to $O(\\log N)$ with hierarchical multipole trees.",
       takeaway:
-        "Generalized Winding Numbers degrade gracefully across non-watertight gaps where ray-cast parity catastrophically leaks.",
+        "Generalized Winding Numbers degrade smoothly across open CAD cracks by only $\\varepsilon/(2\\pi)$, trading $O(N)$ direct angle sums (or $O(\\log N)$ multipole trees) for leak-proof occupancy.",
       formalization: {
         label: "2D Generalized Winding Number",
         formula:
@@ -814,8 +814,8 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
           id: "bridge-gap-to-normal",
           kicker: "Concept Bridge",
           title: "Closing the Gap Exposes a Second Defect: Flipped Normals",
-          body: "Step 3 showed how winding numbers survive an open seam crack. Now we seal the right-flank gap completely so the loop is watertight again, yet inject a second common CAD export bug: one top boundary segment now carries an inverted normal vector $n \\to -n$, drawn as the red arrow pointing inward instead of outward.\n\nWhy does one backward normal break **closest-normal SDF** testing? That test finds the single nearest point $p^*$ on the boundary and checks the sign of the dot product $(q - p^*) \\cdot n$ (positive outside, negative inside). Every query point whose nearest boundary segment happens to be that corrupted top edge lies inside its **Voronoi cell**, painted as the orange wedge below the red segment, and immediately flips sign to false-outside! Notice the B-Rep tree below reminding us that corrupted normal flags live on face metadata while edge endpoints stay consistent.",
-          callout: "Even on a watertight loop, one inverted normal vector corrupts its entire orange Voronoi wedge under closest-normal testing.",
+          body: "Step 3 showed that harmonic winding numbers survive an open seam crack. Now we seal the right-flank gap completely so the loop is watertight again, yet inject a second common CAD export defect: one top boundary segment carries an inverted stored normal vector $n \\to -n$, drawn as the red arrow pointing inward instead of outward.\n\nMany geometry pipelines determine inside versus outside by **closest-normal SDF** testing: find the nearest wall point $p^*$ to query $q$ and check the sign of $(q - p^*) \\cdot n$ (positive outside, negative inside). The set of all points whose closest boundary segment is edge $e_k$ forms that edge's **Voronoi cell** $\\mathcal{V}(e_k)$. Next, you will probe this watertight loop to test how a single inverted normal affects local closest-normal queries versus global winding numbers.",
+          callout: "The loop is now completely watertight, yet one red top segment carries an inverted stored normal arrow $n \\to -n$.",
           presetPatch: {
             fieldMode: "raycast",
             openGap: false,
@@ -831,9 +831,9 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Even though the boundary loop is now completely watertight, the single red top segment carries a corrupted inward-pointing normal ($n \\to -n$). Because naive closest-normal occupancy looks only at the nearest wall point $p^*$ and evaluates $(q - p^*) \\cdot n$, every interior point closer to that red edge than to any other wall falls inside its **Voronoi cell** (the orange wedge) and gets mislabeled as outside.\n\nNow compare that brittle local test against the Generalized Winding Number readout in the HUD and Inspector. Because $w(q)$ sums signed angles directly from the oriented edge endpoints $(p_0, p_1)$ around the full loop, it never reads stored face-normal metadata and remains completely immune to the flipped arrow. Drag probe $q$ into the orange wedge to observe the disagreement live, then answer the Concept Check. In upcoming labs, we will see how trustworthy geometry fields feed directly into differentiable surrogates and physics solvers.",
+      body: "Right now, the B-Rep loop is completely watertight with zero missing edges, yet one top boundary segment carries a corrupted inward-pointing normal flag ($n \\to -n$), and an orange failure wedge appears beneath it in the interior.\n\nA colleague claims that once a CAD loop is watertight, a single corrupted face-normal flag either causes no interior occupancy errors at all or breaks closest-normal and winding-number queries identically. Drag probe $q$ both inside and outside the orange wedge to compare the live HUD readouts against each other, then diagnose the exact cause in the Concept Check.",
       tryPrompt:
-        "Drag probe q into the orange region under the inverted top normal to compare Closest-Normal against Winding w(q), then answer the Concept Check.",
+        "Probe inside and outside the orange wedge with handle q to test how a single inverted normal affects Closest-Normal versus Winding w(q), then answer the Concept Check.",
       presetPatch: {
         fieldMode: "raycast",
         openGap: false,
@@ -851,22 +851,22 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       microCheck: {
         question:
-          "A watertight B-Rep solid has a single face whose exported normal metadata is inverted ($n \\to -n$). Why does Closest-Normal occupancy fail across an orange wedge while Generalized Winding Number stays right?",
+          "On a watertight B-Rep loop, one exported face carries an inverted normal attribute ($n \\to -n$) while its Coedge vertex ordering stays counter-clockwise. A teammate predicts that Closest-Normal SDF will fail only at points touching that face and that Winding Number $w(q)$ will also flip sign across the same region. What is the flaw in their prediction?",
         options: [
-          "Every query point in that segment's Voronoi cell projects onto the flipped normal and reverses $(q - p^*) \\cdot n$, whereas GWN sums signed angles from oriented edge endpoints alone.",
-          "Flipping a stored normal deletes the segment from the boundary loop so horizontal rays leak out.",
-          "Generalized Winding Numbers discard the nearest edge completely and average only distant face normals.",
-          "Inverting one normal sets all rational NURBS weights $w_i$ to zero along the upper arch."
+          "Closest-Normal fails across the entire interior Voronoi cell $\\mathcal{V}(e_k)$ where that face is nearest by reversing $(q - p^*) \\cdot n$, whereas $w(q)$ reads only oriented edge endpoints $(p_0, p_1)$ and stays invariant.",
+          "Closest-Normal fails only within one knot span of $P_2$, while $w(q)$ flips globally from $+1$ to $-1$ across the whole solid.",
+          "Both methods remain 100% immune because watertightness automatically cancels any single inverted normal attribute.",
+          "Closest-Normal stays accurate inside the Voronoi cell, whereas $w(q)$ fails because `atan2` multiplies by the stored face normal."
         ],
         correctIndex: 0,
-        hint: "Follow the dashed leader line from probe q to its nearest wall segment and ask what information each occupancy method actually reads.",
+        hint: "Which set of interior points selects the corrupted segment as nearest point $p^*$, and does the winding-number formula $w(q)$ ever read the stored normal $n$?",
         explanation:
-          "Closest-normal queries rely solely on the nearest boundary segment's stored normal vector, so one inverted normal flips the sign test across its entire Voronoi cell. Generalized Winding Numbers compute signed angles strictly from oriented edge endpoints $(p_0, p_1)$, ignoring corrupted normal metadata."
+          "Every point inside the corrupted edge's Voronoi cell $\\mathcal{V}(e_k)$ projects onto $p^* \\in e_k$, flipping the sign of $(q - p^*) \\cdot (-n)$ across an entire interior wedge. In contrast, $w(q)$ computes signed angles strictly from the ordered edge endpoints $(p_0, p_1)$ around the Coedge loop, bypassing corrupted normal metadata completely."
       },
       whyExplanation:
-        "You just uncovered the Voronoi half-plane failure mode of local closest-normal queries. Any point whose nearest boundary neighbor carries a flipped normal $n \\to -n$ reverses the sign of $(q - p^*) \\cdot n$, creating an entire orange wedge of false-outside errors inside a watertight solid. Because Generalized Winding Numbers integrate signed angles from oriented edge endpoints across the full boundary, corrupted normal flags cannot fool them.",
+        "You just uncovered the Voronoi half-plane vulnerability of local closest-normal SDF queries. Any interior point closer to the corrupted top edge than to any other wall lies inside its Voronoi cell $\\mathcal{V}(e_k)$ and flips $\\operatorname{sign}((q - p^*) \\cdot (-n))$, carving a broad orange false-outside wedge inside a watertight solid. Because Generalized Winding Numbers compute signed angles strictly from ordered Coedge endpoints $(p_0, p_1)$, inverted normal attributes cannot fool them, although flipping actual vertex order on a face would perturb $w(q)$ locally by twice that face's subtended angle.",
       takeaway:
-        "Inverted face normals corrupt closest-normal SDF tests across their Voronoi cells, whereas generalized winding numbers stay invariant.",
+        "Inverted stored face normals flip closest-normal SDF signs across an entire Voronoi wedge, whereas winding numbers depend strictly on oriented edge endpoints.",
       formalization: {
         label: "Closest-Normal Sign vs Oriented Winding",
         formula:
@@ -879,95 +879,95 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
   masteryQuiz: [
     {
       id: "lab21-q1-nurbs-hull",
-      title: "Convex Hull Property of Rational NURBS",
+      title: "Convex Hull & Local Support Scaling in NURBS",
       question:
-        "An engineer raises the rational weight $w_2$ on interior control pin $P_2$ from $1.0$ up to $5.0$ while keeping all pins fixed. What happens to the NURBS curve $C(u)$?",
+        "An engineer holds all six cubic NURBS control pins $P_0 \\dots P_5$ fixed and raises the positive weight $w_2$ on interior pin $P_2$ from $1.0$ to $50.0$. A teammate predicts $C(u)$ will bulge outside the dashed control polygon and shift the far endpoint $P_5$ to preserve $C^2$ smoothness. What is the flaw in their prediction?",
       options: [
-        "It overshoots past $P_2$ and exits the dashed control polygon to preserve $C^2$ curvature.",
-        "It pulls tightly toward $P_2$ inside its local knot spans while remaining strictly inside the control polygon's convex hull.",
-        "It shifts every point along the entire curve uniformly upward, moving endpoints $P_0$ and $P_5$ as well.",
-        "It flattens into a straight line segment because rational division cancels the cubic basis bells."
+        "Raising $w_2$ moves $P_5$ slightly, yet keeps $C(u)$ inside the polygon because cubic splines have global support.",
+        "Normalized weights $R_{i,3}(u) = w_i N_{i,3}(u) / \\sum_j w_j N_{j,3}(u)$ stay non-negative and sum to $1$, trapping $C(u)$ strictly inside the convex hull while compact support $[t_2, t_6)$ leaves $P_5$ completely unmoved.",
+        "Raising $w_2$ past $10.0$ makes the denominator negative, pushing $C(u)$ outside the polygon only on the left side.",
+        "Dividing by $\\sum_j w_j N_{j,3}(u)$ cancels $w_2$ completely so the curve does not move at all."
       ],
       correctIndex: 1,
-      hint: "Check the sign and sum of the normalized rational basis weights $R_i(u) = w_i N_{i,3}(u) / \\sum_j w_j N_{j,3}(u)$.",
+      hint: "For any $w_2 > 0$, what are the sign and sum of $R_{i,3}(u)$, and where does the cubic basis bell $N_{2,3}(u)$ vanish identically?",
       explanation:
-        "Every normalized rational weight $R_i(u)$ stays non-negative and sums to `1`, making $C(u)$ a convex combination of the control pins. Raising $w_2$ attracts the curve locally toward $P_2$ without moving distant endpoints outside its knot support or ever leaving the convex hull.",
+        "As $w_2 \\to \\infty$, $R_{2,3}(u) \\to 1$ wherever $N_{2,3}(u) > 0$, pulling $C(u)$ arbitrarily close to $P_2$ without ever escaping the convex hull because $R_{i,3}(u) \\ge 0$ and $\\sum_i R_{i,3}(u) = 1$. Outside the four local knot spans $[t_2, t_6)$, $N_{2,3}(u) = 0$, so endpoint $P_5$ never shifts.",
       presetPatch: { fieldMode: "winding", openGap: false, flipNormal: false, selectedCtrl: 2, selectedWeight: 4.5, uEval: 0.48 },
       visibleLayers: ["nurbs"],
       hudIndices: [3]
     },
     {
       id: "lab21-q2-brep-coedge",
-      title: "Purpose of Coedges in B-Rep Topology",
+      title: "Manifold Adjacency & Twin Coedges",
       question:
-        "In a 7-tier OpenCASCADE B-Rep hierarchy (`Solid -> Shell -> Face -> Loop -> Coedge -> Edge -> Vertex`), why do kernels store two directed Coedges for each seam Edge shared by two faces?",
+        "Two curved NURBS faces on a closed watertight solid meet along a shared seam Edge $e$. Suppose an exporter accidentally stores both faces' Coedges traversing $e$ in the exact same direction instead of opposite directions. What geometric defect does that violate?",
       options: [
-        "To compress curved NURBS patches into flat triangles before rendering.",
-        "To let each face store an independent disconnected copy of the seam curve without referencing a shared Edge.",
-        "To bind adjacent trimmed face loops walking the shared seam in opposite orientations so the solid remains watertight.",
-        "To compute horizontal ray-cast parity without intersecting any vertical boundary segments."
+        "It violates the convex-hull bound of the NURBS curves bounding those faces.",
+        "It forces both faces to be flat planar triangles rather than trimmed parametric surfaces.",
+        "It breaks consistent manifold orientation across the shared seam, implying one of the two neighboring faces is oriented inside-out relative to the solid.",
+        "It reduces the degree of the shared edge curve from cubic ($p = 3$) to linear ($p = 1$)."
       ],
       correctIndex: 2,
-      hint: "When two neighboring faces bound the same solid with outward normals, compare the directions in which their boundary loops traverse their shared seam.",
+      hint: "If two neighboring faces on a closed shell both have outward normals, in what relative directions must their boundary loops walk their shared seam edge?",
       explanation:
-        "Adjacent faces on a watertight manifold share one geometric Edge but traverse it in opposite directions around their respective boundary Loops. Twin directed Coedges explicitly link those opposite traversals so CAD kernels and meshers maintain exact watertight adjacency.",
+        "On an orientable watertight manifold (the Möbius rule), adjacent faces with consistent outward normals always traverse their shared seam Edge in opposite directions. Identically directed twin Coedges signal a non-manifold or inverted-face orientation bug that corrupts Boolean operations and flux integration.",
       presetPatch: { fieldMode: "winding", openGap: false, flipNormal: false, selectedCtrl: 2, selectedWeight: 2.2, uEval: 0.48 },
       visibleLayers: ["nurbs", "tree"],
       hudIndices: [0]
     },
     {
       id: "lab21-q3-gwn-crack",
-      title: "How Much a Small Gap Shifts Winding Number",
+      title: "Quantitative Gap Perturbation on Winding Number",
       question:
-        "Inside a closed CCW boundary loop, a point $q$ has winding number $w(q) = 1.00$. If CAD export drops a small seam edge that subtends $0.2$ radians (about $11^\\circ$) as seen from $q$, what happens to $w(q)$?",
+        "Inside a closed counter-clockwise loop ($w(q) = 1.00$), CAD export drops a seam edge that subtends angle $\\varepsilon = 0.2\\pi$ radians ($36^\\circ$) as seen from interior point $q$, while a horizontal ray from $q$ passes straight through the gap. What do Generalized Winding Number $w(q)$ and naive ray-cast parity each report at $q$?",
       options: [
-        "It drops immediately to $0.00$ across every point aligned horizontally with the missing edge.",
-        "It diverges toward $+\\infty$ because the boundary integral is no longer closed.",
-        "It flips sign to $-1.00$ across the entire interior because loop orientation reverses.",
-        "It dips smoothly by $0.2 / (2\\pi) \\approx 0.032$ to about $0.97$, staying well above the $0.5$ inside cutoff."
+        "Winding number drops to $0.00$ while ray-cast parity stays at inside (`1` crossing).",
+        "Winding number drops to $0.50$ right on the boundary, while ray-cast parity stays invariant.",
+        "Both methods report $0.80$ inside because $36^\\circ$ is less than a right angle.",
+        "Winding number dips smoothly by $\\varepsilon/(2\\pi) = 0.10$ to $w(q) = 0.90$ (still cleanly inside), whereas ray-cast parity loses one crossing and flips to false-outside."
       ],
       correctIndex: 3,
-      hint: "Each oriented edge contributes its signed subtended angle $\\Delta\\theta_j$ divided by a full turn of $2\\pi \\approx 6.28$ radians.",
+      hint: "How much of a full $2\\pi$-radian turn does $\\varepsilon = 0.2\\pi$ represent in $w(q) = \\frac{1}{2\\pi}\\sum_j \\Delta\\theta_j$, and how does losing one intersection change an odd crossing count?",
       explanation:
-        "Because $w(q) = \\frac{1}{2\\pi}\\sum_j \\Delta\\theta_j$, omitting an edge spanning $0.2$ radians subtracts only $0.2 / (2\\pi) \\approx 0.032$, leaving $w(q) \\approx 0.97$. Unlike brittle ray-cast parity, harmonic winding numbers degrade smoothly across small CAD cracks.",
+        "Omitting an edge spanning $\\varepsilon = 0.2\\pi$ radians subtracts exactly $0.2\\pi / (2\\pi) = 0.10$ from $w(q) = 1.00$, leaving $w(q) = 0.90 \\gg 0.5$ (correctly inside). Meanwhile, the escaped horizontal ray loses `1` crossing, flipping odd parity to even parity and misclassifying $q$ as outside.",
       presetPatch: { fieldMode: "winding", openGap: true, flipNormal: false, selectedCtrl: 2, selectedWeight: 2.2, uEval: 0.48 },
       visibleLayers: ["nurbs", "field", "query"],
       hudIndices: [0, 1]
     },
     {
       id: "lab21-q4-raycast-failure",
-      title: "Why Ray-Cast Parity Breaks on Leaky CAD",
+      title: "Scaling Query Cost vs Crack Robustness",
       question:
-        "A CAD bracket loses one right-flank seam edge during file translation. Why does naive horizontal ray-casting paint a wide red false-outside band across the solid interior?",
+        "An aerospace engineer wants to classify $10^6$ interior voxel points against a dirty `500,000`-face industrial B-Rep assembly containing small STEP translation cracks. Why do production pipelines use Fast Winding Numbers with hierarchical multipole trees rather than either naive single-ray casting or direct $O(N)$ winding sums?",
       options: [
-        "Every interior point whose rightward ray slips out the missing edge misses one wall crossing, flipping odd (inside) parity to even (outside).",
-        "Deleting one edge automatically flips the outward normal vectors on the remaining closed edges.",
-        "Ray-casting evaluates $(q - p^*) \\cdot n$ only at the single closest control pin $P_2$.",
-        "An open boundary causes the rational NURBS denominator to become negative inside that horizontal band."
+        "Naive ray-casting leaks globally through STEP cracks and direct winding sums cost $O(M \\cdot N) \\approx 5 \\times 10^{11}$ edge evaluations, whereas hierarchical multipole clustering cuts query cost to $O(M \\log N)$ while keeping smooth crack tolerance.",
+        "Direct winding sums cannot handle cracks smaller than $10^\\circ$, whereas multipole trees close every crack algebraically.",
+        "Multipole trees convert every NURBS face into a DeepCAD extrude command so ray-casting needs zero intersections.",
+        "Naive ray-casting costs $O(N^2)$ per query point, whereas direct winding sums already run in $O(1)$."
       ],
       correctIndex: 0,
-      hint: "Trace a horizontal ray from an interior point straight through the dashed red opening and count how many walls it crosses.",
+      hint: "Compare both failure modes across the three options: which one fails accuracy on dirty cracks, and which one fails compute scaling when $N = 500{,}000$ faces?",
       explanation:
-        "Odd-even ray parity relies on a strictly closed Jordan curve. Whenever a ray escapes through an open crack, its crossing count drops by `1`, turning an odd inside count into an even outside count across the entire horizontal shadow of the gap.",
+        "Single-ray parity is fast with a BVH but fails catastrophically across open STEP seams. Summing all $N$ exact solid angles per query is leak-proof but scales as $O(N)$ per point; Barnes-Hut dipole/quadrupole multipole approximations group distant faces so each query runs in $O(\\log N)$ while retaining harmonic crack robustness.",
       presetPatch: { fieldMode: "raycast", openGap: true, flipNormal: false, selectedCtrl: 2, selectedWeight: 2.2, uEval: 0.48 },
       visibleLayers: ["nurbs", "field", "query"],
       hudIndices: [0, 1]
     },
     {
       id: "lab21-q5-deepcad-vs-brepgen",
-      title: "DeepCAD Sequences vs BrepGen Trees",
+      title: "DeepCAD Command Grammars vs BrepGen B-Rep Diffusion",
       question:
-        "Why is BrepGen better suited than a DeepCAD sketch-and-extrude token model for generating curved aerospace fairings with complex trimmed blends?",
+        "A team builds a generative CAD model for doubly curved aerospace turbine fairings with trimmed NURBS blends. Why does a DeepCAD sketch-and-extrude token model struggle on this target compared to a BrepGen structured tree model?",
       options: [
-        "Because DeepCAD cannot represent flat planar faces or cylindrical bolt holes.",
-        "Because BrepGen diffuses structured NURBS faces, trimmed edges, and shared vertices directly rather than restricting parts to fixed 2D sketch-and-extrude commands.",
-        "Because BrepGen discards face-edge topology completely and outputs only unordered point clouds.",
-        "Because DeepCAD requires exact winding numbers at every token step while BrepGen uses ray-casting."
+        "Because DeepCAD cannot represent watertight prismatic holes or linear extrusions.",
+        "Because DeepCAD's fixed 2D sketch-and-extrude token grammar cannot natively express free-form doubly curved trimmed faces, whereas BrepGen diffuses explicit NURBS faces, edges, and shared vertices along the B-Rep hierarchy.",
+        "Because BrepGen drops all topological adjacency and outputs unordered triangle soups.",
+        "Because DeepCAD uses closest-normal queries during training while BrepGen uses ray-cast parity."
       ],
       correctIndex: 1,
-      hint: "Compare the expressive range of a fixed prismatic command grammar against diffusing general trimmed NURBS faces and edges.",
+      hint: "Which geometric operations exist inside a 2D sketch-and-extrude command vocabulary versus diffusing explicit trimmed NURBS faces and shared seam curves?",
       explanation:
-        "Command grammars like DeepCAD excel on prismatic mechanical parts built from 2D sketches and extrusions, but struggle to express doubly curved blends and free-form skins. Diffusing explicit NURBS B-Rep trees represents curved trimmed surfaces and watertight seam adjacency natively.",
+        "DeepCAD excels on prismatic parts expressible as 2D sketch loops extruded along straight axes, but its token grammar cannot represent doubly curved free-form NURBS blends. BrepGen factorizes generation directly over the B-Rep hierarchy (`Face -> Edge -> Vertex`), handling arbitrary curved trimmed surfaces natively.",
       presetPatch: { fieldMode: "winding", openGap: false, flipNormal: false, selectedCtrl: 3, selectedWeight: 1.5, uEval: 0.48 },
       visibleLayers: ["nurbs", "tree"],
       hudIndices: [0]
@@ -977,131 +977,131 @@ export const lab21BrepWinding: LabDefinition<BrepWindingSim> = {
     {
       id: "dd-21-intro-1",
       slideId: "intro-1-problem",
-      title: "Why Exact Parametric CAD Precedes Tessellation & Meshing",
+      title: "Differential Geometry of Parametric CAD vs Tessellation Drift",
       category: "systems",
-      formula: "C : [0,1] \\to \\mathbb{R}^d, \\qquad \\kappa(u) = \\frac{\\|C'(u) \\times C''(u)\\|}{\\|C'(u)\\|^3}",
+      formula: "C : [0,1] \\to \\mathbb{R}^d, \\qquad \\kappa(u) = \\frac{\\|C'(u) \\times C''(u)\\|}{\\|C'(u)\\|^3}, \\qquad e_{\\text{chord}} \\approx \\frac{\\kappa\\,h^2}{8}",
       markdown:
-        "In industrial CAD kernels such as OpenCASCADE [@occt], geometry is authored as exact piecewise-smooth parametric curves and surfaces rather than flat triangle meshes. Analytical derivatives $C'(u)$ and $C''(u)$ give exact tangents, surface normals, and curvature $\\kappa(u)$ for CNC toolpath generation and boundary-layer mesh inflation. Tessellating prematurely introduces chordal discretization error and breaks exact Boolean intersection tolerances.",
+        "Industrial CAD kernels such as OpenCASCADE [@occt] store analytical parametric curves and surfaces so tangents $C'(u)$, normals, and curvature $\\kappa(u)$ remain exact to machine precision for CNC toolpaths and anisotropic boundary-layer meshing. Tessellating a curved arc of curvature $\\kappa$ with chord length $h$ incurs quadratic sagitta error $e_{\\text{chord}} \\approx \\kappa h^2 / 8$ and creates $C^0$ facet kinks where curvature spikes to Dirac deltas. Worse, intersecting two independently tessellated meshes produces sliver triangles and non-manifold cracks that destabilize downstream Navier-Stokes and elasticity solvers.",
       citations: ["occt"]
     },
     {
       id: "dd-21-intro-2",
       slideId: "intro-2-nurbs",
-      title: "Homogeneous Coordinates, Rational Weights & Exact Conics",
+      title: "Projective Homogeneous Lifting, Conic Exactness & Negative-Weight Pathologies",
       category: "theory",
       formula: "C(u) = \\sum_{i=0}^n R_{i,p}(u)\\,P_i, \\qquad R_{i,p}(u) = \\frac{N_{i,p}(u)\\,w_i}{\\sum_{j=0}^n N_{j,p}(u)\\,w_j}",
       markdown:
-        "Non-Uniform Rational B-Splines (NURBS) lift each 2D or 3D control point $P_i$ with positive weight $w_i$ into homogeneous coordinates $(w_i P_i, w_i) \\in \\mathbb{R}^{d+1}$, evaluate an ordinary polynomial B-spline there, and project back by dividing by $\\sum_j N_{j,p}(u) w_j$ [@occt]. Because perspective projection maps parabolas to circles and ellipses, rational weights represent exact circular arcs (e.g., $w_1 = \\cos(\\theta/2)$ for an arc of sweep $\\theta$) while keeping $R_{i,p}(u) \\ge 0$ and $\\sum_i R_{i,p}(u) = 1$, guaranteeing the strong convex hull property.",
+        "NURBS lift each control point $(P_i, w_i)$ into homogeneous space $P_i^w = (w_i P_i, w_i) \\in \\mathbb{R}^{d+1}$, evaluate an ordinary polynomial B-spline $C^w(u) = \\sum_i N_{i,p}(u) P_i^w$, and apply perspective division by the scalar coordinate $W(u) = \\sum_j N_{j,p}(u) w_j$ [@occt]. Because central projection maps quadratic parabolas in $\\mathbb{R}^3$ to exact circles and ellipses in $\\mathbb{R}^2$, setting $w_1 = \\cos(\\theta/2)$ traces an exact circular arc of sweep $\\theta$. Requiring $w_i > 0$ guarantees $W(u) > 0$ and $R_{i,p}(u) \\ge 0$ (strong convex hull); allowing even one negative weight lets $W(u)$ pass through zero, sending $C(u)$ to infinity and breaking boundedness.",
       citations: ["occt"]
     },
     {
       id: "dd-21-intro-3",
       slideId: "intro-3-basis-knots",
-      title: "Cox-de Boor Recursion, Knot Vectors & Local Support",
+      title: "Cox-de Boor Recursion, Knot Multiplicity & Continuity Control",
       category: "theory",
       formula: "N_{i,p}(u) = \\frac{u - t_i}{t_{i+p} - t_i} N_{i,p-1}(u) + \\frac{t_{i+p+1} - u}{t_{i+p+1} - t_{i+1}} N_{i+1,p-1}(u)",
       markdown:
-        "The Cox-de Boor recursion constructs degree-$p$ B-spline basis functions from piecewise-constant indicator functions $N_{i,0}(u)$ over a non-decreasing knot vector $t_0 \\le t_1 \\le \\dots \\le t_{n+p+1}$ [@occt]. Each basis bell $N_{i,p}(u)$ is strictly supported on $[t_i, t_{i+p+1})$, meaning moving control point $P_i$ alters at most $p+1$ knot spans. Repeating an interior knot $m$ times lowers continuity from $C^{p-1}$ to $C^{p-m}$, allowing designers to insert sharp creases or clamped endpoints cleanly.",
+        "Starting from piecewise-constant indicators $N_{i,0}(u) = \\mathbf{1}_{[t_i, t_{i+1})}(u)$ over a non-decreasing knot vector $t_0 \\le \\dots \\le t_{n+p+1}$, the Cox-de Boor recursion builds $p$-degree basis bells supported strictly on $[t_i, t_{i+p+1})$ (at most $p + 1$ nonzero basis functions at any $u$) [@occt]. At an interior knot of multiplicity $m \\le p$, smoothness drops cleanly from $C^{p-1}$ to $C^{p-m}$: clamping the endpoints with multiplicity $p + 1$ interpolates $P_0$ and $P_n$, while repeating an interior knot $p$ times inserts an exact $C^0$ corner without splitting the curve. Algorithmically, knot insertion (Boehm's algorithm) refines local control resolution in $O(p^2)$ time without altering the curve's shape.",
       citations: ["occt"]
     },
     {
       id: "dd-21-intro-4",
       slideId: "intro-4-brep",
-      title: "OpenCASCADE 7-Tier B-Rep Data Structure & Trimming",
+      title: "OpenCASCADE 7-Tier B-Rep Topology, UV Trimming & Tolerance Envelopes",
       category: "systems",
       formula: "\\text{Solid} \\supset \\text{Shell} \\supset \\text{Face} \\supset \\text{Loop} \\supset \\text{Coedge} \\to \\text{Edge} \\supset \\text{Vertex}",
       markdown:
-        "In OpenCASCADE (`TopoDS_*`) [@occt], every topological face pairs an unbounded analytic or NURBS surface (`Geom_BSplineSurface`) with one outer and zero or more inner trimming loops (`TopoDS_Wire`) represented both in 3D and in 2D parameter space $(u, v)$. Twin half-edge Coedges link neighboring faces with opposite orientation flags along a shared geometric Edge, storing vertex and edge tolerances so small numerical gaps do not break watertight Boolean operations.",
+        "In OpenCASCADE (`TopoDS_*`) [@occt], each `Face` pairs an unbounded parametric surface $S(u, v)$ with one outer and zero or more inner trimming wires (`Loop`) represented simultaneously as 3D space curves and 2D parameter-space `pcurves`. Because exact surface-surface intersection curves between two bicubic NURBS patches can have algebraic degree up to `324`, kernels approximate intersection edges with fitted B-splines and store explicit numerical tolerances $\\tau_e \\le \\tau_v$ on every edge and vertex. Twin oppositely oriented Coedges enforce manifold adjacency across faces; whenever STEP translation loosens $\\tau_e$ or drops a `pcurve`, microscopic seam gaps open during downstream meshing.",
       citations: ["occt"]
     },
     {
       id: "dd-21-intro-5",
       slideId: "intro-5-winding",
-      title: "Green's Theorem, Signed Solid Angles & Harmonicity",
+      title: "Double-Layer Potential, Harmonicity & Multi-Sheet Winding Edge Cases",
       category: "theory",
-      formula: "w(q) = \\frac{1}{2\\pi} \\oint_{\\partial\\Omega} d\\theta(q) = \\frac{1}{2\\pi} \\sum_j \\operatorname{atan2}\\!\\big((p_{j,0}-q)\\times(p_{j,1}-q),\\;(p_{j,0}-q)\\cdot(p_{j,1}-q)\\big)",
+      formula: "w(q) = \\frac{1}{2\\pi} \\oint_{\\partial\\Omega} \\frac{(x - q) \\cdot \\hat{n}(x)}{\\|x - q\\|^2}\\,ds(x) = \\frac{1}{2\\pi}\\sum_j \\Delta\\theta_j(q)",
       markdown:
-        "In 2D, the winding number integrates the signed angle $d\\theta$ subtended by the oriented boundary $\\partial\\Omega$; in 3D, it sums signed solid angles $\\Omega_f(q) / (4\\pi)$ subtended by oriented triangles [@jacobson2013]. Because the signed angle kernel is the normal derivative of the fundamental solution to Laplace's equation, $w(q)$ is strictly harmonic ($\\Delta w = 0$) everywhere off $\\partial\\Omega$, jumping by $+1$ across any consistently oriented counter-clockwise wall.",
+        "In potential theory, the Generalized Winding Number is the boundary integral of the normal derivative of the 2D Laplace Green's function (a double-layer potential with unit dipole density); in 3D, it sums signed solid angles $\\Omega_f(q)/(4\\pi)$ subtended by oriented triangles [@jacobson2013]. Consequently, $w(q)$ is strictly harmonic ($\\Delta w = 0$) everywhere off $\\partial\\Omega$, satisfies the maximum principle on interior components, and jumps by $+1$ across any consistently counter-clockwise wall. Subtlety: on self-intersecting or overlapping CAD shells, $w(q)$ takes integer values $2, 3, \\dots$ in overlapped regions, so thresholding at $w(q) > 0.5$ yields a robust non-zero winding union while `w(q) mod 2` recovers even-odd parity.",
       citations: ["jacobson2013"]
     },
     {
       id: "dd-21-intro-6",
       slideId: "intro-6-dirty-cad",
-      title: "Dirty CAD Artifacts & Robust Occupancy Prior to Meshing",
+      title: "Harmonic Error Decay Across STEP Cracks vs Global Ray Parity Failure",
       category: "systems",
-      formula: "\\Delta w_{\\text{gap}}(q) = -\\frac{\\Delta\\theta_{\\text{gap}}(q)}{2\\pi}, \\qquad |\\Delta w_{\\text{gap}}| \\ll 0.5",
+      formula: "\\Delta w_{\\text{gap}}(q) = -\\frac{\\Delta\\theta_{\\text{gap}}(q)}{2\\pi} = O\\!\\left(\\frac{L_{\\text{gap}}}{2\\pi\\,d(q, \\text{gap})}\\right)",
       markdown:
-        "STEP and IGES translations between CAD systems routinely introduce micro-cracks, T-junctions, overlapping faces, and inverted normal flags. Ray-casting parity suffers discontinuous global failure whenever a ray passes through a missing seam or grazes a shared edge. By contrast, Generalized Winding Numbers [@jacobson2013] convert boundary cracks into smooth harmonic boundary conditions whose error decays proportionally to the subtended gap angle, enabling leak-proof voxelization and tetrahedral meshing.",
+        "Industrial STEP and IGES exports routinely introduce micro-cracks, T-junctions, overlapping trimmed faces, and flipped normal attributes. Single-ray parity is discontinuous across every crack of length $L_{\\text{gap}}$, corrupting an infinite shadow cylinder of interior points regardless of how far $q$ sits from the defect. Because the Generalized Winding Number [@jacobson2013] equals the exact directional average of signed ray crossings over the unit circle $S^1$, a missing edge of length $L_{\\text{gap}}$ at distance $d$ perturbs $w(q)$ by only $O(L_{\\text{gap}} / (2\\pi d))$, enabling leak-proof tetrahedral meshing and voxelization without manual CAD healing [@barill2018].",
       citations: ["jacobson2013", "barill2018"]
     },
     {
       id: "dd-21-step-1",
       slideId: "nurbs-weights",
-      title: "Sensitivity of Rational NURBS Curves to Weight Perturbations",
+      title: "Exact Weight Derivatives & Parameterization Clustering in NURBS",
       category: "theory",
       formula: "\\frac{\\partial C(u)}{\\partial w_i} = \\frac{N_{i,p}(u)}{\\sum_{j=0}^n N_{j,p}(u)\\,w_j}\\big(P_i - C(u)\\big)",
       markdown:
-        "Differentiating the rational NURBS formula with respect to a single positive weight $w_i$ yields a clean geometric rule: the derivative vector points strictly along the line from the current curve point $C(u)$ toward control pin $P_i$ [@occt]. Because the scalar prefactor is non-negative and vanishes outside the compact support of $N_{i,p}(u)$, raising $w_i$ pulls $C(u)$ monotonically closer to $P_i$ along straight rays, making rational weights ideal design variables for differentiable CAD shape optimization.",
+        "Applying the quotient rule to $C(u) = (\\sum_j N_{j,p} w_j P_j)/(\\sum_j N_{j,p} w_j)$ yields a remarkably clean directional sensitivity: $\\partial C(u)/\\partial w_i$ points strictly along the vector $P_i - C(u)$ with non-negative prefactor $N_{i,p}(u)/W(u)$ [@occt]. Because $N_{i,p}(u)$ vanishes outside $[t_i, t_{i+p+1})$, varying $w_i$ pulls $C(u)$ monotonically toward $P_i$ with zero effect on distant spans. Systems caveat: pushing $w_i \\gg 1$ shrinks $\\|C'(u)\\|$ near $P_i$ and steepens curvature sharply, degrading uniform-$u$ quadrature unless downstream CAD-to-CFD pipelines reparameterize by arc length.",
       citations: ["occt"]
     },
     {
       id: "dd-21-bridge-2",
       slideId: "bridge-nurbs-to-brep",
-      title: "Separating Parametric Geometry From Topological Adjacency",
+      title: "Hybrid Continuous-Discrete Structure of Generative B-Rep Models",
       category: "architecture",
       formula: "\\mathcal{B} = \\big(\\{\\mathcal{S}_f\\}_{f \\in F},\\; \\{\\mathcal{C}_e\\}_{e \\in E},\\; \\mathcal{G}_{\\text{topo}}(F, E, V)\\big)",
       markdown:
-        "A B-Rep model pairs continuous geometric primitives (NURBS surfaces $\\mathcal{S}_f$ and edge curves $\\mathcal{C}_e$) with a discrete incidence graph $\\mathcal{G}_{\\text{topo}}$ [@occt]. This hybrid continuous-discrete structure is why generative CAD is harder than image or mesh generation: small continuous coordinate errors can leave adjacent trimmed faces slightly misaligned unless the model respects explicit topological Coedge constraints [@xu2024brepgen].",
+        "A B-Rep couples continuous geometric primitives (NURBS surfaces $\\mathcal{S}_f$ and edge curves $\\mathcal{C}_e$) with a discrete incidence graph $\\mathcal{G}_{\\text{topo}}(F, E, V)$ [@occt]. This hybrid structure creates a sharp validity cliff for neural CAD generators: even sub-millimeter coordinate noise in generated trimmed edges breaks `BRepBuilderAPI_Sewing` unless topological adjacency constrains adjacent faces to share identical edge curves and vertices. Modern pipelines either enforce hard graph-constrained decoding or run post-generation sewing and winding-number verification [@xu2024brepgen].",
       citations: ["occt", "xu2024brepgen"]
     },
     {
       id: "dd-21-step-2",
       slideId: "brep-hierarchy",
-      title: "DeepCAD Command Sequences vs BrepGen Structured Diffusion",
+      title: "DeepCAD Autoregressive Grammars vs BrepGen Hierarchical Diffusion",
       category: "architecture",
       formula: "p_\\theta(\\mathcal{B}) = p_\\theta(F)\\,p_\\theta(E \\mid F)\\,p_\\theta(V \\mid E, F)",
       markdown:
-        "DeepCAD [@wu2021deepcad] encodes 2D sketch loops and extrude operations as fixed-length autoregressive token sequences, achieving high validity on prismatic parts but failing on free-form surfaces or multi-face fillets outside its grammar. BrepGen [@xu2024brepgen] instead factorizes generation along the B-Rep tree, diffusing face latents, trimmed edge curves, and shared vertices hierarchically so complex curved surfaces stitch into watertight OpenCASCADE solids.",
+        "DeepCAD [@wu2021deepcad] tokenizes 2D sketch curves and Boolean extrude operations into a fixed-length sequence, inheriting easy parametric editability and high compile rates on prismatic parts while failing completely on lofted, swept, or doubly curved free-form surfaces outside its command grammar. BrepGen [@xu2024brepgen] instead encodes faces, edges, and vertices into a structured latent tree and diffuses geometry hierarchically from faces down to shared vertices, deduplicating coincident entities before OpenCASCADE sewing [@occt] to recover watertight curved solids.",
       citations: ["wu2021deepcad", "xu2024brepgen", "occt"]
     },
     {
       id: "dd-21-bridge-3",
       slideId: "bridge-brep-to-gwn",
-      title: "Why Ray-Cast Parity Is Discontinuous Across Boundary Cracks",
-      category: "systems",
-      formula: "\\operatorname{parity}(q, \\hat{r}) = \\left(\\sum_j \\mathbf{1}[\\text{ray}(q, \\hat{r}) \\cap e_j \\neq \\emptyset]\\right) \\bmod 2",
+      title: "Equivalence Between Generalized Winding Numbers and All-Direction Ray Averaging",
+      category: "theory",
+      formula: "w(q) = \\frac{1}{2\\pi}\\int_{S^1} \\left(\\sum_{x \\in \\text{ray}(q, \\hat{r}) \\cap \\partial\\Omega} \\operatorname{sign}(\\hat{r} \\cdot \\hat{n}(x))\\right) d\\hat{r}",
       markdown:
-        "Ray-casting evaluates a modulo-2 intersection count along a single chosen ray direction $\\hat{r}$. While exact on closed polygons in infinite precision, any open gap creates an infinite shadow wedge where crossing counts drop by one, flipping interior points to false exterior. Averaging ray parity over all directions on the unit circle $S^1$ mathematically recovers the Generalized Winding Number [@jacobson2013], turning a fragile single-ray test into a continuous harmonic integral.",
+        "Single-ray parity evaluates a modulo-2 intersection count along one arbitrary direction $\\hat{r}$, creating singular grazing-edge degeneracies and infinite leak corridors behind any missing edge. Integrating the signed crossing count over all unit directions $\\hat{r} \\in S^1$ (and dividing by $2\\pi$ in 2D or $4\\pi$ in 3D) mathematically recovers the Generalized Winding Number [@jacobson2013]. That integral representation explains why a crack spanning angular measure $\\varepsilon$ corrupts only fraction $\\varepsilon/(2\\pi)$ of rays rather than flipping the entire classification.",
       citations: ["jacobson2013"]
     },
     {
       id: "dd-21-step-3",
       slideId: "dirty-cad-gwn",
-      title: "Fast Multipole Winding Numbers in O(log N) Time",
+      title: "Barnes-Hut Dipole & Quadrupole Multipole Acceleration in O(log N)",
       category: "systems",
-      formula: "w(q) \\approx \\frac{1}{4\\pi}\\left(\\frac{\\tilde{n}_c \\cdot (p_c - q)}{\\|p_c - q\\|^3} + \\text{quadrupole terms}\\right)",
+      formula: "w_c(q) \\approx \\frac{1}{4\\pi}\\left(\\frac{\\tilde{n}_c \\cdot (p_c - q)}{\\|p_c - q\\|^3} + \\sum_{a,b} Q_{c,ab}\\,\\frac{\\partial^2}{\\partial x_a \\partial x_b}\\frac{1}{\\|p_c - q\\|}\\right)",
       markdown:
-        "Directly summing signed angles over all $N$ faces or edges costs $O(N)$ per query point, which becomes prohibitive when voxelizing million-triangle industrial assemblies. Fast Winding Numbers [@barill2018] organize boundary elements into a bounding-volume hierarchy and approximate distant clusters using dipole and quadrupole Taylor expansions (Barnes-Hut multipole approximation). This cuts query cost to $O(\\log N)$ while retaining the exact crack tolerance of [@jacobson2013].",
+        "Direct evaluation of $w(q)$ over $N$ boundary elements costs $O(N)$ per query, making million-voxel classification on industrial assemblies intractable ($O(M N)$). Fast Winding Numbers [@barill2018] organize faces into a bounding-volume hierarchy and precompute each cluster's area-weighted center $p_c$, net normal dipole $\\tilde{n}_c$, and second-order quadrupole tensor $Q_c$. Whenever query distance $\\|q - p_c\\|$ exceeds $\\beta R_c$ (typically $\\beta \\approx 2$), the traversal evaluates the cluster's Taylor expansion in $O(1)$ instead of recursing, cutting query complexity to $O(\\log N)$ with controlled error while preserving the crack tolerance of [@jacobson2013].",
       citations: ["jacobson2013", "barill2018"]
     },
     {
       id: "dd-21-bridge-4",
       slideId: "bridge-gap-to-normal",
-      title: "Voronoi Partitioning & Local Sensitivity of Closest-Normal SDF",
+      title: "Voronoi Partitioning & Medial-Axis Sensitivity of Closest-Normal SDF",
       category: "theory",
-      formula: "\\mathcal{V}(e_k) = \\left\\{q \\in \\mathbb{R}^2 : \\operatorname{dist}(q, e_k) \\le \\operatorname{dist}(q, e_j)\\; \\forall j\\right\\}",
+      formula: "\\mathcal{V}(e_k) = \\left\\{q \\in \\mathbb{R}^2 : \\operatorname{dist}(q, e_k) \\le \\operatorname{dist}(q, e_j)\\; \\forall j\\right\\}, \\qquad s_{\\text{CN}}(q) = \\operatorname{sign}\\!\\big((q - p^*) \\cdot n_k\\big)",
       markdown:
-        "Closest-point signed distance queries partition space into Voronoi cells $\\mathcal{V}(e_k)$, assigning every query point inside $\\mathcal{V}(e_k)$ to a single nearest boundary segment $e_k$ and testing $\\operatorname{sign}((q - p^*) \\cdot n_k)$. Consequently, flipping one face normal $n_k \\to -n_k$ during CAD export flips the occupancy classification across the entire open wedge $\\mathcal{V}(e_k)$, even when the surrounding boundary loop is completely watertight [@jacobson2013].",
+        "Closest-point SDF signing partitions $\\mathbb{R}^2$ into Voronoi cells $\\mathcal{V}(e_k)$ separated by the medial axis of $\\partial\\Omega$, delegating the inside-outside decision at every $q \\in \\mathcal{V}(e_k)$ to a single nearest boundary segment $e_k$. Unlike a global integral, this nearest-neighbor sign test has zero redundancy: flipping one face normal $n_k \\to -n_k$ reverses $s_{\\text{CN}}(q)$ across the entire open wedge $\\mathcal{V}(e_k)$ even on a watertight loop [@jacobson2013]. Moreover, at concave corners where $p^*$ lands on a vertex shared by multiple faces, an unweighed face normal is ambiguous unless replaced by angle-weighted pseudonormals [@occt].",
       citations: ["jacobson2013", "occt"]
     },
     {
       id: "dd-21-step-4",
       slideId: "raycast-anatomy",
-      title: "Consistent Edge Orientation vs Stored Vertex/Face Normal Flags",
+      title: "Topological Coedge Orientation vs Stored Shading/Face Normal Attributes",
       category: "systems",
       formula: "\\Delta\\theta_j(q) = \\operatorname{atan2}\\!\\big((p_{j,0}-q)\\times(p_{j,1}-q),\\;(p_{j,0}-q)\\cdot(p_{j,1}-q)\\big)",
       markdown:
-        "Notice the crucial distinction between **stored normal attributes** and **topological edge orientation** [@occt; @jacobson2013]. Many CAD exporters corrupt shading normals or auxiliary face-normal flags while leaving vertex ordering along Coedge loops consistent. Because Generalized Winding Numbers compute signed angles purely from ordered edge endpoints $(p_{j,0}, p_{j,1})$, they bypass corrupted normal metadata entirely and feed clean inside-outside labels to downstream fast multipole meshers [@barill2018].",
+        "Production CAD translators distinguish **stored normal attributes** (auxiliary vectors cached for shading or naive SDF tests) from **topological edge orientation** (ordered vertex sequences along Coedge loops) [@occt; @jacobson2013]. When an exporter corrupts a face's cached normal flag while leaving vertex ordering intact, closest-normal SDF breaks across $\\mathcal{V}(e_k)$ whereas $w(q)$ stays exact. Conversely, if an exporter flips the actual triangle/edge vertex order on one face, $w(q)$ dips locally by twice that face's subtended angle ($-2\\Delta\\theta_k/(2\\pi)$), still degrading smoothly unless the flipped patch spans more than $90^\\circ$ of view [@barill2018].",
       citations: ["occt", "jacobson2013", "barill2018"]
     }
   ],

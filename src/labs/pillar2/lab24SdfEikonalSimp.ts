@@ -768,7 +768,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       id: "intro-1-problem",
       kicker: "Implicit & Structural Geometry",
       title: "Why Engineering Geometry Needs Valid Fields and Clean Trusses",
-      body: "Before a mechanical part ever reaches a milling machine or 3D printer, engineers must solve three linked geometric puzzles: measuring exact distance to curved walls for collision clearance, orienting outward normals on paper-thin wing skins, and deciding where solid metal should go to support a load with minimum weight. A small numerical flaw in any one of these steps can stall a simulator or produce an unbuildable part.\n\nLook at the canvas right now to meet the first building block: a solid circle and a rounded box merged together into one combined shape. Blue shading fills the interior, soft green tints the open air outside, the solid black outline marks the exact surface boundary, and the dashed contours mark constant-distance offset shells. Next, we learn the single rule that keeps every distance map physically accurate.",
+      body: "Carving a lightweight turbine mount demands knowing exact distance to curved walls, orienting outward normals on paper-thin skins, and placing solid metal along true load paths. **Implicit and density-field geometry** represents solids through scalar fields $\\phi(x)$ (distance to the boundary $\\partial\\Omega$) and $\\rho(x) \\in [0, 1]$ (material density) rather than static polygons alone.\n\nSmall mathematical breakdowns in those fields, such as losing unit distance slope, flipping surface normals, or introducing finite-element checkerboards, corrupt collision clearance, reverse pressure loads, or spawn unbuildable parts. Look at the canvas right now to meet our first implicit solid, a circle united with a rounded box: blue fills the interior ($\\phi < 0$), soft green tints exterior air ($\\phi > 0$), solid black traces the surface ($\\phi = 0$), and dashed contours trace constant-distance offset shells. Next, we state the single PDE that keeps every distance map metrically valid.",
       callout: "Exact distance fields, side-faithful skin normals, and filtered finite-element layouts work together across solid modeling.",
       presetPatch: {
         mode: "csg",
@@ -785,8 +785,8 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       id: "intro-2-sdf-eikonal",
       kicker: "Implicit Geometry",
       title: "Signed Distance Fields, Offsets, and the Eikonal Rule",
-      body: "Slide 1 displayed a circle united with a rounded box. How does a computer store that combined shape without any triangle mesh? A **Signed Distance Field (SDF)** $\\phi(x)$ assigns every point $x$ in space its shortest straight-line distance to the nearest wall: negative inside solid metal (blue shading, $\\phi < 0$), exactly zero right on the black outline ($\\phi = 0$), and positive outside in air (soft green, $\\phi > 0$), with dashed blue lines marking the $\\phi = \\pm 0.16$ offset shells.\n\nEvery exact SDF obeys the **Eikonal equation** $\\|\\nabla \\phi\\| = 1$: walking `1` meter directly away from a wall increases your distance value by exactly `1` meter. Why does unit slope matter so much? Fast **sphere-tracing** ray marchers leap forward by distance $\\phi(x)$ (overshooting through walls if $\\|\\nabla\\phi\\| > 1$ or creeping too slowly if $\\|\\nabla\\phi\\| < 1$), robot collision checks rely on exact clearance meters, and moving level-set fronts advance at true speed only when $\\|\\nabla\\phi\\| = 1$. Using exact **hard min** preserves unit slope everywhere except right along the **medial axis** (the sharp ridge equidistant from two walls). Next, we see what breaks when we round that sharp seam.",
-      callout: "Blue marks interior ($\\phi < 0$), soft green marks exterior ($\\phi > 0$), dashed lines trace $\\pm 0.16$ offset shells, and solid black marks the surface ($\\phi = 0$).",
+      body: "Slide 1 united a circle and a rounded box without a triangle mesh. A **Signed Distance Field (SDF)** $\\phi(x)$ maps each spatial point $x$ to its shortest Euclidean distance to boundary $\\partial\\Omega$, negative inside metal (blue, $\\phi < 0$), zero on the black wall ($\\phi = 0$), and positive in open air (green, $\\phi > 0$), with dashed lines tracing $\\phi = \\pm 0.16$ offset shells.\n\nEvery metrically exact SDF obeys the **Eikonal equation** $\\|\\nabla\\phi(x)\\|_2 = 1$ almost everywhere: stepping `1` unit perpendicular to a wall increases $\\phi$ by exactly `1` unit. Without unit slope, **sphere-tracing** ray marchers (which leap forward by $\\phi(x)$) overshoot walls if $\\|\\nabla\\phi\\| > 1$ or stall if $\\|\\nabla\\phi\\| < 1$, and moving level sets $\\phi_t + v_n\\|\\nabla\\phi\\| = 0$ advance at distorted speeds. Hard Boolean union $\\phi = \\min(d_1, d_2)$ preserves $\\|\\nabla\\phi\\| = 1$ everywhere except right along the sharp **medial axis** where $d_1 = d_2$. Next, we see what happens when we round that sharp crease.",
+      callout: "Blue marks interior ($\\phi < 0$), soft green marks exterior ($\\phi > 0$), dashed lines trace $\\pm 0.16$ offset shells, and solid black marks $\\phi = 0$.",
       presetPatch: {
         mode: "csg",
         sminMethod: "hard",
@@ -802,8 +802,8 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       id: "intro-3-smin-tradeoff",
       kicker: "Smooth CSG Blending",
       title: "Hard Min vs Poly Smooth-Min vs Log-Sum-Exp",
-      body: "Slide 2 showed that taking the hard minimum $\\min(d_1, d_2)$ keeps $\\|\\nabla\\phi\\| = 1$, yet leaves a sharp crease where the circle meets the box. To round that crease into a smooth $C^1$ fillet (where slopes match continuously across the seam), engineers replace hard min with a **smooth minimum**. **Polynomial smooth-min** (`Poly smin`) blends only inside a compact transition band $|d_1 - d_2| < k$ and stays exact outside it, whereas **Log-Sum-Exp** (`LSE smin`) blurs smoothly everywhere and is never strictly exact.\n\nLook at the vivid red glow now appearing between the circle and box: that glow marks an **Eikonal violation** where $\\|\\nabla\\phi\\|$ drops strictly below `1`. Why does blending break unit slope? Inside the fillet band, smooth-min averages the outward unit normal of the circle with the opposing outward normal of the box, and averaging two arrows pointing in different directions produces a shorter arrow! That creates a **geometric formulation artifact** requiring **redistancing** (recomputing exact wall distance from $\\phi = 0$) before ray marching or boundary PDE solves. Next, we jump from continuous distance fields to discrete normals on thin aerodynamic skins.",
-      callout: "Red glow marks where averaging opposing primitive normals inside the blend band shrinks $\\|\\nabla\\phi\\|$ strictly below $1$.",
+      body: "Slide 2 showed that hard union $\\min(d_1, d_2)$ keeps exact unit slope yet leaves a $C^0$ sharp crease where the circle meets the box. To round that seam into a smooth $C^1$ fillet, engineers use a **smooth minimum**: **Polynomial smooth-min** (`Poly smin`) blends strictly inside $|d_1 - d_2| < k$ using weight $h = \\operatorname{clamp}(0.5 + (d_2 - d_1)/(2k), 0, 1)$, whereas **Log-Sum-Exp** (`LSE smin`) blends globally everywhere with softmax weights.\n\nDifferentiating either smooth blend gives a convex combination of primitive unit normals: $\\nabla\\phi = h\\nabla d_1 + (1 - h)\\nabla d_2$. Whenever $\\nabla d_1$ and $\\nabla d_2$ point in different directions ($\\nabla d_1 \\cdot \\nabla d_2 < 1$), the triangle inequality forces $\\|\\nabla\\phi\\| < 1$, lighting up the red **Eikonal violation** glow on screen. That glow is a **geometric formulation artifact** requiring **redistancing** back to $\\|\\nabla\\phi\\| = 1$ before sphere tracing or boundary PDE solves. Next, we move from continuous field gradients to discrete surface normals on thin wings.",
+      callout: "Red glow marks where convexly averaging non-parallel primitive normals shrinks $\\|\\nabla\\phi\\|$ strictly below $1$.",
       presetPatch: {
         mode: "csg",
         sminMethod: "poly",
@@ -819,8 +819,8 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       id: "intro-4-thin-airfoil",
       kicker: "Surface Normals",
       title: "Why Thin Wings Trick Nearest-Neighbor Normals",
-      body: "Slide 3 examined gradients of smooth implicit fields. Now look at a second geometry hazard that strikes thin airplane wings and stamped sheet-metal panels: orienting outward **surface normals** so airflow and structural solvers know which side faces open air. An airfoil's length from nose to tail is its **chord** $c$, and its **thickness ratio** $t/c$ measures how thin the gap is between its upper and lower skins.\n\nCompare the two panels on screen. A real wing skin never swaps its top and bottom surfaces, yet the top panel shows a classic **point-cloud proximity artifact**: whenever hollow across-wall thickness $t$ shrinks below along-skin sample spacing $\\Delta s$, **Euclidean nearest neighbors** ($k$-NN) grabs a point on the opposite skin (red dashed jump lines) because it is closer in straight-line distance than the next neighbor along its own wall, flipping normal arrows backward! The bottom panel fixes this completely using **Mesh-Adjacency BFS**, which walks connected face-edge links along each skin to stay `100%` side-faithful. Next, we move from valid boundaries to carving optimal load-bearing structures inside them.",
-      callout: "Red dashed lines mark cross-gap jumps in Euclidean k-NN; green outward arrows along Mesh-Adjacency BFS stay exact.",
+      body: "Slide 3 analyzed continuous gradients of smooth implicit unions. On discrete surface meshes of thin airplane wings or stamped sheet metal, solvers require consistently outward **unit surface normals** $\\hat{n}$ to integrate pressure lift $\\mathbf{F} = -\\oint p\\,\\hat{n}\\,dS$ without reversing force signs. Here **chord** $c$ is the wing's nose-to-tail length, **thickness ratio** $t/c$ measures the hollow vertical gap $t$ between upper and lower skins, and $\\Delta s$ measures spacing between adjacent samples along one skin.\n\nCompare the two panels on screen. A real wing never swaps its upper and lower walls, yet the top panel exhibits a **point-cloud proximity artifact**: wherever hollow across-wall gap $t$ drops below along-skin spacing $\\Delta s$ ($t < \\Delta s$), straight-line **Euclidean k-NN** reaches straight across the empty core (red dashed jump lines) to copy an opposing normal from the far wall! The bottom panel avoids every shortcut with **Mesh-Adjacency BFS**, walking connected B-Rep edge links along each skin at `100%` accuracy. Next, we move from boundary orientation to discovering optimal load-bearing structures.",
+      callout: "Red dashed lines mark cross-gap jumps in Euclidean k-NN where $t < \\Delta s$; green arrows in Mesh-Adjacency BFS stay 100% outward.",
       presetPatch: {
         mode: "airfoil",
         airfoilThick: 0.036
@@ -835,7 +835,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       id: "intro-5-simp-penalty",
       kicker: "Topology Optimization",
       title: "SIMP Penalization and Unfiltered Q4 Checkerboards",
-      body: "Slides 1 through 4 ensured our boundaries and normals are trustworthy. Now we ask a classic structural physics question: given a flat metal plate clamped on its left wall and pulled downward at its right tip, where should solid metal go to make the stiffest possible truss using only `45%` of the material? **SIMP (Solid Isotropic Material with Penalization)** divides the plate into an `18 x 9` grid of 4-node square finite elements (`Q4`, giving `190` nodes and `380` displacement degrees of freedom) and assigns each cell a density $\\rho_e$ from `0` (empty void) to `1` (solid metal).\n\nWhy does SIMP raise stiffness proportionally to $\\rho_e^3$? Because a half-density gray cell pays `50%` of the weight budget yet delivers only $0.5^3 = 0.125$ (`12.5%`) of the stiffness, pushing the optimizer to minimize **compliance** $c = f^T u$ (flexibility, where lower means stiffer) using crisp black-and-white `0/1` metal ribs. Look closely at the alternating black-and-white squares now forming on screen: without filtering, bilinear Q4 elements suffer a **numerical corner-hinge stiffness illusion**! Real blocks touching only at sharp corners would snap immediately, yet unfiltered Q4 math treats those checkerboards as artificially rigid. Next, we apply a spatial filter to erase them.",
+      body: "Slides 1 through 4 ensured valid distance fields and skin normals. Now consider a clamped cantilever plate pulled at its right edge by force vector $f$, discretized into an `18 x 9` mesh of 4-node bilinear finite elements (`Q4`, giving `190` nodes and `380` displacement degrees of freedom $u$ solving $K(\\rho)u = f$). **SIMP (Solid Isotropic Material with Penalization)** assigns each element a density $\\rho_e \\in [0, 1]$ and scales stiffness as $E_e(\\rho_e) = E_{\\min} + \\rho_e^p (E_0 - E_{\\min})$ with penalty $p = 3$ and void floor $E_{\\min} = 10^{-9}E_0$, minimizing **compliance** $c = f^T u$ (flexibility; lower is stiffer) under target volume fraction $V_f = 0.45$.\n\nWith $p = 3$, a half-density gray cell pays `50%` of the mass budget for only $0.5^3 = 12.5\\%$ stiffness, pushing the layout toward crisp `0/1` struts. Look closely at the alternating black-and-white squares forming on screen without filtering: real blocks touching only at razor-sharp corners would collapse immediately, yet bilinear Q4 elements suffer a **numerical corner-hinge shear-locking artifact** that makes checkerboards look artificially rigid. Next, we apply a spatial filter to eliminate them.",
       callout: "Alternating black-and-white squares meet only at single corner nodes, a numerical stiffness illusion in unfiltered Q4 FEM.",
       presetPatch: {
         mode: "simp",
@@ -852,7 +852,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       id: "intro-6-simp-filter",
       kicker: "Filtered Truss Design",
       title: "Cone Sensitivity Filtering and Optimality Criteria",
-      body: "Slide 5 exposed the checkerboard illusion caused by unfiltered Q4 finite elements. To remove those unbuildable single-node hinges, engineers apply a **cone sensitivity filter** of radius $r_{\\min} = 1.5$ elements: each cell's stiffness gradient is replaced by a distance-weighted average over its nearby neighbors. That spatial smoothing forbids alternating `1-0-1-0` squares and enforces a clean minimum strut width ready for manufacturing.\n\nLook at the live plate now: dark solid diagonal ribs emerge cleanly, channeling tension and compression from the right tip force straight back to the clamped left wall while white void clears out unloaded weight. At every step, the **Optimality Criteria (OC)** solver updates densities and bisects a volume multiplier $\\lambda$ to hit the exact target volume fraction $V_f$, while the bottom sparkline tracks structural compliance $f^T u$ (vertical, lower is stiffer) dropping across OC iterations (horizontal). Next, you will take the controls across all three views: CSG Eikonal fields, thin-airfoil normal repair, and Q4 SIMP topology optimization.",
+      body: "Slide 5 exposed the Q4 checkerboard discretization artifact. To restore continuum well-posedness and a minimum manufacturable strut width, engineers apply a **cone sensitivity filter** of radius $r_{\\min} = 1.5$ elements: each cell's self-adjoint sensitivity $\\partial c / \\partial \\rho_e = -p\\rho_e^{p-1}(E_0 - E_{\\min})u_e^T k_0 u_e$ is averaged over neighbors $i \\in \\mathcal{N}_e$ with tapering cone weights $w(x_i) = \\max(0, r_{\\min} - \\|x_i - x_e\\|_2)$.\n\nCoupling adjacent sensitivities forbids `1-0-1-0` corner hinges immediately. On screen now, solid dark diagonal ribs emerge cleanly to carry tension and compression from tip force $F$ back to the clamped left wall while white void clears unloaded metal. At each step, the **Optimality Criteria (OC)** update bisects Lagrange multiplier $\\lambda > 0$ to match target volume $V_f$, while the bottom sparkline tracks compliance $f^T u$ dropping across iterations. Next, you will put all three views to the test directly.",
       callout: "Dark solid ribs carry tension and compression back to the clamped left edge; white void clears out unloaded weight.",
       presetPatch: {
         mode: "simp",
@@ -870,9 +870,9 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
     {
       id: "csg-eikonal",
       title: "CSG Hard-Min vs Smooth-Min Eikonal Break",
-      body: "Let us test the fillet-versus-Eikonal tradeoff from Slides 2 and 3 directly on the circle-and-box union. Right now, **Hard min** keeps exact unit slope $\\|\\nabla\\phi\\| = 1$ everywhere away from the sharp seam ridge, so no red violation region appears and the probe readout sits cleanly at `1.000`.\n\nRemember that replacing hard min with **Poly smin** (which blends inside a finite band $k$) or **LSE smin** (which blends globally) creates a smooth $C^1$ fillet by averaging opposing primitive normals. Switch to a smooth union law and widen the blend radius until opposing gradient cancellation lights up a strong red Eikonal violation band where $\\|\\nabla\\phi\\|$ drops well below `1`. You can also drag the probe $q$, circle, or box to inspect the 1D slice in the Inspector.",
+      body: "On screen right now, the circle-and-box union starts under **Hard min**, keeping exact unit slope $\\|\\nabla\\phi(q)\\| = 1.000$ at the probe with zero red violation zones, at the cost of a sharp crease where the two primitives meet.\n\nA geometry engineer argues that replacing hard union with a smooth-min fillet must still yield an exact Signed Distance Field ($\\|\\nabla\\phi\\| = 1$) everywhere because both input primitives individually obey $\\|\\nabla d_1\\| = \\|\\nabla d_2\\| = 1$. Falsify that claim on the live union by forming a wide smooth fillet that exposes a clear red Eikonal slope breakdown (and optionally drag probe $q$ or either primitive to inspect the 1D gradient slice).",
       tryPrompt:
-        "Switch from hard union to a smooth-min law and widen the fillet blend until opposing normal cancellation creates a vivid red Eikonal violation band.",
+        "Falsify the exact-SDF claim by creating a smooth CSG fillet wide enough to expose a vivid red Eikonal slope violation across the blend zone.",
       presetPatch: { mode: "csg", sminMethod: "hard", blendK: 0.08 },
       visibleControls: ["sminMethod", "blendK"],
       visibleLayers: ["csg"],
@@ -882,8 +882,8 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.12, nx: 0.50, ny: 0.48 },
       goal: {
-        prompt: "Create a smooth CSG fillet wide enough to trigger a clear red Eikonal slope breakdown",
-        hint: "Switch CSG Union Law from Hard min to Poly smin or LSE smin, then raise the Smooth-Min Blend slider until the red ||∇φ|| < 1 region spreads across the seam.",
+        prompt: "Falsify unit-slope preservation by creating a smooth CSG fillet wide enough to trigger a strong red Eikonal breakdown",
+        hint: "When two unit gradients $\\nabla d_1$ and $\\nabla d_2$ meet at an angle inside a smooth union, what happens to $\\|h\\nabla d_1 + (1 - h)\\nabla d_2\\|$ as you enable smooth blending and widen the transition band $k$?",
         check: (_sim, params) =>
           String(params.sminMethod ?? "hard") !== "hard" && Number(params.blendK ?? 0) >= 0.22,
         progressText: (sim, params) => {
@@ -896,9 +896,9 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
           "Averaging opposing primitive gradients inside a smooth-min blend band strictly drops $\\|\\nabla\\phi\\|$ below $1$, breaking unit-step ray marching."
       },
       whyExplanation:
-        "You just provoked an Eikonal violation inside a smooth Constructive Solid Geometry blend. Smoothing the corner takes a convex combination of the circle's outward normal and the box's outward normal; wherever those unit vectors point in different directions, their weighted average has length strictly less than `1`, stalling sphere-tracing ray marchers until the field is redistanced.",
+        "You just refuted the claim that smooth-min preserves exact signed distance. Differentiating either `Poly smin` or `LSE smin` yields $\\nabla\\phi = h\\nabla d_1 + (1 - h)\\nabla d_2$; by the strict triangle inequality, averaging two non-parallel unit vectors produces norm $\\sqrt{h^2 + (1 - h)^2 + 2h(1 - h)\\nabla d_1\\cdot\\nabla d_2} < 1$ across the blend zone (and $\\to 0$ where normals directly oppose). The engineering tradeoff is smoothness versus metric accuracy: `Poly smin` confines the violation to $|d_1 - d_2| < k$ whereas `LSE smin` perturbs distances globally, and both need redistancing before exact sphere tracing.",
       takeaway:
-        "Smooth-min CSG creates C¹ fillets at the cost of breaking the Eikonal equation ||∇φ|| = 1 across the blend zone.",
+        "Smooth-min CSG creates $C^1$ fillets at the cost of convexly averaging opposing normals so $\\|\\nabla\\phi\\| < 1$, requiring redistancing for exact distance queries.",
       formalization: {
         label: "Smooth-Min Eikonal Breakdown",
         formula:
@@ -915,8 +915,8 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
           id: "bridge-csg-to-airfoil",
           kicker: "Concept Bridge",
           title: "From Continuous Field Gradients to Thin Mesh Normals",
-          body: "Step 1 showed how smooth blending shrinks continuous SDF gradients $\\nabla\\phi$. Now we switch views to a discrete surface mesh wrapped around a thin aerodynamic airfoil, where every panel needs a reliable outward normal arrow before fluid or stress solvers can run.\n\nLook at the two length brackets drawn near the thin trailing edge: blue $\\Delta s$ measures the spacing between neighboring nodes along the same skin, while orange $t$ measures the hollow gap separating the upper and lower skins. Whenever $t$ becomes shorter than $\\Delta s$, raw straight-line **Euclidean k-NN** commits a point-cloud jump artifact, reaching straight across the empty core to copy an inward-pointing normal from the opposite wall. Below, **Mesh-Adjacency BFS** walks explicit edge connectivity and stays `100%` accurate. Next, vary airfoil thickness and compare both methods.",
-          callout: "Compare the red flipped arrows in Euclidean k-NN (top) against 100% outward green arrows in Mesh-Adjacency BFS (bottom).",
+          body: "Step 1 showed how smooth blending shrinks continuous SDF gradients $\\nabla\\phi$. Now we switch to a discrete surface mesh wrapped around a thin aerodynamic airfoil, where every panel needs a consistent outward normal vector $\\hat{n}$ before pressure integration or elasticity boundary conditions can run.\n\nLook at the two length brackets near the trailing edge: blue $\\Delta s$ measures spacing between adjacent samples along the same skin, while orange $t$ measures the hollow gap separating upper and lower skins. Compare the top panel (Euclidean $k$-NN proximity propagation) against the bottom panel (Mesh-Adjacency BFS walking connected surface edges). Next, vary airfoil thickness to pinpoint the exact geometric failure threshold.",
+          callout: "Compare red flipped arrows in Euclidean k-NN (top) against outward green arrows in Mesh-Adjacency BFS (bottom).",
           presetPatch: { mode: "airfoil", airfoilThick: 0.036 },
           visibleLayers: ["airfoil"],
           focusHandles: [],
@@ -925,9 +925,9 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "On screen right now, the airfoil is thin enough near the trailing edge that hollow wall thickness $t$ (orange bracket) drops below along-skin sample spacing $\\Delta s$ (blue bracket). In the top panel, red dashed connectors reveal **Euclidean k-NN** jumping straight across the interior gap and flipping outward normals backward. In the bottom panel, **Mesh-Adjacency BFS** walks connected face-edge links along each skin, ignoring Euclidean shortcuts.\n\nDrag the airfoil thickness handle (or adjust the thickness slider) from very thin to thick and watch the Inspector's accuracy curve track how Euclidean $k$-NN collapses whenever $t < \\Delta s$ while topological BFS stays pinned at `100%`. Once you see the geometric crossover, answer the Concept Check.",
+      body: "On screen right now, the thin airfoil starts at thickness ratio $t/c = 0.036$, with red dashed jump connectors and inverted normals appearing along the trailing edge in the top Euclidean $k$-NN panel while the bottom Mesh-Adjacency BFS panel stays `100%` outward.\n\nA meshing engineer assumes those flipped trailing-edge normals are caused purely by high local curvature rather than cross-gap spacing. Explore varying the airfoil thickness across thin and thick regimes while comparing orange gap $t$ against blue along-skin spacing $\\Delta s$ and tracking the side-faithful accuracy curve, then diagnose the exact threshold in the Concept Check.",
       tryPrompt:
-        "Vary the airfoil thickness handle or slider to compare cross-gap Euclidean k-NN flips against side-faithful Mesh-Adjacency BFS, then answer the Concept Check.",
+        "Sweep airfoil thickness across thin and thick regimes to test whether normal flips track curvature or the t vs Δs proximity crossover, then answer the Concept Check.",
       presetPatch: { mode: "airfoil", airfoilThick: 0.036 },
       visibleControls: ["airfoilThick"],
       visibleLayers: ["airfoil"],
@@ -938,22 +938,22 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       microCheck: {
         question:
-          "An automated mesher propagates outward surface normals on a thin turbine blade trailing edge using Euclidean k-nearest neighbors, causing half the trailing edge normals to flip inward. Why did this occur?",
+          "On a thin turbine blade trailing edge with along-skin vertex spacing $\\Delta s = 3.0\\text{ mm}$ and hollow cross-gap thickness $t = 1.2\\text{ mm}$, Euclidean $k$-NN flips normals inward while Mesh-Adjacency BFS stays `100%` outward. A colleague claims refining along-skin spacing to $\\Delta s = 0.5\\text{ mm}$ will not help Euclidean $k$-NN because the blade is still `1.2 mm` thin. What is wrong with their claim?",
         options: [
-          "The trailing edge surface curvature exceeds double-precision floating-point limits.",
-          "Where across-wall thickness $t$ is smaller than along-skin spacing $\\Delta s$, the closest straight-line neighbor sits on the opposite skin with an opposite normal.",
-          "Thin airfoils lack mathematically defined tangent planes along their upper surface.",
-          "OpenCASCADE Coedge pointers intentionally invert every second face along sharp trailing edges."
+          "Nothing is wrong: Euclidean $k$-NN always flips whenever thickness is under `2 mm` regardless of $\\Delta s$.",
+          "Euclidean $k$-NN jumps across the gap specifically when $t < \\Delta s$; refining along-skin spacing to $\\Delta s = 0.5\\text{ mm} < t = 1.2\\text{ mm}$ restores the nearest neighbor to the same skin, though Mesh-Adjacency BFS avoids cross-gap jumps at any $\\Delta s$ without expensive oversampling.",
+          "Refining $\\Delta s$ makes $k$-NN worse because smaller $\\Delta s$ shrinks the blade's physical thickness $t$.",
+          "Mesh-Adjacency BFS fails whenever $\\Delta s < t$ because manifold edge lengths shrink below $t$."
         ],
         correctIndex: 1,
-        hint: "Compare the orange vertical gap thickness $t$ across the hollow core against the blue chordwise step $\\Delta s$ along the same skin.",
+        hint: "Compare ambient cross-gap distance $t = 1.2\\text{ mm}$ against along-skin neighbor distance $\\Delta s$ before and after refining $\\Delta s$ to $0.5\\text{ mm}$?",
         explanation:
-          "Euclidean $k$-NN measures raw straight-line distance in space rather than distance along the surface. Wherever wall thickness $t < \\Delta s$, the opposite skin lies closer than the next neighbor on the same wall, causing proximity-based propagation to jump the gap and invert normals."
+          "Cross-gap jumps occur precisely when ambient distance $t$ across the hollow core is shorter than geodesic neighbor spacing $\\Delta s$ along the same skin ($t < \\Delta s$). Refining $\\Delta s$ below $t$ fixes $k$-NN locally at massive mesh-count cost, whereas Mesh-Adjacency BFS uses explicit edge/Coedge topology and stays `100%` side-faithful at coarse resolution."
       },
       whyExplanation:
-        "You just pinpointed the geometric threshold $t < \\Delta s$ behind thin-wall normal inversion. Raw Euclidean proximity is blind to surface connectivity, so it leaps across narrow hollow cores to copy opposing normals from the opposite skin. Walking explicit B-Rep Coedge or mesh-adjacency links follows the manifold skin continuously and eliminates cross-gap flips.",
+        "You just pinpointed the dimensionless crossover $t / \\Delta s < 1$ governing thin-wall normal inversion. Euclidean $k$-NN compares ambient straight-line distances, so whenever hollow wall thickness $t$ falls below along-skin spacing $\\Delta s$, the opposite skin lies strictly closer than the next neighbor on the same wall. Walking explicit B-Rep Coedge or mesh-adjacency links eliminates cross-gap jumps without forcing prohibitive mesh refinement along razor-thin trailing edges.",
       takeaway:
-        "Topological coedge traversal prevents across-gap normal flips on thin walls where Euclidean k-NN fails.",
+        "Euclidean k-NN jumps thin shells whenever $t < \\Delta s$, whereas topological Coedge BFS stays side-faithful at any coarse mesh spacing.",
       formalization: {
         label: "Topological Coedge Orientation vs k-NN",
         formula:
@@ -970,8 +970,8 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
           id: "bridge-airfoil-to-simp",
           kicker: "Concept Bridge",
           title: "From Valid Shape Boundaries to Discovering Optimal Load Paths",
-          body: "Steps 1 and 2 ensured our implicit distances and thin surface normals are clean. Now we switch to the **Q4 SIMP FEM** view to solve a full structural design problem: finding the stiffest material layout inside a clamped cantilever plate pulled by tip force $F$.\n\nEach square cell is a 4-node bilinear finite element (`Q4`) integrated by exact `2 x 2` Gauss quadrature to form its `8 x 8` stiffness matrix $k_0$. SIMP scales cell stiffness as $E_e = E_{\\min} + \\rho_e^3(E_0 - E_{\\min})$ and uses exact **adjoint sensitivities** $\\partial c / \\partial \\rho_e$ to move material where strain energy $u_e^T k_0 u_e$ is highest. With spatial filtering currently OFF, watch a famous numerical discretization bug appear: alternating `1-0-1-0` checkerboards!",
-          callout: "Alternating black-and-white squares touch only at single corner points, a numerical stiffness illusion impossible to machine cleanly.",
+          body: "Steps 1 and 2 ensured our implicit fields and thin surface normals are metrically and topologically valid. Now we switch to the **Q4 SIMP FEM** view to solve a structural topology optimization problem on an `18 x 9` clamped cantilever plate pulled by tip force $F$.\n\nEach square cell is a 4-node bilinear finite element (`Q4`) integrated by exact `2 x 2` Gauss quadrature into an `8 x 8` stiffness matrix $k_0$, with SIMP stiffness $E_e = E_{\\min} + \\rho_e^3(E_0 - E_{\\min})$ and self-adjoint sensitivity $\\partial c / \\partial \\rho_e = -3\\rho_e^2(E_0 - E_{\\min})u_e^T k_0 u_e$. With spatial filtering currently OFF, watch what pattern emerges as the solver drives compliance $f^T u$ downward.",
+          callout: "With spatial filtering OFF, watch alternating black-and-white cells emerge as the Q4 solver minimizes compliance.",
           presetPatch: { mode: "simp", useFilter: false, volFrac: 0.45 },
           visibleLayers: ["simp"],
           focusHandles: [],
@@ -980,9 +980,9 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
           camera: { scale: 1.08, nx: 0.50, ny: 0.48 }
         }
       ],
-      body: "Look at the live `18 x 9` bilinear Q4 cantilever plate carrying the orange tip load $F$ on the right edge (you can drag $F$ vertically or tilt its pull angle to watch load paths shift in real time). Because the cone sensitivity filter is OFF, the optimizer rapidly fills parts of the beam with alternating black-and-white `1-0-1-0` checkerboard squares.\n\nSeparate real physics from finite-element artifact here: in the physical world, solid metal cubes touching only at razor-sharp corner points would collapse like loose dominoes. Inside bilinear Q4 finite elements, however, linear edge interpolation artificially overestimates shear stiffness across single-node corner hinges, tricking the solver into thinking checkerboards are ultra-stiff! Watch the checkerboard index rise in the HUD, then answer the Concept Check.",
+      body: "On screen right now, the unfiltered `18 x 9` bilinear Q4 cantilever plate carries orange tip force $F$ (draggable vertically and in angle to redirect load paths) and rapidly settles into alternating black-and-white `1-0-1-0` checkerboard zones as compliance $f^T u$ drops.\n\nSeeing compliance fall lower with checkerboards than with smooth struts, a student claims that diagonally touching square blocks must form a genuinely superior physical metamaterial lattice. Inspect the rising Checkerboard HUD index and the corner-only contacts between solid squares, then test that claim in the Concept Check.",
       tryPrompt:
-        "Observe the unfiltered Q4 mesh form diagonal checkerboard hinges (and drag the right-edge Load F handle to redirect load paths), then answer the Concept Check.",
+        "Inspect the unfiltered Q4 checkerboard pattern and rising checkerboard index (and optionally drag Load F to redirect load paths), then test the student's claim in the Concept Check.",
       presetPatch: { mode: "simp", useFilter: false, volFrac: 0.45 },
       visibleControls: ["useFilter", "volFrac"],
       visibleLayers: ["simp"],
@@ -994,22 +994,22 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       camera: { scale: 1.12, nx: 0.50, ny: 0.46 },
       microCheck: {
         question:
-          "When spatial sensitivity filtering is disabled on an `18 x 9` Q4 plane-stress SIMP mesh, alternating `1-0-1-0` black-and-white checkerboard zones appear. What causes this artifact?",
+          "On an unfiltered `18 x 9` Q4 plane-stress SIMP mesh, alternating `1-0-1-0` black-and-white checkerboards achieve a *lower* numerical compliance $f^T u$ than a smooth filtered truss at the same `45%` volume. Why should an engineer reject that lower-compliance checkerboard design?",
         options: [
-          "Bilinear Q4 shape functions artificially overestimate stiffness across single-node corner hinges, making unbuildable checkerboards look numerically rigid.",
-          "The clamped left wall undergoes rigid-body rotation whenever volume fraction drops below 50%.",
-          "Log-sum-exp smooth-min overflow leaks negative distances into the finite-element stiffness matrix.",
-          "Raising density to the cubic penalty $\\rho_e^3$ forces element stiffness $E_e$ below zero."
+          "Because bilinear Q4 shape functions artificially lock shear across single-node corner hinges, making an unbuildable corner-touching pattern look stiff numerically even though it would collapse in real continuum mechanics.",
+          "Because the SIMP cubic penalty $\\rho_e^3$ drives element stiffness $E_e$ negative inside alternating cells.",
+          "Because Optimality Criteria bisection ignores the `45%` volume constraint whenever filtering is disabled.",
+          "Because checkerboards have strictly zero stiffness in bilinear Q4 elements, so compliance actually diverges to infinity."
         ],
         correctIndex: 0,
-        hint: "Ask how bilinear 4-node quads interpolate displacements across two solid squares that share only a single corner node.",
+        hint: "In real metal, how much bending or shear moment can a zero-area corner point transmit versus what bilinear Q4 edge interpolation enforces across a shared node?",
         explanation:
-          "In bilinear Q4 elements, alternating solid-void checkerboards connected only at corner nodes exhibit spuriously high numerical shear stiffness compared to real continuum mechanics. Sensitivity filtering removes this discretization artifact by enforcing a minimum spatial length scale."
+          "In real continuum mechanics, solid squares touching only at zero-width corner points act as unstable pin hinges that collapse under shear. Bilinear Q4 elements impose linear displacement continuity along edges, artificially over-predicting shear stiffness across diagonal corner contacts and letting the optimizer exploit a pure finite-element discretization artifact."
       },
       whyExplanation:
-        "You just witnessed the classic Q4 checkerboard pathology of unfiltered topology optimization. Bilinear finite elements over-predict stiffness across diagonal single-node corner hinges, letting the optimizer score artificially low compliance with an unmanufacturable alternating `1-0-1-0` pattern that would fall apart in physical reality.",
+        "You just separated a finite-element discretization artifact from real structural physics. Bilinear Q4 elements suffer shear locking across diagonal single-node contacts, awarding artificially low numerical compliance to `1-0-1-0` checkerboards that have zero load-bearing area at their corners in physical reality. Suppressing this illusion requires either sensitivity/density filtering or higher-order elements (e.g., Q8/Q9) paired with a length-scale constraint.",
       takeaway:
-        "Unfiltered Q4 SIMP exploits spurious corner-node hinge stiffness, generating unmanufacturable checkerboard patterns.",
+        "Unfiltered Q4 SIMP achieves artificially low numerical compliance by exploiting bilinear corner-hinge shear locking rather than genuine continuum stiffness.",
       formalization: {
         label: "SIMP Compliance & Adjoint Sensitivity",
         formula:
@@ -1026,7 +1026,7 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
           id: "bridge-checker-to-filter",
           kicker: "Concept Bridge",
           title: "Reading the Live Compliance Sparkline and OC Updates",
-          body: "Step 3 exposed unfiltered Q4 checkerboards. Turning on the **cone sensitivity filter** averages each cell's adjoint gradient with neighboring elements inside radius $r_{\\min} = 1.5$, using weights $w(x_i) = r_{\\min} - \\text{dist}$ that peak at the center and taper to zero at the edge of the cone. That spatial coupling erases single-node hinges immediately and carves smooth diagonal ribs.\n\nLook at the new **compliance sparkline** below the beam: the vertical axis shows total compliance $c = f^T u$ (flexibility, where lower means a stiffer beam), and the horizontal axis tracks **Optimality Criteria (OC)** iterations. You can also click `Step +1 OC` inside the Inspector to step the truss manually. Next, vary the allowed material volume budget to explore the physical stiffness-versus-weight tradeoff.",
+          body: "Step 3 exposed unfiltered Q4 checkerboards. Enabling the **cone sensitivity filter** replaces each cell's adjoint gradient with a distance-weighted average inside radius $r_{\\min} = 1.5$ using weights $w(x_i) = \\max(0, r_{\\min} - \\|x_i - x_e\\|_2)$, erasing single-node hinges and enforcing a mesh-independent minimum strut width.\n\nLook at the **compliance sparkline** just revealed below the cantilever: vertical height tracks total compliance $c = f^T u$ (flexibility, where lower means stiffer) across Optimality Criteria (`OC`) iterations on the horizontal axis. Next, keep the cone filter active and test how material volume fraction $V_f$ governs the physical stiffness-versus-weight tradeoff.",
           callout: "Watch compliance drop monotonically along the sparkline as clean diagonal ribs settle into stiff equilibrium.",
           presetPatch: { mode: "simp", useFilter: true, volFrac: 0.45 },
           visibleLayers: ["simp", "sparkline"],
@@ -1036,9 +1036,9 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "With cone sensitivity filtering turned ON, the alternating checkerboards vanish and the plate converges into crisp diagonal struts channeling tip force back to the clamped left wall. Remember the two competing physical quantities in the HUD: **target volume fraction** $V_f$ sets the share of solid metal allowed (`0` is empty, `1` is a solid block), while **compliance** $c = f^T u$ measures the elastic deflection work done by tip force $F$ (lower compliance means a stiffer beam).\n\nKeeping the sensitivity filter active so the truss stays clean and manufacturable, shift the material budget decisively leaner or heavier away from its middle `0.45` setting and watch both the rib thickness and the live compliance sparkline respond. In Lab 2.5 next, we formalize this exact stiffness-versus-mass tradeoff on full multi-objective Pareto frontiers.",
+      body: "On screen right now, cone sensitivity filtering (`Filter ON`) carves clean diagonal struts at baseline volume fraction $V_f = 0.45$, leaving `55%` of the plate as empty white void while the bottom sparkline tracks compliance $f^T u$ dropping to equilibrium.\n\nA designer notes that over half the plate is already empty and predicts that cutting the allowed material budget significantly leaner will barely raise tip compliance because the solver will just remove idle material. Keeping sensitivity filtering active so checkerboards stay suppressed, test a decisively leaner or heavier material budget away from `0.45` to measure how strut thickness and compliance $f^T u$ actually respond.",
       tryPrompt:
-        "Keep the cone filter active and shift the material volume budget substantially leaner or heavier to observe how rib thickness trades weight against compliance.",
+        "Keeping sensitivity filtering active, test a decisively leaner or heavier material volume budget away from 0.45 to measure the true compliance-versus-mass tradeoff.",
       presetPatch: { mode: "simp", useFilter: true, volFrac: 0.45 },
       visibleControls: ["volFrac", "useFilter"],
       visibleLayers: ["simp", "sparkline"],
@@ -1049,8 +1049,8 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Explore a significantly leaner or heavier filtered truss to measure the stiffness-versus-weight tradeoff",
-        hint: "Keep Cone Sensitivity Filter ON and slide Target Volume noticeably below 0.36 or above 0.54, then watch compliance fᵀu shift on the sparkline.",
+        prompt: "Keep cone sensitivity filtering active and explore a significantly leaner or heavier volume fraction to measure how compliance fᵀu trades against weight",
+        hint: "With the cone filter staying ON to block checkerboards, how does shifting allowed material budget $V_f$ well below or above `0.45` alter diagonal strut thickness and equilibrium compliance $f^T u$?",
         check: (_sim, params) => {
           const vf = Number(params.volFrac ?? 0.45);
           return Boolean(params.useFilter) && (vf <= 0.35 || vf >= 0.55);
@@ -1061,9 +1061,9 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
           "Filtering enforces a minimum member thickness while lower $V_f$ forces leaner trusses at higher compliance $f^T u$."
       },
       whyExplanation:
-        "You just traced a real physical stiffness-versus-mass tradeoff on a filtered finite-element truss. Keeping the cone filter ON couples neighboring Q4 sensitivities within radius $r_{\\min}$, blocking checkerboard hinges and carving clean load-bearing struts. Tightening $V_f$ trims structural weight at the expense of higher deflection (larger compliance $f^T u$), whereas raising $V_f$ thickens the ribs and stiffens the cantilever.",
+        "You just measured the real physical stiffness-versus-mass Pareto curve on a filtered finite-element truss. Once the `55%` unloaded void is already cleared at $V_f = 0.45$, tightening $V_f$ further forces the solver to thin the active tension and compression diagonals, increasing elastic tip deflection $u$ and compliance $c = f^T u$, whereas raising $V_f$ thickens those ribs and stiffens the beam. The tradeoff of cone filtering is a narrow gray transition band of width $\\approx r_{\\min}$ along rib edges, which production workflows sharpen via Heaviside projection before CAD export.",
       takeaway:
-        "Cone sensitivity filtering suppresses checkerboards and yields clean diagonal trusses trading material volume against compliance.",
+        "Cone sensitivity filtering enforces a manufacturable length scale $r_{\\min}$ and reveals the true physical tradeoff between material volume $V_f$ and compliance $f^T u$.",
       formalization: {
         label: "Cone Sensitivity Filter & OC Update",
         formula:
@@ -1076,95 +1076,95 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
   masteryQuiz: [
     {
       id: "lab24-q1-eikonal-break",
-      title: "Why Smooth-Min Breaks Unit Eikonal Slope",
+      title: "Quantitative Eikonal Drop at a 90° Smooth-Min Seam",
       question:
-        "Inside the fillet transition band between a circle SDF $d_1$ and a rounded-box SDF $d_2$, why does polynomial smooth-min push gradient magnitude $\\|\\nabla\\phi\\|$ strictly below $1$?",
+        "At the midpoint ($h = 0.5$) of a polynomial smooth-min fillet where the circle's outward unit normal $\\nabla d_1$ and the box's outward unit normal $\\nabla d_2$ meet perpendicularly ($\\nabla d_1 \\cdot \\nabla d_2 = 0$), what is the exact gradient magnitude $\\|\\nabla\\phi\\|_2$?",
       options: [
-        "Because smooth-min automatically doubles the radius of both shapes so distance shrinks by half.",
-        "Because its gradient blends distinct unit normals $h\\nabla d_1 + (1 - h)\\nabla d_2$, and averaging two vectors pointing in different directions strictly shortens the resulting length below $1$.",
-        "Because signed distances become strictly positive everywhere inside the circle.",
-        "Because bilinear Q4 finite elements suppress Eikonal slopes whenever $k > 0$."
+        "$\\|\\nabla\\phi\\|_2 = 1.000$, because both primitive normals have unit length.",
+        "$\\|\\nabla\\phi\\|_2 = \\sqrt{0.5^2 + 0.5^2} = \\sqrt{2}/2 \\approx 0.707 < 1$, breaking the Eikonal equation.",
+        "$\\|\\nabla\\phi\\|_2 = 0.000$, because orthogonal vectors cancel completely.",
+        "$\\|\\nabla\\phi\\|_2 = \\sqrt{2} \\approx 1.414 > 1$, causing ray-marching overshoot."
       ],
       correctIndex: 1,
-      hint: "Compute the length of $0.5\\,u + 0.5\\,v$ when two unit vectors $u$ and $v$ do not point in the exact same direction.",
+      hint: "Substitute $h = 0.5$ and $\\nabla d_1 \\cdot \\nabla d_2 = 0$ into $\\|h\\nabla d_1 + (1 - h)\\nabla d_2\\| = \\sqrt{h^2 + (1 - h)^2 + 2h(1 - h)\\nabla d_1\\cdot\\nabla d_2}$?",
       explanation:
-        "By the strict triangle inequality, any convex blend $h\\nabla d_1 + (1 - h)\\nabla d_2$ of two non-parallel unit vectors has norm strictly less than `1`. Where the circle and box face each other directly, opposing normals can cancel completely so $\\|\\nabla\\phi\\| \\to 0$.",
+        "With $h = 0.5$ and orthogonal unit normals ($\\nabla d_1 \\cdot \\nabla d_2 = 0$), $\\|\\nabla\\phi\\| = \\sqrt{0.25 + 0.25} = 1/\\sqrt{2} \\approx 0.707$. Smooth-min convexly averages primitive normals, so $\\|\\nabla\\phi\\|$ drops strictly below `1` wherever $\\nabla d_1 \\neq \\nabla d_2$ (reaching `0` only if normals directly oppose at $180^\\circ$).",
       presetPatch: { mode: "csg", sminMethod: "poly", blendK: 0.28 },
       visibleLayers: ["csg"],
       hudIndices: [0, 1]
     },
     {
       id: "lab24-q2-raymarch-consequence",
-      title: "Consequence of Eikonal Violation",
+      title: "Sphere-Tracing Behavior When ||∇φ|| < 1 vs ||∇φ|| > 1",
       question:
-        "Why do exact sphere-tracing ray marchers and moving level-set PDE solvers degrade when $\\|\\nabla\\phi\\|$ falls well below $1$ inside a smooth-min CSG blend?",
+        "Suppose a sphere-tracing ray marcher advances each step by distance $\\Delta s = \\phi(x)$. How does its behavior differ in a smooth-min blend zone where $\\|\\nabla\\phi\\| = 0.5 < 1$ versus an unnormalized implicit field where $\\|\\nabla\\phi\\| = 2.0 > 1$?",
       options: [
-        "It deletes all OpenCASCADE Coedges from the CAD kernel permanently.",
-        "It forces the solid's mass to become zero during finite-element stiffness assembly.",
-        "Because $\\|\\nabla\\phi\\| \\neq 1$ breaks the one-to-one relation between $\\phi(x)$ and true Euclidean wall distance, stalling sphere-tracing steps and distorting normal interface speeds.",
-        "It raises the SIMP target volume fraction $V_f$ automatically from $0.45$ to $0.90$."
+        "Both regimes overshoot straight through the solid boundary equally.",
+        "When $\\|\\nabla\\phi\\| = 0.5$, steps overshoot through the wall; when $\\|\\nabla\\phi\\| = 2.0$, steps converge safely but slowly.",
+        "When $\\|\\nabla\\phi\\| = 0.5$, $\\phi(x)$ underestimates true distance so sphere tracing stays conservative yet stalls in tiny steps; when $\\|\\nabla\\phi\\| = 2.0$, $\\phi(x)$ overestimates distance and rays can tunnel straight through thin walls.",
+        "Neither regime affects sphere tracing as long as the zero contour $\\phi = 0$ is smooth."
       ],
       correctIndex: 2,
-      hint: "Think about stepping forward by $\\phi(x)$ meters when the slope of $\\phi$ is only $0.4$ instead of $1.0$ meter per meter.",
+      hint: "If true wall distance is $d$, how does $\\phi(x) \\approx \\|\\nabla\\phi\\|\\,d$ compare to $d$ when $\\|\\nabla\\phi\\| < 1$ versus $\\|\\nabla\\phi\\| > 1$?",
       explanation:
-        "When $\\|\\nabla\\phi\\| < 1$, $\\phi(x)$ changes slower than true Euclidean distance to the wall, so sphere tracing takes overly conservative tiny steps and level-set fronts $\\phi_t + v_n\\|\\nabla\\phi\\| = 0$ move at the wrong speed unless $\\phi$ is redistanced.",
+        "By the mean value theorem, a field with $\\|\\nabla\\phi\\| < 1$ underestimates Euclidean wall distance ($\\phi < d$), keeping sphere tracing safe from tunneling at the cost of sluggish convergence. Conversely, $\\|\\nabla\\phi\\| > 1$ overestimates clearance ($\\phi > d$), letting rays step past $\\phi = 0$ and tunnel through thin shells.",
       presetPatch: { mode: "csg", sminMethod: "lse", blendK: 0.34 },
       visibleLayers: ["csg"],
       hudIndices: [0, 2]
     },
     {
       id: "lab24-q3-thin-wall-condition",
-      title: "When Euclidean k-NN Flips Normals",
+      title: "Thin-Shell Crossover Between Ambient and Geodesic Proximity",
       question:
-        "On a thin airfoil skin or stamped sheet-metal rib with along-surface element spacing $\\Delta s$ and hollow wall thickness $t$, what geometric condition triggers cross-gap normal flips in Euclidean $k$-NN?",
+        "A hollow wing skin has chordwise sample spacing $\\Delta s = 4.0\\text{ mm}$ along each surface. Moving toward the tapered trailing edge, upper-to-lower wall thickness $t$ narrows from $8.0\\text{ mm}$ down to $1.5\\text{ mm}$. At what point does Euclidean $k$-NN begin flipping normals, and how does Mesh-Adjacency BFS behave across the same taper?",
       options: [
-        "Only when wall thickness $t$ exceeds ten times the surface spacing $\\Delta s$.",
-        "Only when the airfoil chord is rotated vertically to $90^\\circ$.",
-        "Never, because Euclidean $k$-NN always follows connected manifold surfaces.",
-        "Whenever across-gap thickness $t$ shrinks below along-surface neighbor spacing $\\Delta s$ ($t < \\Delta s$)."
+        "Euclidean $k$-NN flips immediately at $t = 8.0\\text{ mm}$ because any hollow wing breaks $k$-NN.",
+        "Both Euclidean $k$-NN and Mesh-Adjacency BFS fail once $t$ drops below $4.0\\text{ mm}$.",
+        "Euclidean $k$-NN stays accurate down to $t = 1.5\\text{ mm}$ because $t > 0$, while Mesh-Adjacency BFS flips at the trailing tip.",
+        "Euclidean $k$-NN begins jumping across the hollow core as soon as $t < \\Delta s = 4.0\\text{ mm}$, whereas Mesh-Adjacency BFS follows connected surface edges and stays `100%` outward all the way to $1.5\\text{ mm}$."
       ],
       correctIndex: 3,
-      hint: "Compare the straight-line distance across the hollow interior against the step along the skin to the next node on the same side.",
+      hint: "At what thickness $t$ does the straight-line distance to the opposite skin become shorter than the along-skin step $\\Delta s = 4.0\\text{ mm}$?",
       explanation:
-        "Euclidean $k$-NN looks only at straight-line distance in $\\mathbb{R}^2$ or $\\mathbb{R}^3$. As soon as $t < \\Delta s$, a node on the opposite skin lies closer than the next node on the same side, causing $k$-NN to jump across the core and flip normals inward.",
+        "Ambient Euclidean proximity selects a neighbor on the opposing wall as soon as cross-gap thickness $t$ falls below along-skin spacing $\\Delta s$ (`4.0 mm`). Mesh-Adjacency BFS traverses explicit surface connectivity rather than ambient $\\mathbb{R}^2$ distance, staying `100%` side-faithful regardless of how thin $t$ gets.",
       presetPatch: { mode: "airfoil", airfoilThick: 0.032 },
       visibleLayers: ["airfoil"],
       hudIndices: [0, 1]
     },
     {
       id: "lab24-q4-simp-penalty",
-      title: "Purpose of SIMP Penalization",
+      title: "Quantitative Stiffness-to-Mass Efficiency Under SIMP p = 3",
       question:
-        "In SIMP stiffness interpolation $E_e(\\rho_e) = E_{\\min} + \\rho_e^p (E_0 - E_{\\min})$ with exponent $p = 3$, why raise element density $\\rho_e$ to the third power?",
+        "Under SIMP interpolation $E_e(\\rho_e) = E_{\\min} + \\rho_e^p(E_0 - E_{\\min})$ with $p = 3$ (ignoring tiny $E_{\\min}$), compare two designs using the exact same total mass: one solid element ($\\rho = 1.0$) plus one void element ($\\rho = 0.0$), versus two half-density gray elements ($\\rho = 0.5$ each). How does the combined stiffness compare?",
       options: [
-        "To make intermediate gray densities inefficient in stiffness per unit weight, steering the solver cleanly toward crisp solid ($1$) or void ($0$) struts.",
-        "To keep every element in the beam uniformly gray at $\\rho_e = 0.5$ so no sharp holes form.",
-        "To remove the left clamped-wall boundary condition from the finite-element system.",
-        "To double structural compliance $c = f^T u$ regardless of how ribs are placed."
+        "The solid-plus-void pair delivers total stiffness $1.0\\,E_0$, whereas the two gray elements deliver only $2 \\times 0.5^3 E_0 = 0.25\\,E_0$ (`4x` worse stiffness for the exact same mass), driving SIMP toward crisp `0/1` struts.",
+        "Both designs deliver identical combined stiffness $1.0\\,E_0$, because total mass $\\sum \\rho_e = 1.0$ is unchanged.",
+        "The two gray elements deliver `2x` more stiffness because stress is spread across twice as many cells.",
+        "With $p = 3$, the void element carries negative stiffness that cancels half the solid element."
       ],
       correctIndex: 0,
-      hint: "Evaluate $0.5^3 = 0.125$: how much stiffness does a half-density gray cell buy for $50\\%$ of the weight budget?",
+      hint: "Compute $1^3 + 0^3$ versus $0.5^3 + 0.5^3$ for equal total density $\\rho_1 + \\rho_2 = 1.0$?",
       explanation:
-        "With $p = 3$, a half-density cell consumes $50\\%$ of the mass budget while delivering only $12.5\\%$ of solid stiffness. That poor stiffness-to-weight ratio drives the Optimality Criteria solver away from gray fog toward crisp, manufacturable `0/1` trusses.",
+        "For equal mass ($\\rho_1 + \\rho_2 = 1$), concentrating mass into one solid cell gives $1^3 + 0^3 = 1.0\\,E_0$ of stiffness, while splitting it into two gray cells gives $0.5^3 + 0.5^3 = 0.25\\,E_0$. That `4x` stiffness penalty makes intermediate gray densities uneconomical and steers Optimality Criteria cleanly to discrete `0/1` ribs.",
       presetPatch: { mode: "simp", volFrac: 0.45, useFilter: true },
       visibleLayers: ["simp", "sparkline"],
       hudIndices: [0, 2]
     },
     {
       id: "lab24-q5-compliance-volume",
-      title: "Compliance vs Volume Fraction Tradeoff",
+      title: "Linking Cone Filtering, Mesh Refinement, and Volume Tradeoffs",
       question:
-        "On the cone-filtered Q4 SIMP cantilever beam, what happens physically to tip compliance $c = f^T u$ when you tighten the allowed material budget $V_f$ from $0.55$ down to $0.30$?",
+        "Why does cone sensitivity filtering with fixed physical radius $r_{\\min}$ simultaneously eliminate Q4 checkerboards AND prevent topology optimization from splintering into infinitely fine micro-struts as you refine the finite-element mesh?",
       options: [
-        "Compliance drops toward zero because removing mass makes the beam infinitely stiff.",
-        "Compliance increases because a leaner truss with thinner struts bends farther under the same tip force $F$.",
-        "Compliance stays identical because void cells ($\\rho_e = 0$) carry the same bending load as solid ribs.",
-        "Checkerboard hinges immediately reappear even though cone sensitivity filtering stays active."
+        "Because cone filtering locks target volume fraction $V_f$ at `0.50` across every mesh resolution.",
+        "Because averaging sensitivities within physical radius $r_{\\min}$ suppresses high-frequency `1-0-1-0` modes and imposes a mesh-independent minimum member length scale, making the continuum problem well-posed.",
+        "Because cone filtering increases the SIMP exponent $p$ automatically from $3$ to $9$ on finer meshes.",
+        "Because cone filtering replaces Q4 stiffness matrices with exact signed distance fields."
       ],
       correctIndex: 1,
-      hint: "Remember compliance $c = f^T u$ equals work done by the applied force: larger tip deflection $u$ means larger $c$ (less stiff).",
+      hint: "What spatial frequency does averaging over a fixed physical radius $r_{\\min}$ damp out, whether the grid has `18 x 9` or `180 x 90` elements?",
       explanation:
-        "Removing solid material narrows the load-bearing diagonal struts, allowing larger elastic tip deflection $u$ under the same applied load $F$ and therefore higher compliance $c = f^T u$. Sweeping $V_f$ traces the structural stiffness-versus-weight Pareto frontier.",
+        "Without a length-scale filter, refining a continuum mesh always allows finer micro-ribs that lower compliance slightly further, so no mesh-independent optimal shape exists. Fixing a physical cone radius $r_{\\min}$ damps grid-scale checkerboards and sets a consistent minimum strut thickness across all mesh resolutions.",
       presetPatch: { mode: "simp", volFrac: 0.30, useFilter: true },
       visibleLayers: ["simp", "sparkline"],
       hudIndices: [0, 2]
@@ -1174,131 +1174,131 @@ export const lab24SdfEikonalSimp: LabDefinition<SdfEikonalSimpSim> = {
     {
       id: "dd-24-intro-1",
       slideId: "intro-1-problem",
-      title: "Implicit Fields, Oriented Surfaces & Structural Topology in CAD",
+      title: "Bridging Explicit B-Rep Kernels, Implicit SDFs & Density Fields",
       category: "systems",
-      formula: "\\Omega = \\{x \\in \\mathbb{R}^d : \\phi(x) < 0\\}, \\qquad \\partial\\Omega = \\{x : \\phi(x) = 0\\}",
+      formula: "\\Omega = \\{x \\in \\mathbb{R}^d : \\phi(x) < 0\\}, \\qquad \\partial\\Omega = \\{x : \\phi(x) = 0\\}, \\qquad \\rho : \\Omega_{\\text{box}} \\to [0, 1]",
       markdown:
-        "Modern geometry pipelines bridge explicit B-Rep boundary kernels [@occt] with implicit level-set fields $\\phi(x)$ and finite-element density fields $\\rho(x)$ [@bendsoe2003]. Implicit SDFs simplify Boolean unions and collision queries, oriented meshes supply outward flux normals for CFD/FEA boundary conditions, and topology optimization discovers load-bearing structures that are later reconstructed into watertight CAD.",
+        "Production mechanical design pipelines unify three complementary geometric representations: explicit B-Rep NURBS solids [@occt] for exact CNC toolpaths, implicit Signed Distance Fields $\\phi(x)$ for robust Booleans and collision clearance, and voxel/FEM density fields $\\rho(x)$ [@bendsoe2003] for topology discovery. Each representation has a characteristic failure mode (trimmed-face cracks in B-Rep, Eikonal drift in blended SDFs, and checkerboards in density FEM), requiring rigorous mathematical guards at every handoff.",
       citations: ["occt", "bendsoe2003"]
     },
     {
       id: "dd-24-intro-2",
       slideId: "intro-2-sdf-eikonal",
-      title: "The Eikonal PDE, Medial Axis & Level-Set Front Evolution",
+      title: "Viscosity Solutions of the Eikonal PDE & Medial Axis Singularities",
       category: "theory",
       formula: "\\|\\nabla\\phi(x)\\|_2 = 1 \\quad \\text{a.e.}, \\qquad \\frac{\\partial\\phi}{\\partial t} + v_n \\|\\nabla\\phi\\| = 0",
       markdown:
-        "By Rademacher's theorem, the true signed distance function to any closed boundary $\\partial\\Omega$ is Lipschitz-1 and satisfies the Eikonal PDE $\\|\\nabla\\phi\\| = 1$ almost everywhere, failing differentiability only along the medial axis (where two or more boundary points tie for nearest). Under hard-min union $\\phi = \\min(d_1, d_2)$, the gradient equals $\\nabla d_1$ or $\\nabla d_2$ almost everywhere, preserving exact distance offsets and unit-step sphere tracing [@jacobson2013].",
+        "By Rademacher's theorem, the true signed distance function to any compact boundary $\\partial\\Omega$ is `1`-Lipschitz and is the unique Crandall-Lions viscosity solution to the nonlinear Eikonal PDE $\\|\\nabla\\phi\\|_2 = 1$ with $\\phi|_{\\partial\\Omega} = 0$. Differentiability fails strictly on the **medial axis** (skeleton points equidistant from two or more boundary points, where $\\nabla\\phi$ jumps discontinuously). Hard union $\\min(d_1, d_2)$ preserves the viscosity solution everywhere off the medial axis, keeping exact offset shells and safe sphere-tracing steps [@jacobson2013].",
       citations: ["jacobson2013"]
     },
     {
       id: "dd-24-intro-3",
       slideId: "intro-3-smin-tradeoff",
-      title: "Eikonal Breakdown in Polynomial vs Log-Sum-Exp Smooth-Min",
+      title: "Exact Gradient Norm Derivation for Polynomial vs Log-Sum-Exp Smooth-Min",
       category: "theory",
-      formula: "\\nabla\\operatorname{smin}_k(d_1, d_2) = h\\nabla d_1 + (1-h)\\nabla d_2, \\qquad \\|\\nabla\\operatorname{smin}_k\\| = \\sqrt{h^2 + (1-h)^2 + 2h(1-h)\\nabla d_1\\cdot\\nabla d_2} < 1",
+      formula: "\\nabla\\operatorname{smin}_k(d_1, d_2) = h\\nabla d_1 + (1-h)\\nabla d_2, \\qquad \\|\\nabla\\operatorname{smin}_k\\| = \\sqrt{h^2 + (1-h)^2 + 2h(1-h)\\cos\\theta}",
       markdown:
-        "Polynomial smooth-min uses $h = \\operatorname{clamp}(0.5 + (d_2 - d_1)/(2k), 0, 1)$, confining blending strictly to $|d_1 - d_2| < k$, whereas Log-Sum-Exp ($-\\frac{1}{\\beta}\\ln(e^{-\\beta d_1}+e^{-\\beta d_2})$) yields softmax weights $(w_1, w_2)$ everywhere and never equals exact distance. Whenever $\\nabla d_1 \\cdot \\nabla d_2 < 1$, convex averaging drops $\\|\\nabla\\phi\\| < 1$, requiring Fast Marching redistancing or exact winding-number queries [@jacobson2013; @barill2018].",
+        "Differentiating polynomial smooth-min $\\operatorname{smin}_k(d_1, d_2) = d_2 + (d_1 - d_2)h - kh(1-h)$ with $h = \\operatorname{clamp}(0.5 + (d_2 - d_1)/(2k), 0, 1)$ produces exact cancellation of the $\\nabla h$ terms, leaving $\\nabla\\operatorname{smin}_k = h\\nabla d_1 + (1 - h)\\nabla d_2$. At the seam midpoint ($h = 0.5$), $\\|\\nabla\\phi\\| = \\cos(\\theta/2)$ where $\\theta$ is the angle between primitive normals, dropping to $0$ when normals oppose ($\\theta = \\pi$). Unlike `Poly smin`, `LSE` softmax weights never hit exact `0` or `1`, perturbing distance globally and incurring floating-point overflow unless stabilized via log-sum-exp shifting [@jacobson2013; @barill2018].",
       citations: ["jacobson2013", "barill2018"]
     },
     {
       id: "dd-24-intro-4",
       slideId: "intro-4-thin-airfoil",
-      title: "Manifold Geodesic Distance vs Ambient Euclidean Distance on Thin Shells",
+      title: "Local Feature Size, Reach & Ambient vs Geodesic Proximity on Thin Shells",
       category: "systems",
-      formula: "d_{\\text{Euclid}}(x_{\\text{top}}, x_{\\text{bot}}) = t \\ll \\Delta s = d_{\\text{manifold}}(x_i, x_{i+1})",
+      formula: "d_{\\text{Euclid}}(x_{\\text{top}}, x_{\\text{bot}}) = t \\ll \\Delta s = d_{\\text{manifold}}(x_i, x_{i+1}), \\qquad \\tau(\\partial\\Omega) = \\text{reach}",
       markdown:
-        "Point-cloud normal orientation algorithms often build a Euclidean $k$-NN graph and run minimum spanning tree propagation. On thin aerodynamic trailing edges, stamped sheet metal, or cooling channels, the ambient Euclidean distance $t$ across the gap is much smaller than geodesic sample spacing $\\Delta s$ along one skin. Topological Coedge adjacency [@occt] traverses manifold edges directly, staying immune to thin-wall shortcuts [@jacobson2013].",
+        "In computational geometry, the **local feature size** (or reach $\\tau$) of a smooth surface is the distance to its medial axis; on a thin airfoil skin of thickness $t$, the interior medial axis sits at distance $t/2$ from both walls. Point-cloud normal propagation via Euclidean $k$-NN minimum spanning trees provably fails unless sample spacing obeys $\\Delta s < t$ (requiring huge vertex counts along sharp trailing edges). Walking explicit OpenCASCADE Coedge adjacency [@occt] respects manifold geodesics directly and eliminates cross-gap flips at any resolution [@jacobson2013].",
       citations: ["occt", "jacobson2013"]
     },
     {
       id: "dd-24-intro-5",
       slideId: "intro-5-simp-penalty",
-      title: "SIMP Material Interpolation & Hashin-Shtrikman Physical Bounds",
+      title: "Hashin-Shtrikman Microstructure Realizability & Non-Convexity of SIMP",
       category: "theory",
       formula: "E_e(\\rho_e) = E_{\\min} + \\rho_e^p (E_0 - E_{\\min}), \\qquad p \\ge \\max\\!\\left(\\frac{2}{1-\\nu}, \\frac{4}{1+\\nu}\\right)",
       markdown:
-        "Bendsøe and Sigmund [@bendsoe2003] proved that SIMP power-law densities correspond to physically realizable composite microstructures whenever exponent $p$ satisfies the Hashin-Shtrikman bound (for Poisson's ratio $\\nu = 0.3$ in 2D plane stress, $p \\ge 3$ suffices). Setting $E_{\\min} = 10^{-9} E_0$ prevents the global stiffness matrix $K(\\rho)$ from becoming singular when elements approach void ($\\rho_e \\to 0$).",
+        "Bendsøe and Sigmund [@bendsoe2003] proved that SIMP power-law stiffness corresponds to physically realizable two-phase composite microstructures if and only if exponent $p$ satisfies the Hashin-Shtrikman bound (for Poisson's ratio $\\nu = 0.3$ in 2D plane stress, $p \\ge 3$ suffices). Subtlety: while $p = 1$ yields a convex variable-thickness-sheet problem with a unique global optimum, raising $p = 3$ makes compliance minimization non-convex with multiple local optima, which is why industrial workflows often use continuation ($p = 1 \\to 3$) and set $E_{\\min} = 10^{-9}E_0$ to prevent singular stiffness matrices [@hughes2000fem].",
       citations: ["bendsoe2003", "hughes2000fem"]
     },
     {
       id: "dd-24-intro-6",
       slideId: "intro-6-simp-filter",
-      title: "Mesh-Independent Length Scales via Sensitivity & Density Filters",
+      title: "Continuum Ill-Posedness, Sensitivity vs Density Filters & Heaviside Projection",
       category: "theory",
-      formula: "w(x_i) = \\max\\!\\big(0,\\; r_{\\min} - \\|x_i - x_e\\|_2\\big)",
+      formula: "w(x_i) = \\max\\!\\big(0,\\; r_{\\min} - \\|x_i - x_e\\|_2\\big), \\qquad \\bar{\\rho}_e = \\frac{\\tanh(\\beta\\eta) + \\tanh(\\beta(\\tilde{\\rho}_e - \\eta))}{\\tanh(\\beta\\eta) + \\tanh(\\beta(1 - \\eta))}",
       markdown:
-        "Unfiltered compliance minimization is mathematically ill-posed in the continuum limit: refining the mesh spawns infinitely fine micro-struts without converging to a unique layout [@bendsoe2003]. Applying a cone filter of physical radius $r_{\\min}$ (either to adjoint sensitivities or directly to projected densities) restores well-posedness, eliminates Q4 checkerboards, and enforces a consistent minimum member thickness across mesh resolutions.",
+        "Unfiltered compliance minimization lacks a solution in the continuum limit because inserting infinitely fine rank-2 laminate microstructures strictly lowers compliance on every mesh refinement [@bendsoe2003]. Sensitivity filtering restores mesh independence and kills Q4 checkerboards, though it is technically a heuristic modification of the gradient rather than the exact derivative of a filtered objective; density filtering paired with smooth Heaviside projection ($\\beta \\to \\infty$) preserves exact adjoint consistency while sharpening blurred gray boundary rims into crisp `0/1` manufacturable struts.",
       citations: ["bendsoe2003"]
     },
     {
       id: "dd-24-step-1",
       slideId: "csg-eikonal",
-      title: "Redistancing Non-Eikonal Level Sets via Sussman PDE",
+      title: "Hyperbolic Sussman Redistancing vs Fast Marching Eikonal Solvers",
       category: "theory",
-      formula: "\\frac{\\partial\\phi}{\\partial\\tau} + \\operatorname{sign}(\\phi_0)\\big(\\|\\nabla\\phi\\| - 1\\big) = 0",
+      formula: "\\frac{\\partial\\phi}{\\partial\\tau} + S(\\phi_0)\\big(\\|\\nabla\\phi\\|_2 - 1\\big) = 0, \\qquad S(\\phi_0) = \\frac{\\phi_0}{\\sqrt{\\phi_0^2 + \\Delta x^2}}",
       markdown:
-        "After smoothing a CSG union with `Poly smin` or `LSE smin`, engineers can restore $\\|\\nabla\\phi\\| = 1$ without moving the zero surface $\\phi = 0$ by evolving the hyperbolic Sussman redistancing PDE in pseudo-time $\\tau$, or by solving the Eikonal equation directly with Fast Marching or Fast Sweeping methods. When meshes are already present, fast winding-number trees [@barill2018] bypass level-set drift entirely.",
+        "To restore $\\|\\nabla\\phi\\| = 1$ after smooth-min CSG without shifting the zero surface $\\phi = 0$, engineers evolve Sussman's hyperbolic redistancing PDE in pseudo-time $\\tau$ using high-order upwind WENO schemes, or solve the Eikonal equation directly in $O(N \\log N)$ via Dijkstra-like Fast Marching. Subtlety: naive finite-difference redistancing slowly drifts the zero iso-surface over many iterations, causing volume loss in moving-interface simulations unless anchored by sub-cell interface constraints or fast winding-number trees [@jacobson2013; @barill2018].",
       citations: ["jacobson2013", "barill2018"]
     },
     {
       id: "dd-24-bridge-2",
       slideId: "bridge-csg-to-airfoil",
-      title: "Why Boundary Orientation Drives Both CFD Fluxes and FEM Pressure Loads",
+      title: "Boundary Flux Conservation & Pressure Traction Errors From Flipped Normals",
       category: "systems",
-      formula: "\\mathbf{F}_{\\text{pressure}} = -\\oint_{\\partial\\Omega} p\\,\\hat{n}\\,dS",
+      formula: "\\mathbf{F}_{\\text{pressure}} = -\\oint_{\\partial\\Omega} p\\,\\hat{n}\\,dS, \\qquad \\oint_{\\partial\\Omega} \\hat{n}\\,dS = \\mathbf{0}",
       markdown:
-        "Integrating aerodynamic surface pressure $p$ into lift and drag requires every boundary face to carry an accurately signed outward unit normal $\\hat{n}$. If Euclidean $k$-NN flips normals along a thin trailing edge, pressure forces reverse sign locally, corrupting both lift integration and structural surface-traction boundary conditions [@occt; @hughes2000fem].",
+        "By the divergence theorem, integrating a uniform ambient pressure $p_0$ over any closed, consistently oriented surface must yield identically zero net force ($-p_0 \\oint \\hat{n}\\,dS = \\mathbf{0}$). If Euclidean $k$-NN flips even a small patch of trailing-edge normals $\\hat{n} \\to -\\hat{n}$, that surface integral becomes nonzero under uniform pressure, injecting phantom aerodynamic thrust or drag and reversing Neumann traction loads in coupled fluid-structure FEM solves [@occt; @hughes2000fem].",
       citations: ["occt", "hughes2000fem"]
     },
     {
       id: "dd-24-step-2",
       slideId: "thin-airfoil-normals",
-      title: "Topological Coedge BFS in OpenCASCADE B-Rep Kernels",
+      title: "Linear-Time Coedge BFS Orientation & Non-Manifold Edge Handling",
       category: "systems",
       formula: "\\text{Coedge}(f_1, e) = -\\text{Coedge}(f_2, e) \\implies \\text{consistent } \\hat{n}_{f_1}, \\hat{n}_{f_2}",
       markdown:
-        "In OpenCASCADE [@occt], each shared seam edge binds two adjacent faces through oppositely directed Coedges. Running Breadth-First Search across edge-adjacent faces propagates consistent outward orientation in $O(|F| + |E|)$ time using pure manifold topology, staying `100%` side-faithful on razor-thin turbine trailing edges where ambient $\\mathbb{R}^3$ proximity fails [@jacobson2013].",
+        "In an OpenCASCADE manifold B-Rep [@occt], every interior seam edge $e$ connects exactly two faces whose Coedges must traverse $e$ in opposite directions for consistent outward normals. Seeding one known exterior face (e.g., an extreme bounding-box vertex) and running Breadth-First Search over face-edge adjacency orients every connected shell in $O(|F| + |E|)$ time with zero dependence on ambient thickness $t$. When industrial meshes contain non-manifold T-junctions or disconnected floating shells, combining Coedge BFS per component with Generalized Winding Numbers [@jacobson2013] establishes global outward sign.",
       citations: ["occt", "jacobson2013"]
     },
     {
       id: "dd-24-bridge-3",
       slideId: "bridge-airfoil-to-simp",
-      title: "Exact 2×2 Gauss Quadrature for Plane-Stress Q4 Stiffness",
+      title: "Exact 2×2 Gauss Quadrature, Spectral Structure & Hourglass Modes in Q4 FEM",
       category: "theory",
-      formula: "k_0 = \\int_{-1}^1 \\int_{-1}^1 B(\\xi,\\eta)^T D\\, B(\\xi,\\eta)\\, |J|\\, d\\xi\\, d\\eta",
+      formula: "k_0 = \\int_{-1}^1 \\int_{-1}^1 B(\\xi,\\eta)^T D\\, B(\\xi,\\eta)\\, |J|\\, d\\xi\\, d\\eta = \\sum_{a,b=1}^2 w_a w_b\\, B^T D B\\, |J|",
       markdown:
-        "Integrating the 4-node bilinear isoparametric quad (`Q4`) with exact $2\\times 2$ Gauss quadrature [@hughes2000fem] produces an $8\\times 8$ symmetric positive semidefinite element stiffness matrix $k_0$ with exactly `3` zero eigenvalues (rigid-body translations and rotation) and `5` positive deformation modes. Under plane stress, the constitutive matrix $D$ relates in-plane strains to stresses using Young's modulus $E_0$ and Poisson's ratio $\\nu$.",
+        "Integrating the 4-node bilinear isoparametric quad (`Q4`) with full $2\\times 2$ Gauss quadrature [@hughes2000fem] integrates quadratic strain-energy polynomials exactly, yielding an $8\\times 8$ symmetric positive semidefinite stiffness matrix $k_0$ whose spectrum has `3` zero eigenvalues (two translations plus in-plane rotation) and `5` strictly positive deformation modes. Using cheap `1 x 1` reduced integration instead drops rank to `3`, introducing two spurious zero-energy **hourglass modes** that destroy stability unless explicitly stabilized.",
       citations: ["hughes2000fem"]
     },
     {
       id: "dd-24-step-3",
       slideId: "q4-fem-simp",
-      title: "Why Bilinear Q4 Elements Over-Predict Checkerboard Shear Stiffness",
+      title: "Self-Adjoint Compliance Sensitivity & Bilinear Q4 Checkerboard Locking",
       category: "theory",
       formula: "\\frac{\\partial c}{\\partial \\rho_e} = -u^T \\frac{\\partial K}{\\partial \\rho_e} u = -p\\rho_e^{p-1}(E_0 - E_{\\min})\\,u_e^T k_0 u_e \\le 0",
       markdown:
-        "Because the compliance problem is self-adjoint ($K u = f$), its exact adjoint sensitivity requires zero extra linear solves: $\\partial c / \\partial \\rho_e$ depends purely on element strain energy $u_e^T k_0 u_e$ [@bendsoe2003]. On bilinear `Q4` meshes, shear locking across diagonally touching solid quads makes alternating `1-0-1-0` patches resist shear far better numerically than a real corner-hinged lattice, driving unfiltered solvers straight into checkerboards [@hughes2000fem].",
+        "Differentiating $c = f^T u$ subject to $K(\\rho)u = f$ introduces adjoint $\\psi$ solving $K^T \\psi = f$; because elastic stiffness $K$ is symmetric ($K^T = K$), $\\psi = u$ immediately (**self-adjointness**), giving exact sensitivities across all elements with zero extra linear solves [@bendsoe2003]. On bilinear `Q4` meshes, however, linear edge interpolation prevents solid squares touching at a single corner node from rotating freely past one another, artificially locking shear and making `1-0-1-0` checkerboards score lower numerical compliance than any physically buildable truss [@hughes2000fem].",
       citations: ["bendsoe2003", "hughes2000fem"]
     },
     {
       id: "dd-24-bridge-4",
       slideId: "bridge-checker-to-filter",
-      title: "Optimality Criteria (OC) Fixed-Point Update & Lagrange Bisection",
+      title: "KKT Derivation of Optimality Criteria & Dual Lagrange Multiplier Bisection",
       category: "theory",
-      formula: "B_e = \\frac{-\\widehat{\\partial c / \\partial \\rho_e}}{\\lambda\\, v_e}, \\qquad \\rho_e^{\\text{new}} = \\operatorname{clamp}\\!\\big(\\rho_e B_e^{\\eta},\\; \\rho_e - m,\\; \\rho_e + m\\big)",
+      formula: "B_e = \\frac{-\\widehat{\\partial c / \\partial \\rho_e}}{\\lambda\\, v_e}, \\qquad \\rho_e^{\\text{new}} = \\operatorname{clamp}\\!\\big(\\rho_e B_e^{\\eta},\\; \\max(\\rho_{\\min}, \\rho_e - m),\\; \\min(1, \\rho_e + m)\\big)",
       markdown:
-        "The Optimality Criteria (OC) heuristic [@bendsoe2003] derives from the KKT stationarity condition $\\partial c / \\partial \\rho_e + \\lambda v_e = 0$ for compliance minimization under a single volume constraint. Using damping exponent $\\eta = 0.5$ and move limit $m = 0.2$, each iteration runs a fast inner bisection over Lagrange multiplier $\\lambda > 0$ so the average density matches target $V_f$ to better than $10^{-4}$ while compliance decreases monotonically.",
+        "Forming the Lagrangian $\\mathcal{L}(\\rho, \\lambda) = c(\\rho) + \\lambda(\\sum_e v_e \\rho_e - V_f V_{\\text{tot}})$ yields stationarity condition $B_e = (-\\partial c/\\partial\\rho_e)/(\\lambda v_e) = 1$ on active intermediate cells ($0 < \\rho_e < 1$) [@bendsoe2003]. The Optimality Criteria fixed-point update multiplies $\\rho_e$ by $B_e^\\eta$ (damping $\\eta = 0.5$ prevents oscillation; move limit $m = 0.2$ enforces trust-region stability). Because total volume $\\sum_e v_e \\rho_e^{\\text{new}}(\\lambda)$ is strictly decreasing in $\\lambda > 0$, binary bisection converges to volume feasibility $< 10^{-4}$ in ~35 microsecond evaluations.",
       citations: ["bendsoe2003"]
     },
     {
       id: "dd-24-step-4",
       slideId: "checkerboard-filter",
-      title: "From Filtered SIMP Voxels Back to Watertight B-Rep CAD",
+      title: "Voxel-to-CAD Reconstruction: Iso-Surfacing, Winding Checks & Pareto Sweeps",
       category: "systems",
-      formula: "\\mathcal{T}(\\rho) = \\{x : \\tilde{\\rho}(x) \\ge 0.5\\} \\xrightarrow{\\text{GWN / Marching}} \\text{Watertight CAD}",
+      formula: "\\mathcal{T}(\\rho) = \\{x : \\tilde{\\rho}(x) \\ge 0.5\\} \\xrightarrow{\\text{Marching / GWN}} \\text{Watertight B-Rep CAD}",
       markdown:
-        "Once cone-filtered SIMP converges to a clean diagonal truss [@bendsoe2003], engineers extract the $\\rho = 0.5$ iso-surface, smooth its boundary, and check watertightness using fast Generalized Winding Numbers [@barill2018] before fitting NURBS faces for CNC machining or additive manufacturing. Sweeping $V_f$ across runs directly traces the minimum-compliance Pareto curve explored next in Lab 2.5.",
+        "Translating a converged SIMP density field back into CNC-machinable CAD requires extracting the $\\tilde{\\rho} = 0.5$ iso-surface via Marching Squares/Cubes, smoothing staircase boundaries while preserving minimum member thickness $r_{\\min}$, and auditing watertightness with Fast Winding Numbers [@barill2018] before NURBS surface fitting [@bendsoe2003]. Repeating filtered SIMP across volume targets $V_f \\in [0.25, 0.65]$ traces the structural compliance-versus-mass Pareto frontier formalized next in Lab 2.5.",
       citations: ["bendsoe2003", "barill2018"]
     }
   ],

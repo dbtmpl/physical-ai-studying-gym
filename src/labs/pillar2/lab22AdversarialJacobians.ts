@@ -411,7 +411,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
       id: "intro-1-surrogate-airfoil",
       kicker: "Why Physical AI Cares",
       title: "Gradient-Based Wing Design With Neural Surrogates",
-      body: "Testing a single airplane wing shape in a wind tunnel or full fluid-dynamics simulator can take hours. To explore thousands of shapes in seconds, engineers train a **neural surrogate** $\\hat{J}(\\theta)$, a fast neural network that approximates the expensive physics cost $J(\\theta)$ from shape parameters $\\theta$. Once trained, we want to slide downhill on $\\hat{J}(\\theta)$ toward the lowest-drag design.\n\nLook at the two panels on screen right now. On the left, two smooth **Hicks-Henne shape bumps** parameterized by $\\theta = (\\theta_1, \\theta_2)$ gently curve the mid-section of the wing while keeping its nose and tail pinned; the dashed green silhouette shows the ideal target wing $\\theta^*$. On the right is the 2D design cost landscape over $(\\theta_1, \\theta_2)$, where smooth blue shading shows true physics drag $J(\\theta)$ and orange contour lines trace the neural surrogate $\\hat{J}(\\theta)$. To steer $\\theta_k$ downhill, an optimizer reads the surrogate's **Jacobian** $\\nabla \\hat{J}$, the slope vector showing how tiny parameter nudges change predicted drag. Next, we uncover a shocking trap hidden inside even a `99%`-accurate surrogate.",
+      body: "Evaluating one airplane wing shape in a full Navier-Stokes fluid solver can take hours, whereas inverse design must explore thousands of shapes to find the minimum-drag optimum $\\theta^* = \\arg\\min_\\theta J(\\theta)$. A **neural surrogate** $\\hat{J}(\\theta)$ is a fast neural network trained to approximate true physical drag $J(\\theta)$ from shape parameters $\\theta = (\\theta_1, \\theta_2)$, enabling rapid gradient descent $\\theta_{k+1} = \\theta_k - \\alpha \\nabla_\\theta \\hat{J}(\\theta_k)$ with step size $\\alpha > 0$.\n\nLook at both panels on screen right now. On the left, two smooth **Hicks-Henne shape bumps** scaled by $(\\theta_1, \\theta_2)$ morph the mid-section of the wing while keeping its leading nose and trailing tail pinned, with dashed green marking the true target optimum $\\theta^*$. On the right is the 2D design landscape over $(\\theta_1, \\theta_2)$: blue shading maps true physics drag $J(\\theta)$, and orange contours trace the neural surrogate $\\hat{J}(\\theta)$. Next, we uncover a hidden mathematical trap inside even a `99%`-accurate surrogate.",
       callout: "Left shows the live airfoil shaped by $(\\theta_1, \\theta_2)$; right compares smooth true physics $J(\\theta)$ against wavy surrogate contours $\\hat{J}(\\theta)$.",
       presetPatch: {
         mode: "naive",
@@ -429,8 +429,8 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
       id: "intro-2-r2-trap",
       kicker: "The R² Accuracy Trap",
       title: "Why High-Accuracy Surrogates Spawn Jagged Wings",
-      body: "Slide 1 showed the smooth blue basin of true aerodynamic drag $J(\\theta)$ underneath wavy orange surrogate contours $\\hat{J}(\\theta)$. On a benchmark table, engineers usually judge a surrogate using **forward** $R^2$, where `1.0` means perfect predictions and `0.0` means guessing the flat average. Look at the HUD readout: forward $R^2$ still sits above `0.99`, so this surrogate looks almost flawless!\n\nWhy does a `0.99` surrogate still fail inside an optimizer? Suppose the neural network carries a tiny oscillatory wiggle of amplitude $\\varepsilon = 0.03$ and spatial frequency $\\omega$, like $\\varepsilon \\sin(\\omega \\pi \\theta)$. Squaring that tiny bump barely nudges average value error, keeping $R^2 > 0.99$. Yet taking a derivative pulls the frequency $\\omega \\pi$ out front, magnifying the slope error to $\\varepsilon \\omega \\pi$. That creates a **neural surrogate artifact**: tiny ripples invisible to value accuracy spin the surrogate's slope completely off-course. Next, we measure that slope mismatch directly with arrows.",
-      callout: "Tiny high-frequency ripples barely change forward $R^2$, yet differentiation multiplies their slope error by frequency $\\omega\\pi$.",
+      body: "Slide 1 overlaid wavy orange surrogate contours $\\hat{J}(\\theta)$ atop the smooth blue basin of true drag $J(\\theta)$. Standard surrogate benchmarks score accuracy via **forward** $R^2 = 1 - \\operatorname{MSE}(\\hat{J}, J) / \\operatorname{Var}(J)$, where `1.0` means exact value prediction. Look at the HUD readout: forward $R^2$ sits above `0.99`, suggesting the surrogate is nearly exact.\n\nWhy does a `0.99` surrogate still fail inside gradient-based optimization? Suppose the network adds a small oscillatory error of amplitude $\\varepsilon = 0.03$ and spatial wavenumber $\\omega$: $\\hat{J}(\\theta) = J(\\theta) + \\varepsilon \\sin(\\omega\\pi\\theta)$. Squaring that ripple adds only $O(\\varepsilon^2)$ to mean squared error, leaving $R^2 > 0.99$, yet differentiating pulls frequency out front: $\\nabla\\hat{J}(\\theta) = \\nabla J(\\theta) + \\varepsilon\\omega\\pi\\cos(\\omega\\pi\\theta)$. That **neural surrogate artifact** amplifies tiny invisible value ripples by $\\omega\\pi$, corrupting the input Jacobian $\\nabla\\hat{J}$ completely. Next, we quantify that slope mismatch with live descent arrows.",
+      callout: "Tiny high-frequency ripples barely nudge forward $R^2$, yet differentiation multiplies their slope error by frequency $\\omega\\pi$.",
       presetPatch: {
         mode: "naive",
         sobolevWeight: 0.0,
@@ -447,8 +447,8 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
       id: "intro-3-arrows",
       kicker: "Gradient Alignment",
       title: "Misaligned Arrows Turn Smooth Wings Into High-Drag Ripples",
-      body: "Slide 2 revealed how high-frequency ripples corrupt surrogate slopes even when forward $R^2$ looks nearly perfect. Look at the two descent arrows anchored at $\\theta_k$ on the right panel: green $-\\nabla J$ points along true physics downhill toward $\\theta^*$, while orange $-\\nabla \\hat{J}$ points where the neural surrogate tells the optimizer to step.\n\nWe measure how well those two arrows agree using **cosine similarity** $\\cos(\\nabla J, \\nabla \\hat{J})$: `+1` means identical direction, `0` means sideways, and negative values mean stepping uphill against real physics! When cosine similarity plunges below `0.5`, unconstrained gradient descent exploits fake valleys inside the surrogate and sculpts a corrugated red airfoil on the left panel. In real airflow, wavy corrugations trigger boundary-layer separation, huge drag spikes, and skins impossible to machine. Next, we fix these ripples directly during neural network training.",
-      callout: "When $\\cos(\\nabla J, \\nabla \\hat{J})$ plunges below $0.5$, the orange arrow steers into wavy, high-drag adversarial airfoils.",
+      body: "Slide 2 showed how differentiation multiplies tiny oscillatory value errors by $\\omega\\pi$. On the right panel now, two descent arrows anchor at design $\\theta_k$: green $-\\nabla J$ points downhill on true aerodynamic drag toward $\\theta^*$, whereas orange $-\\nabla\\hat{J}$ points where the neural surrogate steers the optimizer.\n\nWe measure their alignment with **gradient cosine similarity** $\\cos(\\nabla J, \\nabla\\hat{J}) = (\\nabla J \\cdot \\nabla\\hat{J}) / (\\|\\nabla J\\|\\,\\|\\nabla\\hat{J}\\|)$: `+1` means exact alignment, `0` means stepping sideways, and negative values mean stepping uphill against true physics. Whenever $\\cos(\\nabla J, \\nabla\\hat{J})$ drops below `0.5`, unconstrained descent exploits fake surrogate valleys and sculpts the red corrugated airfoil on the left. Note the split between model artifact and real physics: the corrugations are a surrogate blind-spot artifact, yet in real airflow wavy wing skins trigger physical boundary-layer separation and severe drag spikes. Next, we suppress these ripples during training.",
+      callout: "When $\\cos(\\nabla J, \\nabla\\hat{J})$ plunges below $0.5$, the orange arrow steers into wavy, high-drag adversarial airfoils.",
       presetPatch: {
         mode: "naive",
         sobolevWeight: 0.0,
@@ -465,8 +465,8 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
       id: "intro-4-sobolev",
       kicker: "Derivative Supervision",
       title: "Fixing Ripples With Sobolev Training, Shape-DINO, and GANO",
-      body: "Slide 3 showed why supervising only scalar drag values lets high-frequency ripples survive inside a neural surrogate. How can we teach the network to match true physics slopes as well? **Sobolev training** (using the $H^1$ norm) adds a second penalty term to the training loss that directly compares the surrogate's input gradient $\\nabla_\\theta \\hat{J}$ against the true physics gradient $\\nabla_\\theta J$, weighted by strength $\\lambda_{\\text{Sob}}$.\n\nThose true gradients come cheaply from **adjoint solvers**, which compute exact sensitivities to every shape knob in a single reverse physics pass at roughly the cost of one forward run. Modern 2026 architectures scale this idea to full 3D shapes: **Shape-DINO** and **GANO** supervise **Fréchet shape derivatives**, teaching the operator how the entire surface pressure field shifts under any smooth nudge of the wing. Notice on screen how supervising slopes flattens the wavy orange contours, snaps the orange arrow onto the green arrow, and smooths the airfoil back into blue. Next, we ask what happens when exact adjoint labels are unavailable.",
-      callout: "Supervising slopes alongside values flattens surrogate ripples and snaps the orange arrow onto green true physics.",
+      body: "Slide 3 proved that supervising only scalar drag values lets high-wavenumber slope errors survive. **Sobolev training** (in the $H^1$ norm) penalizes both value mismatch and input-gradient mismatch directly during training: $\\mathcal{L}_{H^1} = \\|\\hat{J}(\\theta) - J(\\theta)\\|_2^2 + \\lambda_{\\text{Sob}}\\|\\nabla_\\theta\\hat{J}(\\theta) - \\nabla_\\theta J(\\theta)\\|_2^2$, where weight $\\lambda_{\\text{Sob}} \\ge 0$ sets derivative penalty strength.\n\nBecause the derivative term weights ripples of wavenumber $\\omega$ by $\\omega^2$, Sobolev supervision kills high-frequency oscillations rapidly. True labels $\\nabla_\\theta J$ come cheaply from **adjoint solvers**, which return exact sensitivities to all $D$ shape knobs in one reverse solve (costing $O(1)$ PDE solves rather than $D + 1$ finite differences). Modern 3D architectures such as **Shape-DINO** and **GANO** extend this to infinite-dimensional **Fréchet shape derivatives**. On screen, supervising slopes flattens the orange contours, snaps the orange arrow onto green $-\\nabla J$, and restores a smooth blue wing. Next, we handle regimes where adjoint labels are scarce or designs drift out of distribution.",
+      callout: "Supervising slopes alongside values weights ripple errors by $\\omega^2$, flattening contours and snapping $-\\nabla\\hat{J}$ onto $-\\nabla J$.",
       presetPatch: {
         mode: "sobolev",
         sobolevWeight: 0.9,
@@ -483,8 +483,8 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
       id: "intro-5-trmm-cpc",
       kicker: "Runtime Guardrails",
       title: "Trust-Region Model Management and Conformal Shift",
-      body: "Slide 4 cured gradient ripples at training time using adjoint slope labels. What if exact adjoints are unavailable, or what if optimization pushes the wing far away from its training shapes into unfamiliar **out-of-distribution** territory? **Trust-Region Model Management (TRMM)** protects optimization at runtime. It restricts every candidate step $s_k$ inside the dashed purple **trust-region circle** of radius $\\Delta_k$, runs the true physics solver at the candidate point, and computes the **agreement ratio** $\\rho_k = \\Delta J_{\\text{true}} / \\Delta \\hat{J}_{\\text{pred}}$ comparing real improvement to predicted improvement.\n\nIf real physics delivers less than `20%` of what the surrogate promised ($\\rho_k < 0.2$), TRMM rejects the step (red `X`), shrinks radius $\\Delta_k$, and patches $\\hat{J}$ locally with a smooth **Radial Basis Function (RBF)** bell curve anchored at that true evaluation. Meanwhile, the bottom-left bar tracks a **weighted conformal uncertainty band** $\\pm q_{\\text{CPC}}$ that widens from purple into amber as design shift $\\|\\theta - \\theta_0\\|$ grows, warning engineers honestly when surrogate reliability drops. Next, you will take the controls to test every mechanism yourself.",
-      callout: "Green and purple dots accept verified improvements; red X markers reject false surrogate valleys and add local RBF repairs.",
+      body: "Slide 4 cured gradient ripples at training time using adjoint labels, yet exact adjoints are often unavailable and optimization routinely steers $\\theta_k$ into **out-of-distribution (OOD)** shapes far from training data. **Trust-Region Model Management (TRMM)** safeguards optimization at runtime by restricting every candidate step $s_k$ inside the dashed purple **trust-region circle** $\\|s_k\\| \\le \\Delta_k$, querying the true physics solver at $\\theta_k + s_k$, and computing the **agreement ratio** $\\rho_k = (J(\\theta_k) - J(\\theta_k + s_k)) / (\\hat{J}(\\theta_k) - \\hat{J}(\\theta_k + s_k))$.\n\nWhenever real physics delivers less than `20%` of promised improvement ($\\rho_k < \\eta_1 = 0.2$), TRMM rejects the step (red `X`), shrinks radius $\\Delta_k$, and patches $\\hat{J}$ locally with a smooth **Radial Basis Function (RBF)** residual anchored at that true solve. Simultaneously, the bottom-left bar tracks a **weighted conformal uncertainty band** $\\pm q_{\\text{CPC}}$ that widens from purple into amber as shift $\\|\\theta_k - \\theta_0\\|$ grows, flagging surrogate drift honestly. Next, you will put all four mechanisms to the test.",
+      callout: "Purple dots accept verified improvements; red X markers reject false surrogate valleys and anchor local RBF residual repairs.",
       presetPatch: {
         mode: "trmm",
         sobolevWeight: 0.45,
@@ -502,9 +502,9 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
     {
       id: "r2-lies",
       title: "Why R² = 0.99 Lies to Optimizers",
-      body: "Let us test the accuracy trap from Slide 2 directly on the 2D cost landscape. Right now, the surrogate contours are smooth and the orange surrogate arrow $-\\nabla \\hat{J}$ closely tracks the green true-physics descent arrow $-\\nabla J$, with cosine similarity near `1.0`.\n\nRemember that forward $R^2$ only averages squared value errors, so it stays blind to tiny fast ripples $\\varepsilon \\sin(\\omega \\pi \\theta)$ whose slope error grows proportionally to frequency $\\omega$. Increase the surrogate's ripple frequency until the orange arrow twists sharply away from green true physics while forward $R^2$ still reads above `0.99`.",
+      body: "On screen right now, the 2D surrogate landscape starts with gentle low-wavenumber error (`R² > 0.99`), so the orange surrogate descent arrow $-\\nabla\\hat{J}$ closely tracks green true physics $-\\nabla J$ with cosine similarity near `1.0`.\n\nA benchmark team inspects this readout and argues that any neural surrogate holding forward $R^2 > 0.99$ across the design space must necessarily provide trustworthy descent directions for gradient-based optimization. Test their claim on the live landscape by finding a surrogate regime where forward $R^2$ remains above `0.99` even as $-\\nabla\\hat{J}$ rotates sharply away from $-\\nabla J$.",
       tryPrompt:
-        "Push the surrogate into a high-ripple regime where forward R² stays above 0.99 while the orange descent arrow twists away from the green true-physics arrow.",
+        "Falsify the high-R² sufficiency claim by finding a surrogate regime where forward R² stays above 0.99 while the orange descent arrow twists away from green true physics.",
       presetPatch: {
         mode: "naive",
         sobolevWeight: 0.0,
@@ -519,8 +519,8 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.08, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Expose gradient collapse at high ripple frequency while forward R² remains above 0.99",
-        hint: "Increase the Surrogate Ripple Freq slider toward the upper end of its range and watch the orange arrow rotate away from the green arrow.",
+        prompt: "Falsify the high-R² reliability claim by exposing severe gradient misalignment while forward R² stays above 0.99",
+        hint: "In $\\hat{J}(\\theta) = J(\\theta) + \\varepsilon\\sin(\\omega\\pi\\theta)$, which parameter multiplies straight into the derivative $\\nabla\\hat{J}$ without appreciably hurting average squared value error?",
         check: (_sim, params) => Number(params.rippleFreq ?? 2) >= 8,
         progressText: (sim, params) => {
           const freq = Number(params.rippleFreq ?? 2);
@@ -533,9 +533,9 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
           "Differentiating tiny oscillatory errors amplifies their amplitude by frequency $\\omega$, rotating descent directions without hurting $R^2$."
       },
       whyExplanation:
-        "You just exposed why value-only metrics like forward $R^2$ fool gradient-based optimizers. Raising the spatial frequency $\\omega$ of tiny neural ripples leaves average squared value error practically untouched, so $R^2$ stays above `0.99`. Taking the derivative multiplies that tiny amplitude $\\varepsilon$ by $\\omega\\pi$, swamping the true physics gradient and spinning the orange arrow off-course.",
+        "You just refuted the benchmark team's claim. Raising spatial ripple frequency $\\omega$ leaves the $L^2$ error variance $\\varepsilon^2 / 2$ virtually unchanged so forward $R^2$ stays above `0.99`, yet differentiation multiplies amplitude $\\varepsilon$ by wavenumber $\\omega\\pi$, lifting derivative error energy by $\\omega^2\\pi^2$. Once $\\varepsilon\\omega\\pi$ rivals $\\|\\nabla J\\|$, the surrogate arrow spins sideways or even uphill; the engineering lesson is that value-only test metrics never certify a surrogate for inverse design.",
       takeaway:
-        "High-frequency surrogate ripples preserve R² above 0.99 while rotating input gradients far away from true physics descent.",
+        "Forward R² measures only L² value error and stays blind to high-frequency ripples whose Jacobian errors grow linearly with wavenumber ω.",
       formalization: {
         label: "Jacobian Error Amplification",
         formula:
@@ -552,8 +552,8 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
           id: "bridge-landscape-to-airfoil",
           kicker: "Concept Bridge",
           title: "Connecting Design Coordinates to a Live Airfoil Shape",
-          body: "In Step 1, you watched high-frequency ripples spin the orange surrogate gradient arrow on the 2D parameter map. Now the left panel reveals the physical airplane wing controlled by those exact two coordinates $\\theta = (\\theta_1, \\theta_2)$. Each coordinate scales a smooth **Hicks-Henne bump function** $b_k(x)$, a bell-shaped curve along the wing chord that smoothly adjusts mid-wing thickness while keeping the leading nose and trailing tail pinned.\n\nWhy is this geometry connection so important? When an unconstrained optimizer trusts a corrugated surrogate Jacobian, it does not merely pick a slightly suboptimal number; it actively sculpts fake high-frequency waves into the wing skin, turning the profile red and wavy. Next, drag $\\theta_k$ across the landscape to see where those adversarial corrugations strike hardest.",
-          callout: "The dashed green outline marks the target optimal wing $\\theta^*$; the solid blue or red outline shows your live surrogate-driven shape.",
+          body: "Step 1 exposed how high-wavenumber surrogate ripples rotate descent arrows on the abstract $(\\theta_1, \\theta_2)$ cost map. Now the left panel reveals the physical airplane wing controlled by those exact two coordinates via smooth **Hicks-Henne bump functions** $b_k(x) = [\\sin(\\pi x^{\\ln(0.5)/\\ln x_k})]^w$, which adjust mid-chord thickness around peak $x_k \\in (0, 1)$ while pinning the nose ($x = 0$) and tail ($x = 1$).\n\nLinking parameter space to physical geometry lets us see what happens to an actual wing when an unconstrained optimizer trusts a noisy neural Jacobian. Next, you will explore design coordinates across this corrugated landscape to diagnose how gradient misalignment translates into physical shape failure.",
+          callout: "The dashed green outline marks the target optimal wing $\\theta^*$; the solid outline shows your live surrogate-driven shape.",
           presetPatch: {
             mode: "naive",
             sobolevWeight: 0.0,
@@ -567,9 +567,9 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "On screen right now, the surrogate carries rapid ripples across the $(\\theta_1, \\theta_2)$ landscape while the left panel displays the resulting airfoil profile built from two Hicks-Henne bumps. Notice how the orange surrogate arrow points sharply away from the green true-physics arrow across much of the map, turning the airfoil red and corrugated.\n\nRemember to separate physical cause from neural artifact: real air does not want a wavy wing, because wavy skins trigger boundary-layer separation and high drag. The waves appear purely because the optimizer exploits blind-spot ripples in $\\hat{J}(\\theta)$. Drag the purple handle $\\theta_k$ around the landscape to observe where $\\cos(\\nabla J, \\nabla \\hat{J})$ collapses or flips negative, then answer the Concept Check.",
+      body: "On screen right now, the surrogate carries high-frequency ripples while the left panel renders the wing built from our two Hicks-Henne parameters $\\theta_k$. Notice that the airfoil turns red and corrugated where the orange surrogate arrow diverges from green true physics.\n\nA newcomer sees those wavy corrugations and wonders whether the optimizer discovered a clever golf-ball-like drag-reduction effect in real airflow, or whether the waves are purely a neural blind-spot artifact. Drag handle $\\theta_k$ across different regions of the contour map to see where $\\cos(\\nabla J, \\nabla\\hat{J})$ collapses or turns negative, then diagnose the failure in the Concept Check.",
       tryPrompt:
-        "Drag the design handle across the contour map to find regions where gradient alignment breaks down and corrugates the airfoil, then answer the Concept Check.",
+        "Explore design handle θ_k across the contour landscape to locate regions where gradient alignment flips negative and corrugates the wing, then answer the Concept Check.",
       presetPatch: {
         mode: "naive",
         sobolevWeight: 0.0,
@@ -585,22 +585,22 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       microCheck: {
         question:
-          "A neural drag surrogate scores forward $R^2 = 0.995$ on held-out airfoils, yet gradient-based shape optimization turns smooth wings into corrugated wavy shapes. What causes this failure?",
+          "At a candidate wing $\\theta_k$ where forward surrogate $R^2 = 0.995$, an optimizer records $\\cos(\\nabla J, \\nabla\\hat{J}) = -0.35$ and sculpts wavy surface ripples. A teammate claims that because $R^2 = 0.995$, true aerodynamic drag $J(\\theta)$ must still be decreasing along $-\\nabla\\hat{J}$. What is the flaw in their claim?",
         options: [
-          "Forward $R^2$ measures only average value error, whereas tiny oscillatory ripples of amplitude $\\varepsilon$ create slope errors of order $\\varepsilon\\omega$ that misdirect descent into fake surrogate valleys.",
-          "Gradient descent cannot optimize smooth two-dimensional convex landscapes without second-order Hessians.",
-          "A score of $R^2 = 0.995$ means the training set contained only flat plates with zero thickness.",
-          "Hicks-Henne bump functions always create discontinuous jagged steps at the leading and trailing edges."
+          "Negative gradient cosine means $-\\nabla\\hat{J}$ points at an obtuse angle to $-\\nabla J$, so descending the surrogate's $\\varepsilon\\omega\\pi$ ripple valleys actually climbs uphill on true drag $J(\\theta)$ while creating unphysical surface waves.",
+          "Forward $R^2 = 0.995$ guarantees true drag decreases, and the waves arise only because Hicks-Henne bumps are discontinuous at the nose.",
+          "Cosine similarity of $-0.35$ merely means the optimizer stepped `35%` slower toward the true optimum $\\theta^*$.",
+          "Negative cosine similarity occurs only when the true physics landscape $J(\\theta)$ is non-differentiable."
         ],
         correctIndex: 0,
-        hint: "Apply the chain rule to a tiny oscillatory error $\\varepsilon \\sin(\\omega\\pi\\theta)$ and compare its value size against its slope size.",
+        hint: "What is the sign of the directional derivative $\\nabla J \\cdot (-\\nabla\\hat{J})$ when $\\cos(\\nabla J, \\nabla\\hat{J}) = -0.35 < 0$?",
         explanation:
-          "Value norms ($L^2$ and $R^2$) stay blind to rapid small-amplitude oscillations. Differentiating $\\varepsilon \\sin(\\omega\\pi\\theta)$ multiplies the error amplitude by $\\omega\\pi$, allowing surrogate blind spots to dominate the descent direction and sculpt corrugated adversarial wings."
+          "For a small step $\\theta_{k+1} = \\theta_k - \\alpha\\nabla\\hat{J}$, the first-order change in true drag is $\\Delta J \\approx -\\alpha \\nabla J \\cdot \\nabla\\hat{J} = -\\alpha\\|\\nabla J\\|\\|\\nabla\\hat{J}\\|\\cos(\\nabla J, \\nabla\\hat{J})$. When the cosine is negative, $\\Delta J > 0$: the optimizer actively increases real aerodynamic drag while chasing fake surrogate valleys."
       },
       whyExplanation:
-        "You just linked abstract Jacobian noise to physical adversarial geometry. Wherever high-frequency ripples rotate the surrogate gradient away from true physics, gradient descent happily chases spurious surrogate valleys and excites wavy wing corrugations instead of converging toward the smooth green optimal wing $\\theta^*$.",
+        "You just linked negative Jacobian cosine similarity to physical adversarial geometry. Whenever $\\cos(\\nabla J, \\nabla\\hat{J}) < 0$, descending $\\hat{J}$ yields $\\Delta J > 0$ on true drag: the optimizer actively exploits high-wavenumber surrogate blind spots and pumps corrugated waves into the airfoil skin, which in real airflow cause boundary-layer separation rather than drag reduction.",
       takeaway:
-        "Unconstrained gradient descent exploits surrogate blind spots, turning smooth airfoils into jagged adversarial shapes.",
+        "When surrogate ripple slopes drive $\\cos(\\nabla J, \\nabla\\hat{J}) < 0$, unconstrained gradient descent climbs uphill on true physics drag while sculpting adversarial wing corrugations.",
       formalization: {
         label: "Hicks-Henne Bump Parameterization",
         formula:
@@ -612,9 +612,9 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
     {
       id: "sobolev-dino-gano",
       title: "Sobolev, Shape-DINO & GANO Gradient Alignment",
-      body: "Step 2 showed why training only on scalar drag values invites adversarial corrugations. Now we test the training-time cure from Slide 4: **Sobolev supervision** in the $H^1$ norm (and its infinite-dimensional operator extensions in **Shape-DINO** and **GANO**), which penalize mismatch between surrogate slopes $\\nabla_\\theta \\hat{J}$ and true adjoint sensitivities $\\nabla_\\theta J$ directly during training.\n\nRight now, derivative supervision is turned down to zero, so the orange contours still wobble and the orange arrow disagrees with green true physics. Increase the derivative supervision weight until the high-frequency contour ripples flatten out, the orange descent arrow snaps cleanly onto the green true-physics arrow, and the red corrugated wing smooths back into a clean blue airfoil.",
+      body: "Step 2 showed how value-only surrogates sculpt corrugated wings. Now we enter the derivative-supervised training view from Slide 4, starting at baseline zero derivative weight where orange contours still wobble and the red wing remains corrugated.\n\nA skeptic argues that matching scalar drag values tightly is already sufficient and that adding a derivative penalty cannot selectively damp high-wavenumber ripples any better than standard $L^2$ loss. Put that skepticism to the test by exploring derivative supervision until the surrogate contours smooth out, the orange descent arrow realigns with green $-\\nabla J$, and the wing recovers its smooth blue profile.",
       tryPrompt:
-        "Increase derivative supervision until the wavy orange contours flatten, gradient cosine alignment recovers, and the airfoil smooths back out.",
+        "Test the skeptic's claim by restoring strong gradient alignment between the surrogate and true physics so adversarial wing corrugations vanish.",
       presetPatch: {
         mode: "sobolev",
         sobolevWeight: 0.0,
@@ -629,8 +629,8 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Restore strong gradient alignment between the surrogate and true physics so adversarial ripples vanish",
-        hint: "Raise the Sobolev / Fréchet Loss slider steadily while watching the orange arrow snap onto the green arrow and the red wing turn smooth blue.",
+        prompt: "Restore strong gradient alignment between the surrogate and true physics so adversarial wing ripples disappear",
+        hint: "In $\\mathcal{L}_{H^1} = \\|\\hat{J} - J\\|_2^2 + \\lambda_{\\text{Sob}}\\|\\nabla_\\theta\\hat{J} - \\nabla_\\theta J\\|_2^2$, which weight directly penalizes the $\\omega^2$-amplified slope mismatch?",
         check: (_sim, params) => Number(params.sobolevWeight ?? 0) >= 0.6,
         progressText: (sim, params) => {
           const w = Number(params.sobolevWeight ?? 0);
@@ -646,9 +646,9 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
           "Penalizing Jacobian errors during training suppresses high-frequency ripples and aligns surrogate descent with true adjoints."
       },
       whyExplanation:
-        "You just cured adversarial ripples at training time using Sobolev $H^1$ supervision. Adding a penalty on $\\|\\nabla_\\theta \\hat{J} - \\nabla_\\theta J\\|_2^2$ explicitly punishes high-frequency oscillations proportional to $\\omega^2$, flattening fake valleys so the surrogate descent direction matches the true physics adjoint across the design space.",
+        "You just refuted the skeptic's claim via Sobolev $H^1$ supervision. Because the derivative residual $\\|\\nabla_\\theta\\hat{J} - \\nabla_\\theta J\\|_2^2$ weights each Fourier mode of error by $\\omega^2\\pi^2$, raising $\\lambda_{\\text{Sob}}$ selectively crushes high-frequency oscillations that $L^2$ value loss ignores, snapping $-\\nabla\\hat{J}$ onto true adjoint descent $-\\nabla J$. The practical tradeoff is dataset cost: Sobolev, Shape-DINO, and GANO training require adjoint PDE solvers (or differentiable physics backends) to supply exact derivative labels alongside scalar costs.",
       takeaway:
-        "Sobolev and Fréchet derivative supervision kills gradient ripples and aligns surrogate steps with the true PDE adjoint.",
+        "Sobolev and Fréchet derivative supervision penalizes ripple modes by ω² to align surrogate descent with true adjoints, at the cost of requiring derivative labels during training.",
       formalization: {
         label: "Sobolev H¹ & Fréchet Derivative Loss",
         formula:
@@ -665,7 +665,7 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
           id: "bridge-sobolev-to-trmm",
           kicker: "Concept Bridge",
           title: "Staying Safe When Exact Adjoint Labels Are Scarce",
-          body: "Step 3 suppressed ripples during training by supervising true adjoint derivatives. In many real engineering problems, however, exact adjoints are expensive to implement, or optimization pushes the design $\\theta_k$ far outside its training distribution where any neural surrogate loses accuracy.\n\n**Trust-Region Model Management (TRMM)** solves this at runtime by bounding every candidate step $s_k$ inside the dashed purple circle $\\|s_k\\| \\le \\Delta_k$ and verifying it against the true physics solver through ratio $\\rho_k = \\Delta J_{\\text{true}} / \\Delta \\hat{J}_{\\text{pred}}$. Whenever $\\rho_k < 0.2$, TRMM rejects the step (red `X`), shrinks $\\Delta_k$, and fits a local **Radial Basis Function (RBF)** bell-curve correction to repair $\\hat{J}$ right at that spot. At the same time, the bottom-left conformal band $\\pm q_{\\text{CPC}}$ widens automatically under out-of-distribution shift. Next, tune the trust region and watch verified steps unfold.",
+          body: "Step 3 suppressed ripples at training time using derivative labels. In real industrial solvers, exact adjoints are often unavailable, and optimization deliberately pushes $\\theta_k$ outside its training cloud where even well-trained surrogates lose fidelity.\n\n**Trust-Region Model Management (TRMM)** protects runtime optimization by confining each trial step $s_k$ inside the dashed purple circle $\\|s_k\\| \\le \\Delta_k$, verifying real drag reduction with $\\rho_k = (J(\\theta_k) - J(\\theta_k + s_k)) / (\\hat{J}(\\theta_k) - \\hat{J}(\\theta_k + s_k))$, and patching rejected moves ($\\rho_k < 0.2$) with local Gaussian RBF residuals while weighted conformal band $\\pm q_{\\text{CPC}}$ tracks OOD shift. Next, test how trust-region scale interacts with rejected steps on an imperfect surrogate.",
           callout: "Purple dots mark accepted physics wins; red X markers reject misleading steps and anchor local RBF surrogate repairs.",
           presetPatch: {
             mode: "trmm",
@@ -680,9 +680,9 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now test runtime safety with an imperfect surrogate whose derivative supervision is weak. The dashed purple circle around $\\theta_k$ shows the active trust radius $\\Delta_k$. On each iteration, TRMM steps inside that circle, evaluates true physics $J(\\theta_k + s_k)$, and checks the agreement ratio $\\rho_k$: poor steps trigger a red `X` rejection, shrink $\\Delta_k$, and add a local RBF correction that warps the orange surrogate toward reality.\n\nMeanwhile, watch the conformal uncertainty bar at the bottom of the left panel: as $\\theta_k$ moves farther from the starting distribution $\\theta_0$, weighted conformal band $\\pm q_{\\text{CPC}}$ widens and turns amber past the warning tick. Change the starting trust radius to test a tighter or wider search circle and let TRMM complete several physics-verified steps toward $\\theta^*$.",
+      body: "On screen right now, TRMM runs on an imperfect surrogate with weak derivative supervision and default starting trust circle $\\Delta_0 = 0.28$. Meanwhile, the bottom-left conformal shift bar monitors $\\pm q_{\\text{CPC}}$ as $\\theta_k$ drifts away from $\\theta_0$.\n\nAn engineer argues that with a rippled surrogate, changing the starting trust-region scale is pointless because an inaccurate model will either stall immediately or keep stepping into false valleys. Put that claim to the test by exploring a different initial trust-region scale across multiple verified iterations and observing how red rejections, radius adaptation, and local RBF patches steer $\\theta_k$ toward $\\theta^*$.",
       tryPrompt:
-        "Adjust the starting trust-region circle size and let TRMM run through several verified steps, watching red rejections trigger local RBF repairs.",
+        "Test an alternative initial trust-region scale across multiple verified TRMM iterations to evaluate whether an imperfect surrogate stalls or adapts toward θ*.",
       presetPatch: {
         mode: "trmm",
         sobolevWeight: 0.25,
@@ -698,8 +698,8 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Test a new starting trust radius and complete several TRMM physics-verified iterations",
-        hint: "Move the Initial Trust Radius slider away from its default value (either smaller or larger) and let the optimizer run for at least three steps.",
+        prompt: "Evaluate an alternative starting trust-region scale over at least three verified TRMM iterations",
+        hint: "How does changing the initial search circle $\\Delta_0$ alter the first trial step $s_k$, and what happens to $\\Delta_k$ and the local surrogate contours whenever $\\rho_k < 0.2$?",
         check: (sim, params) =>
           sim.iter >= 3 && Math.abs(Number(params.trRadius ?? 0.28) - 0.28) >= 0.02,
         progressText: (sim, params) =>
@@ -708,9 +708,9 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
           "Rejecting inaccurate surrogate steps shrinks $\\Delta_k$ and fits a local RBF residual so the next step tracks true $J(\\theta)$."
       },
       whyExplanation:
-        "You just watched TRMM guarantee safe progress despite an imperfect surrogate. Checking every proposed step against the true physics ratio $\\rho_k$ blocks misleading moves from being accepted, while shrinking $\\Delta_k$ and anchoring local RBF residual patches repairs the surrogate around rejected points so subsequent steps converge reliably toward $\\theta^*$.",
+        "You just saw why TRMM neither stalls permanently nor chases false valleys on an imperfect surrogate. Whenever a trial move inside $\\Delta_k$ fails physics verification ($\\rho_k < 0.2$), TRMM rejects the step, contracts $\\Delta_k$, and recycles that true solve into a local Gaussian RBF residual patch so the surrogate matches reality at the rejected point. Meanwhile, $\\pm q_{\\text{CPC}}$ widens honestly as shift $\\|\\theta_k - \\theta_0\\|$ grows; the engineering tradeoff is paying one true-solver verification per outer step in exchange for provable first-order convergence.",
       takeaway:
-        "Trust-region verification plus local RBF residual corrections guarantee convergence even under imperfect surrogates.",
+        "TRMM combines physics-verified acceptance ratios, adaptive trust radii, and local RBF repairs to guarantee safe convergence at the cost of one true solve per outer step.",
       formalization: {
         label: "Trust-Region Ratio & Conformal Shift",
         formula:
@@ -723,95 +723,95 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
   masteryQuiz: [
     {
       id: "lab22-q1-omega-amplification",
-      title: "Why High-Frequency Ripples Break Gradients",
+      title: "Spectral Scaling of Surrogate Jacobian Error",
       question:
-        "A surrogate adds a small sinusoidal error $\\varepsilon \\sin(\\omega\\pi\\theta)$ with amplitude $\\varepsilon = 0.02$, leaving forward $R^2$ nearly unchanged. If spatial frequency $\\omega$ doubles from $4$ to $8$, what happens to the peak gradient error $\\|\\nabla\\hat{J} - \\nabla J\\|$?",
+        "A surrogate carries error $e(\\theta) = \\varepsilon \\sin(\\omega\\pi\\theta)$ with fixed amplitude $\\varepsilon = 0.02$. If spatial wavenumber $\\omega$ triples from $3$ to $9$, how do the mean-squared value error $\\|e\\|_{L^2}^2$ and the mean-squared gradient error $\\|\\nabla e\\|_{L^2}^2$ each change?",
       options: [
-        "It shrinks in half because rapid oscillations cancel out over each parameter step.",
-        "It doubles as well, because differentiating $\\sin(\\omega\\pi\\theta)$ multiplies amplitude $\\varepsilon$ by frequency $\\omega\\pi$.",
-        "It stays fixed at $0.02$ because the maximum height of the sine wave never changed.",
-        "It drops straight to zero everywhere inside the trust region."
+        "Both value error and gradient error increase by a factor of `9x`.",
+        "Value error stays unchanged at $\\varepsilon^2 / 2$, whereas gradient error multiplies by `9x` because $\\|\\nabla e\\|_{L^2}^2 \\propto \\omega^2 \\varepsilon^2$.",
+        "Value error shrinks by `3x` while gradient error increases by `3x`.",
+        "Both stay unchanged because the peak amplitude $\\varepsilon = 0.02$ never changed."
       ],
       correctIndex: 1,
-      hint: "Differentiate $\\varepsilon \\sin(\\omega\\pi\\theta)$ with respect to $\\theta$ using the chain rule.",
+      hint: "Compute $\\frac{d}{d\\theta}[\\varepsilon\\sin(\\omega\\pi\\theta)]$ and then square both the value error and the slope error: what power of $\\omega$ appears in each?",
       explanation:
-        "By the chain rule, $\\frac{d}{d\\theta}[\\varepsilon\\sin(\\omega\\pi\\theta)] = \\varepsilon\\omega\\pi\\cos(\\omega\\pi\\theta)$. Doubling frequency $\\omega$ doubles the slope error even when value error remains tiny, explaining why high-$R^2$ surrogates still produce corrupted gradients.",
+        "Averaged over full periods, $\\langle e^2 \\rangle = \\varepsilon^2 / 2$ is completely independent of $\\omega$, keeping forward $R^2$ unchanged. Differentiating gives $\\nabla e = \\varepsilon\\omega\\pi\\cos(\\omega\\pi\\theta)$, whose squared error scales as $\\omega^2$: tripling $\\omega$ multiplies $\\|\\nabla e\\|_{L^2}^2$ by $3^2 = 9$.",
       presetPatch: { mode: "naive", sobolevWeight: 0.0, rippleFreq: 8, trRadius: 0.22 },
       visibleLayers: ["landscape", "airfoil"],
       hudIndices: [0, 1]
     },
     {
       id: "lab22-q2-cosine-sign",
-      title: "Reading Gradient Cosine Similarity",
+      title: "First-Order Drag Change Under Negative Cosine",
       question:
-        "During airfoil shape optimization, you inspect the HUD and see $\\cos(\\nabla J, \\nabla \\hat{J}) = -0.40$. What is a small step along the surrogate descent arrow $-\\nabla\\hat{J}$ physically doing?",
+        "At airfoil design $\\theta_k$, true gradient magnitude is $\\|\\nabla J\\| = 1.0$, surrogate gradient magnitude is $\\|\\nabla\\hat{J}\\| = 1.0$, and $\\cos(\\nabla J, \\nabla\\hat{J}) = -0.40$. For a small unconstrained descent step $\\theta_{k+1} = \\theta_k - \\alpha\\nabla\\hat{J}$ with $\\alpha = 0.05$, what happens to true drag $J$ and surrogate drag $\\hat{J}$?",
       options: [
-        "Moving cleanly along the steepest true-physics descent path toward $\\theta^*$.",
-        "Gliding tangent to a constant-drag contour with zero change in true drag.",
-        "Stepping partially uphill against true physics, actively increasing real aerodynamic drag while the surrogate thinks drag fell.",
-        "Triggering Sobolev $H^1$ regularization automatically on the next iteration."
+        "Both true drag $J$ and surrogate drag $\\hat{J}$ decrease by approximately $0.05$.",
+        "True drag $J$ stays unchanged because the step is orthogonal to the drag contours.",
+        "Surrogate drag $\\hat{J}$ drops by roughly $0.05$, while true drag $J$ increases by roughly $+0.02$ (stepping uphill against real physics).",
+        "Surrogate drag $\\hat{J}$ rises by $+0.05$, while true drag $J$ drops by $-0.02$."
       ],
       correctIndex: 2,
-      hint: "Recall what a negative dot product means for the angle between two vectors: is it acute, right, or obtuse ($> 90^\\circ$)?",
+      hint: "Evaluate the two first-order expansions $\\Delta\\hat{J} \\approx -\\alpha\\|\\nabla\\hat{J}\\|^2$ and $\\Delta J \\approx -\\alpha \\nabla J \\cdot \\nabla\\hat{J}$ using $\\cos(\\nabla J, \\nabla\\hat{J}) = -0.40$?",
       explanation:
-        "A negative cosine similarity means the surrogate gradient forms an obtuse angle ($> 90^\\circ$) with the true gradient. Following $-\\nabla\\hat{J}$ moves uphill on true drag $J(\\theta)$ while exploiting a fake downward dip in $\\hat{J}(\\theta)$.",
+        "Stepping along $-\\nabla\\hat{J}$ always decreases the surrogate ($\\Delta\\hat{J} \\approx -0.05 \\times 1^2 = -0.05$). On true physics, $\\Delta J \\approx -0.05 \\times (1)(1)(-0.40) = +0.02 > 0$, meaning the optimizer climbs uphill on real drag while believing it improved.",
       presetPatch: { mode: "naive", sobolevWeight: 0.0, rippleFreq: 10, trRadius: 0.22 },
       visibleLayers: ["landscape", "airfoil"],
       hudIndices: [1, 2, 3]
     },
     {
       id: "lab22-q3-sobolev-loss",
-      title: "What Sobolev H¹ Training Supervises",
+      title: "Adjoint Scaling vs Finite Differences for Sobolev Labels",
       question:
-        "What extra physical supervision does Sobolev $H^1$ training (and Fréchet operator training in Shape-DINO and GANO) add beyond ordinary mean-squared error on drag values?",
+        "An aerospace team parameterizes a 3D wing with $D = 200$ shape variables and wants exact gradient labels $\\nabla_\\theta J$ to train a Sobolev/Shape-DINO surrogate. A colleague argues that generating derivative labels must cost `201` CFD solves per training wing. What is wrong with their cost estimate?",
       options: [
-        "A penalty forcing the predicted drag to stay constant across all airfoil shapes.",
-        "Random Gaussian blur added to the Hicks-Henne control points during inference.",
-        "A hard stop halting gradient descent before the trust radius shrinks.",
-        "Direct supervision on input or shape derivatives, matching surrogate slopes $\\nabla_\\theta\\hat{J}$ against true adjoint sensitivities $\\nabla_\\theta J$."
+        "Sobolev training requires only `2` finite-difference perturbations regardless of dimension $D$.",
+        "Sobolev training computes true labels $\\nabla_\\theta J$ by differentiating the neural surrogate itself with zero CFD solves.",
+        "Forward $R^2$ automatically supplies exact input gradients once $D > 100$.",
+        "Solving one linear adjoint PDE per wing returns the entire $200$-component gradient $\\nabla_\\theta J$ at cost independent of $D$, roughly `1x` to `2x` a forward CFD solve instead of `201x`."
       ],
       correctIndex: 3,
-      hint: "Look at the second term $\\lambda_{\\text{Sob}} \\|\\nabla_\\theta\\hat{J} - \\nabla_\\theta J\\|_2^2$ added to the standard value loss.",
+      hint: "In $\\nabla_\\theta J = \\partial J/\\partial\\theta - \\psi^T (\\partial R/\\partial\\theta)$, how many times must the linear adjoint system for $\\psi$ be solved for a single scalar objective $J$?",
       explanation:
-        "Penalizing derivative mismatch suppresses high-frequency ripple modes directly in proportion to $\\omega^2$, aligning surrogate slopes with exact PDE adjoints and keeping inverse-designed wings smooth.",
+        "Finite differences scale as $D + 1 = 201$ solves per wing, which is intractable in high dimensions. The adjoint method solves a single linear system $(\\partial R/\\partial u)^T \\psi = (\\partial J/\\partial u)^T$ for one scalar cost $J$, yielding all $D$ shape sensitivities in $O(1)$ PDE solves.",
       presetPatch: { mode: "sobolev", sobolevWeight: 0.9, rippleFreq: 8, trRadius: 0.22 },
       visibleLayers: ["landscape", "airfoil"],
       hudIndices: [0, 1]
     },
     {
       id: "lab22-q4-trmm-rho",
-      title: "TRMM Acceptance Ratio ρ_k",
+      title: "Evaluating TRMM Agreement Ratio ρ_k",
       question:
-        "In Trust-Region Model Management, a candidate move $s_k$ yields agreement ratio $\\rho_k = (J(\\theta_k) - J(\\theta_k + s_k)) / (\\hat{J}(\\theta_k) - \\hat{J}(\\theta_k + s_k)) = 0.05 < 0.2$. What does TRMM do next?",
+        "During TRMM optimization, the surrogate predicts drag will fall from $\\hat{J}(\\theta_k) = 0.80$ to $\\hat{J}(\\theta_k + s_k) = 0.60$, while the true CFD solver reports $J(\\theta_k) = 0.80$ and $J(\\theta_k + s_k) = 0.78$. With acceptance threshold $\\eta_1 = 0.2$, what is $\\rho_k$ and how does TRMM respond?",
       options: [
-        "It rejects the step, shrinks the trust radius $\\Delta_k$, and adds a local RBF residual patch at $\\theta_k + s_k$ to repair the surrogate.",
-        "It accepts the step and doubles $\\Delta_k$ because the surrogate predicted a large drop.",
-        "It disables true physics verification permanently and switches to naive surrogate descent.",
-        "It replaces the true solver evaluation with the surrogate prediction $\\hat{J}(\\theta_k + s_k)$."
+        "$\\rho_k = 0.02 / 0.20 = 0.10 < 0.2$, so TRMM rejects the step, contracts $\\Delta_k$, and anchors a local RBF residual correction at $\\theta_k + s_k$ so that true CFD evaluation is not wasted.",
+        "$\\rho_k = 0.10 > 0$, so TRMM accepts the step and expands $\\Delta_k$ because true drag still decreased slightly.",
+        "$\\rho_k = 0.20 / 0.02 = 10.0$, so TRMM doubles $\\Delta_k$ immediately.",
+        "$\\rho_k = 0.10 < 0.2$, so TRMM discards the true CFD solve completely and takes the exact same step again."
       ],
       correctIndex: 0,
-      hint: "A tiny or negative $\\rho_k$ means real physics delivered less than $20\\%$ of the surrogate's promised improvement.",
+      hint: "Compute the ratio of actual reduction $J(\\theta_k) - J(\\theta_k + s_k)$ to predicted reduction $\\hat{J}(\\theta_k) - \\hat{J}(\\theta_k + s_k)$ and compare against $\\eta_1 = 0.2$?",
       explanation:
-        "When $\\rho_k < \\eta_1 = 0.2$, the surrogate is untrustworthy at that step scale. TRMM rejects the candidate move, contracts $\\Delta_k$ toward safer ground, and uses the already-computed true physics value to fit a local RBF correction.",
+        "Actual reduction is $0.80 - 0.78 = 0.02$ against predicted reduction $0.80 - 0.60 = 0.20$, giving $\\rho_k = 0.10 < 0.2$. Because the surrogate overstated gain by `10x`, TRMM rejects the move, shrinks $\\Delta_k$, and incorporates $J(\\theta_k + s_k) = 0.78$ into a local Gaussian RBF residual patch.",
       presetPatch: { mode: "trmm", sobolevWeight: 0.35, rippleFreq: 8, trRadius: 0.24 },
       visibleLayers: ["landscape", "airfoil", "trmm"],
       hudIndices: [1, 2]
     },
     {
       id: "lab22-q5-conformal-ood",
-      title: "Role of Conformal Band Under Design Shift",
+      title: "Why Standard Conformal Calibration Fails Under Optimization Drift",
       question:
-        "Why does TRMM pair its trust region with a weighted conformal uncertainty band ($\\pm q_{\\text{CPC}}$) during closed-loop inverse shape optimization?",
+        "Why does TRMM pair its trust region with **weighted** conformal bounds ($\\pm q_{\\text{CPC}}$) rather than standard unweighted split conformal calibration during closed-loop inverse design?",
       options: [
-        "To eliminate all wind-tunnel or high-fidelity CFD verification runs permanently.",
-        "Because optimization deliberately steers $\\theta_k$ into novel out-of-distribution shapes, so $\\pm q_{\\text{CPC}}$ widens honest error bounds dynamically as covariate shift grows.",
-        "To force forward $R^2$ to equal $1.000$ across every unexplored wing geometry.",
-        "To constrain Hicks-Henne bumps to symmetric flat plates with zero camber."
+        "Standard split conformal bounds cannot be evaluated on two-dimensional parameter spaces.",
+        "Inverse optimization deliberately pushes $\\theta_k$ away from the training distribution, violating exchangeability; density-ratio reweighting widens $\\pm q_{\\text{CPC}}$ dynamically as shift $\\|\\theta_k - \\theta_0\\|$ grows.",
+        "Weighted conformal calibration guarantees forward $R^2$ stays above `0.999` even outside the training domain.",
+        "Standard split conformal bounds shrink to zero whenever true physics verification is enabled."
       ],
       correctIndex: 1,
-      hint: "Think about what happens to the distance $\\|\\theta_k - \\theta_0\\|$ between the evolving optimal shape and the original training dataset.",
+      hint: "What statistical assumption between calibration and test points is broken as soon as an optimizer actively searches for novel low-drag shapes away from $\\theta_0$?",
       explanation:
-        "Inverse design actively seeks extreme high-performance shapes outside the training cloud. Weighted conformal calibration reweights calibration residuals under covariate shift and widens $\\pm q_{\\text{CPC}}$ automatically to signal growing surrogate uncertainty.",
+        "Standard split conformal prediction guarantees coverage only when test and calibration points are exchangeable. Because inverse optimization actively steers $\\theta_k$ into novel out-of-distribution shapes, weighted conformal prediction reweights calibration residuals under covariate shift so $\\pm q_{\\text{CPC}}$ widens honestly as shift increases.",
       presetPatch: { mode: "trmm", sobolevWeight: 0.45, rippleFreq: 8, trRadius: 0.24 },
       visibleLayers: ["landscape", "airfoil", "trmm"],
       hudIndices: [2, 3]
@@ -821,111 +821,111 @@ export const lab22AdversarialJacobians: LabDefinition<JacobianOptSim> = {
     {
       id: "dd-22-intro-1",
       slideId: "intro-1-surrogate-airfoil",
-      title: "Surrogate-Assisted Aerodynamic Inverse Design & Adjoints",
+      title: "PDE-Constrained Inverse Design & First-Order Consistency Requirements",
       category: "systems",
-      formula: "\\theta^* = \\arg\\min_{\\theta \\in \\Theta} J(\\theta), \\qquad \\theta_{k+1} = \\theta_k - \\alpha \\nabla_\\theta \\hat{J}(\\theta_k)",
+      formula: "\\theta^* = \\arg\\min_{\\theta \\in \\Theta} J(u(\\theta), \\theta) \\quad \\text{s.t.} \\quad R(u(\\theta), \\theta) = 0",
       markdown:
-        "In PDE-constrained aerodynamic shape optimization, evaluating drag $J(\\theta)$ requires solving the Navier-Stokes equations on a deformed mesh. Neural surrogates $\\hat{J}(\\theta)$ accelerate forward evaluation by orders of magnitude, enabling rapid gradient-based optimization via automatic differentiation. However, the ultimate goal of inverse design is not low forward test loss on fixed datasets, but trustworthy optimization trajectories toward true optima $\\theta^*$ [@giles2000; @alexandrov1998].",
+        "In PDE-constrained aerodynamic shape optimization, evaluating drag $J(u(\\theta), \\theta)$ requires solving a nonlinear state equation $R(u, \\theta) = 0$ (such as RANS Navier-Stokes) on a morphed mesh [@giles2000]. Replacing $J$ with an autodiff neural surrogate $\\hat{J}(\\theta)$ cuts evaluation latency from hours to milliseconds, yet classical surrogate-optimization theory [@alexandrov1998] proves that converging to a true Karush-Kuhn-Tucker stationary point of $J$ requires **first-order consistency** ($\\hat{J}(\\theta_k) = J(\\theta_k)$ and $\\nabla\\hat{J}(\\theta_k) = \\nabla J(\\theta_k)$), not merely low average $L^2$ test error.",
       citations: ["giles2000", "alexandrov1998"]
     },
     {
       id: "dd-22-intro-2",
       slideId: "intro-2-r2-trap",
-      title: "Derivation: Spectral Amplification of Surrogate Jacobian Error",
+      title: "Spectral Amplification: Unboundedness of the Differentiation Operator in L²",
       category: "theory",
-      formula: "\\hat{J}(\\theta) = J(\\theta) + \\varepsilon\\sin(\\omega\\pi\\theta) \\implies \\nabla\\hat{J}(\\theta) = \\nabla J(\\theta) + \\varepsilon\\omega\\pi\\cos(\\omega\\pi\\theta)",
+      formula: "\\hat{J}(\\theta) = J(\\theta) + \\varepsilon\\sin(\\omega\\pi\\theta) \\implies \\frac{\\|\\nabla(\\hat{J} - J)\\|_{L^2}}{\\|\\hat{J} - J\\|_{L^2}} = \\omega\\pi \\xrightarrow{\\omega \\to \\infty} \\infty",
       markdown:
-        "Under the standard $L^2$ norm (and hence $R^2$), a high-frequency residual $\\varepsilon\\sin(\\omega\\pi\\theta)$ contributes only $O(\\varepsilon^2)$ to mean squared error regardless of $\\omega$. Taking the spatial gradient multiplies the error by wavenumber $\\omega\\pi$, lifting the $H^1$ semi-norm error by $\\omega^2$. Thus $\\varepsilon = 0.03$ with $\\omega = 8$ maintains $R^2 > 0.99$ while producing gradient errors $\\varepsilon\\omega\\pi \\approx 0.75$ that exceed $\\|\\nabla J\\|$ near the optimum [@czarnecki2017].",
+        "In functional analysis, differentiation $\\nabla : L^2 \\to L^2$ is an unbounded linear operator: arbitrarily small $L^2$ perturbations can produce arbitrarily large gradient perturbations [@czarnecki2017]. For residual $e(\\theta) = \\varepsilon\\sin(\\omega\\pi\\theta)$, the $L^2$ norm stays fixed at $\\varepsilon/\\sqrt{2}$ (leaving $R^2 > 0.99$ when $\\varepsilon = 0.03$), while the $H^1$ semi-norm scales linearly as $\\omega\\pi\\varepsilon/\\sqrt{2}$. At $\\omega = 8$, peak slope error $\\varepsilon\\omega\\pi \\approx 0.75$ swamps $\\|\\nabla J\\|$ near the optimum, explaining why neural networks with low $L^2$ error still fail under input differentiation.",
       citations: ["czarnecki2017"]
     },
     {
       id: "dd-22-intro-3",
       slideId: "intro-3-arrows",
-      title: "Adversarial Examples in Continuous Engineering Design Spaces",
+      title: "Adversarial Geometry as Input-Space Optimization Against Surrogate Blind Spots",
       category: "architecture",
-      formula: "\\cos(\\nabla J, \\nabla\\hat{J}) = \\frac{\\nabla J \\cdot \\nabla\\hat{J}}{\\|\\nabla J\\|\\,\\|\\nabla\\hat{J}\\|} < 0 \\implies J(\\theta_k - \\eta\\nabla\\hat{J}) > J(\\theta_k)",
+      formula: "\\Delta J = J(\\theta_k - \\alpha\\nabla\\hat{J}) - J(\\theta_k) = -\\alpha\\|\\nabla J\\|\\,\\|\\nabla\\hat{J}\\|\\cos(\\nabla J, \\nabla\\hat{J}) + O(\\alpha^2)",
       markdown:
-        "Differentiating through an unregularized neural surrogate mirrors adversarial example generation in computer vision: the optimizer deliberately perturbs inputs along high-frequency directions where the neural model underestimates cost. Whenever $\\cos(\\nabla J, \\nabla\\hat{J}) < 0$, descending $\\hat{J}$ strictly ascends true physics drag $J$, exciting spurious high-frequency surface modes that cause real boundary-layer stall [@czarnecki2017; @shapedino2026].",
+        "Optimizing a continuous design $\\theta$ directly against an unregularized neural surrogate is mathematically identical to generating adversarial examples in computer vision: gradient descent actively seeks high-wavenumber directions where $\\hat{J}(\\theta)$ underestimates true physics cost [@czarnecki2017; @shapedino2026]. Whenever $\\cos(\\nabla J, \\nabla\\hat{J}) < 0$, the first-order Taylor term flips strictly positive ($\\Delta J > 0$), so every step that lowers surrogate loss climbs uphill on real aerodynamic drag while exciting unmanufacturable surface corrugations.",
       citations: ["czarnecki2017", "shapedino2026"]
     },
     {
       id: "dd-22-intro-4",
       slideId: "intro-4-sobolev",
-      title: "Sobolev Training, Shape-DINO & GANO Fréchet Derivatives",
+      title: "Sobolev H¹ Norms, Shape-DINO & Hilbert-Schmidt Fréchet Operator Losses",
       category: "architecture",
-      formula: "\\mathcal{L}_{H^1} = \\|\\hat{J}(\\theta) - J(\\theta)\\|_2^2 + \\lambda_{\\text{Sob}}\\|\\nabla_\\theta\\hat{J}(\\theta) - \\nabla_\\theta J(\\theta)\\|_2^2",
+      formula: "\\mathcal{L}_{H^1} = \\|\\hat{J} - J\\|_{L^2}^2 + \\lambda_{\\text{Sob}}\\|\\nabla_\\theta\\hat{J} - \\nabla_\\theta J\\|_{L^2}^2, \\qquad \\|D\\mathcal{G}_\\theta - D\\mathcal{G}\\|_{\\text{HS}}^2 = \\sum_{m=1}^r \\|(D\\mathcal{G}_\\theta - D\\mathcal{G})v_m\\|^2",
       markdown:
-        "Sobolev training [@czarnecki2017] supervises both function values and input Jacobians using exact adjoint sensitivities [@giles2000]. Extending this to infinite-dimensional function spaces, Shape-DINO [@shapedino2026] pairs self-supervised 3D/B-Rep shape latents with derivative-informed neural operator losses, while GANO [@gano2026] supervises Fréchet shape derivatives directly so neural operators remain smooth and physically faithful across morphing geometries.",
+        "Sobolev training [@czarnecki2017] supervises exact input Jacobians supplied by adjoint PDE solvers [@giles2000], penalizing Fourier error modes by $1 + \\lambda_{\\text{Sob}}\\omega^2\\pi^2$. Scaling to high-dimensional 3D meshes and B-Rep deformations makes forming full dense Jacobians prohibitive; Shape-DINO [@shapedino2026] and GANO [@gano2026] therefore project the infinite-dimensional Fréchet shape derivative $D\\mathcal{G}$ onto leading reduced-basis or eigen-deformation modes $v_m$ and match them in the Hilbert-Schmidt norm, cutting shape-gradient error dramatically while keeping training memory tractable.",
       citations: ["czarnecki2017", "giles2000", "shapedino2026", "gano2026"]
     },
     {
       id: "dd-22-intro-5",
       slideId: "intro-5-trmm-cpc",
-      title: "Trust-Region Model Management & Weighted Conformal Shift",
+      title: "Global Convergence of TRMM & Likelihood-Weighted Conformal Coverage",
       category: "systems",
       formula: "\\rho_k = \\frac{J(\\theta_k) - J(\\theta_k + s_k)}{\\hat{J}(\\theta_k) - \\hat{J}(\\theta_k + s_k)}, \\qquad \\Delta_{k+1} = \\begin{cases} \\gamma_{\\text{dec}} \\Delta_k & \\rho_k < \\eta_1 \\\\ \\gamma_{\\text{inc}} \\Delta_k & \\rho_k > \\eta_2 \\end{cases}",
       markdown:
-        "TRMM [@alexandrov1998] proves first-order global convergence to the true PDE optimum using approximate surrogates, provided the surrogate matches value and gradient locally (first-order consistency) or is corrected when $\\rho_k < \\eta_1$. Because optimization drives $\\theta_k$ out of distribution, weighted conformal prediction [@tibshirani2019] and Conformal Policy Control [@prinster2026cpc] reweight calibration residuals by density ratios to maintain valid finite-sample coverage under covariate shift.",
+        "Alexandrov's Trust-Region Model Management theorem [@alexandrov1998] guarantees global convergence ($\\liminf_k \\|\\nabla J(\\theta_k)\\| = 0$) with an approximate surrogate provided each step satisfies a Cauchy fraction of predicted decrease and the model is restored to first-order consistency whenever $\\rho_k < \\eta_1$. Because optimization trajectories violate i.i.d. exchangeability, pairing TRMM with weighted conformal calibration [@tibshirani2019] and Conformal Policy Control [@prinster2026cpc] reweights residuals by covariate-shift density ratios so uncertainty bounds widen honestly before surrogate extrapolation causes unsafe steps.",
       citations: ["alexandrov1998", "tibshirani2019", "prinster2026cpc"]
     },
     {
       id: "dd-22-step-1",
       slideId: "r2-lies",
-      title: "Why L² Benchmarks Are Blind to Sobolev H¹ Norm Explosions",
+      title: "Sobolev H¹ Energy Decomposition & Pre-Deployment Gradient Audits",
       category: "theory",
       formula: "\\|e\\|_{H^1}^2 = \\|e\\|_{L^2}^2 + \\|\\nabla e\\|_{L^2}^2 = \\frac{\\varepsilon^2}{2}\\big(1 + \\omega^2\\pi^2\\big)",
       markdown:
-        "Evaluating the $H^1$ Sobolev norm of a sinusoidal surrogate error $e(\\theta) = \\varepsilon\\sin(\\omega\\pi\\theta)$ exposes why $R^2$ fails as an optimization readiness metric: the $L^2$ term stays fixed at $\\varepsilon^2/2$, while the derivative energy $\\|\\nabla e\\|_{L^2}^2$ scales quadratically as $\\omega^2\\pi^2\\varepsilon^2/2$. Measuring gradient cosine similarity or relative Jacobian error on a held-out adjoint test set is therefore essential before deploying any surrogate inside an inverse-design loop [@czarnecki2017].",
+        "Decomposing the squared $H^1$ Sobolev norm of $e(\\theta) = \\varepsilon\\sin(\\omega\\pi\\theta)$ shows why $R^2$ is structurally blind to inverse-design failure: the value energy stays fixed at $\\varepsilon^2/2$ while derivative energy scales as $\\omega^2\\pi^2\\varepsilon^2/2$. In production Physical AI pipelines, auditing held-out gradient cosine similarity $\\cos(\\nabla J, \\nabla\\hat{J})$ and relative Jacobian Frobenius error against a small set of adjoint solves catches ripple pathologies before expensive closed-loop optimization ever launches [@czarnecki2017].",
       citations: ["czarnecki2017"]
     },
     {
       id: "dd-22-bridge-2",
       slideId: "bridge-landscape-to-airfoil",
-      title: "Hicks-Henne Bump Functions & Boundary-Pinning Constraints",
+      title: "Hicks-Henne Basis Conditioning & Physical Boundary-Layer Sensitivity",
       category: "theory",
-      formula: "y(x) = y_{\\text{base}}(x) + \\sum_{k=1}^m \\theta_k \\left[\\sin\\!\\left(\\pi x^{\\ln(0.5)/\\ln x_k}\\right)\\right]^w",
+      formula: "y(x) = y_{\\text{base}}(x) + \\sum_{k=1}^m \\theta_k \\left[\\sin\\!\\left(\\pi x^{\\ln(0.5)/\\ln x_k}\\right)\\right]^w, \\qquad b_k(0) = b_k(1) = 0",
       markdown:
-        "Hicks-Henne bump functions are widely used in transonic wing optimization because each basis function $b_k(x)$ vanishes smoothly at the leading edge $x=0$ and trailing edge $x=1$, preventing open-tail CAD defects while giving localized control around peak chord position $x_k$. However, adding higher-frequency modes or oscillating parameter vectors $\\theta$ under noisy surrogate gradients creates physical waviness that triggers early laminar-to-turbulent transition and separation drag [@giles2000].",
+        "Hicks-Henne bump functions vanish smoothly at $x = 0$ and $x = 1$ so leading and trailing edges stay watertight during aerodynamic shape morphing [@giles2000]. However, as bump count $m$ grows, adjacent peaks overlap strongly and the shape Gram matrix becomes ill-conditioned, letting noisy surrogate gradients excite alternating positive-negative bump weights. Physically, even millimeter-scale skin waviness induces adverse local pressure gradients that trip premature boundary-layer transition and separation drag.",
       citations: ["giles2000"]
     },
     {
       id: "dd-22-step-2",
       slideId: "adversarial-geom",
-      title: "Regularizing Inverse Design Against Surrogate Blind Spots",
+      title: "Why Naive Tikhonov Parameter Regularization Biases Optima vs Sobolev/TRMM",
       category: "systems",
-      formula: "\\min_\\theta \\; \\hat{J}(\\theta) + \\alpha_{\\text{reg}}\\|\\theta - \\theta_0\\|_2^2 \\quad \\text{vs.} \\quad \\text{Sobolev / TRMM}",
+      formula: "\\theta_{\\text{reg}}^* = \\arg\\min_\\theta \\; \\hat{J}(\\theta) + \\alpha_{\\text{reg}}\\|\\theta - \\theta_0\\|_2^2 \\neq \\theta^*",
       markdown:
-        "A common naive workaround for corrugated inverse designs is adding heavy Tikhonov smoothing or $L^2$ parameter penalties $\\alpha_{\\text{reg}}\\|\\theta - \\theta_0\\|^2$ to stop the optimizer from moving far. While that hides corrugations, it also biases the solution away from the true physical optimum $\\theta^*$. Supervising true derivatives via Sobolev/Fréchet training [@czarnecki2017; @shapedino2026] or verifying steps with TRMM [@alexandrov1998] eliminates adversarial shapes without sacrificing optimal performance.",
+        "A common workaround for adversarial corrugated shapes is adding a heavy Tikhonov penalty $\\alpha_{\\text{reg}}\\|\\theta - \\theta_0\\|_2^2$ or hard box limits around the baseline wing. While this suppresses ripples by preventing large excursions, it shifts the stationary condition to $\\nabla\\hat{J} + 2\\alpha_{\\text{reg}}(\\theta - \\theta_0) = 0$, permanently biasing designs away from the true low-drag optimum $\\theta^*$. Supervising derivatives via Sobolev/Fréchet losses [@czarnecki2017; @shapedino2026] or verifying steps with TRMM [@alexandrov1998] eliminates adversarial ripples while preserving unbiased convergence to $\\theta^*$.",
       citations: ["czarnecki2017", "shapedino2026", "alexandrov1998"]
     },
     {
       id: "dd-22-step-3",
       slideId: "sobolev-dino-gano",
-      title: "Computational Cost of Adjoint Sensitivity Labels for Sobolev Training",
+      title: "Derivation of the Discrete Adjoint System & Dimension-Independent Cost",
       category: "architecture",
-      formula: "\\nabla_\\theta J = \\frac{\\partial J}{\\partial \\theta} - \\psi^T \\frac{\\partial R}{\\partial \\theta}, \\qquad \\left(\\frac{\\partial R}{\\partial u}\\right)^T \\psi = \\left(\\frac{\\partial J}{\\partial u}\\right)^T",
+      formula: "\\frac{dJ}{d\\theta} = \\frac{\\partial J}{\\partial \\theta} - \\psi^T \\frac{\\partial R}{\\partial \\theta}, \\qquad \\left(\\frac{\\partial R}{\\partial u}\\right)^T \\psi = \\left(\\frac{\\partial J}{\\partial u}\\right)^T",
       markdown:
-        "Computing finite-difference gradients over $D$ design variables requires $D+1$ expensive PDE solves, making high-dimensional derivative labels intractable. The discrete or continuous adjoint method [@giles2000] solves one linear adjoint equation for Lagrange multiplier $\\psi$, returning the entire gradient vector $\\nabla_\\theta J \\in \\mathbb{R}^D$ at cost independent of $D$. Pairing adjoint datasets with Sobolev/Fréchet operator losses [@shapedino2026; @gano2026] yields far higher sample efficiency than value-only training.",
+        "Differentiating the constraint $R(u(\\theta), \\theta) = 0$ gives $(\\partial R/\\partial u)(du/d\\theta) = -\\partial R/\\partial\\theta$; substituting $du/d\\theta$ into $dJ/d\\theta = \\partial J/\\partial\\theta + (\\partial J/\\partial u)(du/d\\theta)$ and factoring out the transposed linear solve yields the adjoint equation for Lagrange multiplier $\\psi$ [@giles2000]. Because $\\psi$ depends only on the scalar output $J$ and not on parameter dimension $D$, one adjoint solve supplies all $D$ gradient components simultaneously, making Sobolev and Fréchet operator datasets [@shapedino2026; @gano2026] vastly more sample-efficient per PDE solve than value-only training.",
       citations: ["giles2000", "shapedino2026", "gano2026"]
     },
     {
       id: "dd-22-bridge-4",
       slideId: "bridge-sobolev-to-trmm",
-      title: "Local Radial Basis Function (RBF) Residual Patching",
+      title: "Gaussian RBF Residual Patching & Zero-/First-Order Model Consistency",
       category: "systems",
-      formula: "\\hat{J}_{\\text{corr}}(\\theta) = \\hat{J}(\\theta) + \\sum_{m=1}^M c_m \\exp\\!\\left(-\\frac{\\|\\theta - \\theta^{(m)}\\|_2^2}{2\\ell^2}\\right)",
+      formula: "\\hat{J}_{\\text{corr}}(\\theta) = \\hat{J}(\\theta) + \\sum_{m=1}^M c_m \\exp\\!\\left(-\\frac{\\|\\theta - \\theta^{(m)}\\|_2^2}{2\\ell^2}\\right), \\qquad \\Phi c = r",
       markdown:
-        "When TRMM rejects a candidate step at $\\theta^{(m)}$, the expensive true physics evaluation $J(\\theta^{(m)})$ is not wasted. Fitting a smooth Gaussian RBF residual $r(\\theta) = J(\\theta) - \\hat{J}(\\theta)$ over recent true evaluations enforces exact interpolation $\\hat{J}_{\\text{corr}}(\\theta^{(m)}) = J(\\theta^{(m)})$ locally while leaving distant regions undisturbed [@alexandrov1998]. This immediately bends the local surrogate contours toward reality before the next inner trust-region subproblem solves.",
+        "Whenever TRMM rejects a candidate point $\\theta^{(m)}$, solving the small $M \\times M$ positive-definite Gram system $\\Phi c = r$ (where $r_m = J(\\theta^{(m)}) - \\hat{J}(\\theta^{(m)})$) fits a smooth Gaussian RBF residual correction that enforces exact zero-order consistency $\\hat{J}_{\\text{corr}}(\\theta^{(m)}) = J(\\theta^{(m)})$ [@alexandrov1998]. Choosing kernel lengthscale $\\ell$ comparable to $\\Delta_k$ repairs local surrogate curvature without corrupting global predictions, while adding small diagonal ridge jitter stabilizes $\\Phi$ when rejected iterates cluster tightly.",
       citations: ["alexandrov1998"]
     },
     {
       id: "dd-22-step-4",
       slideId: "trmm-conformal",
-      title: "Weighted Conformal Calibration Under Closed-Loop Covariate Shift",
+      title: "Weighted Conformal Prediction Under Closed-Loop Covariate Shift",
       category: "theory",
-      formula: "w_i(\\theta) \\propto \\frac{p_{\\text{test}}(\\theta_i)}{p_{\\text{train}}(\\theta_i)}, \\qquad q_{\\text{CPC}}(\\theta) = \\operatorname{Quantile}_{1-\\alpha}\\!\\left(\\sum_i \\tilde{w}_i(\\theta)\\delta_{s_i} + \\tilde{w}_{n+1}(\\theta)\\delta_\\infty\\right)",
+      formula: "w_i(\\theta) \\propto \\frac{p_{\\text{test}}(\\theta_i)}{p_{\\text{train}}(\\theta_i)}, \\qquad q_{\\text{CPC}}(\\theta) = \\operatorname{Quantile}_{1-\\alpha}\\!\\left(\\sum_{i=1}^n \\tilde{w}_i(\\theta)\\delta_{s_i} + \\tilde{w}_{n+1}(\\theta)\\delta_\\infty\\right)",
       markdown:
-        "Standard split conformal prediction [@angelopoulos2021] assumes exchangeable test and calibration draws, an assumption violated as soon as an optimizer pushes $\\theta_k$ away from the training distribution. Weighted conformal prediction [@tibshirani2019] and Conformal Policy Control [@prinster2026cpc] reweight calibration residuals by likelihood ratios (or shift-distance kernels), widening the uncertainty band $\\pm q_{\\text{CPC}}$ dynamically as $\\|\\theta_k - \\theta_0\\|$ grows so safety gates tighten instead of failing silently.",
+        "Standard split conformal prediction [@angelopoulos2021] loses its $1 - \\alpha$ coverage guarantee as soon as an optimizer pushes $\\theta_k$ away from the training distribution. Tibshirani et al. [@tibshirani2019] restored finite-sample coverage under covariate shift by reweighting calibration residuals $s_i = |J_i - \\hat{J}_i|$ by likelihood ratios $w_i(\\theta)$, and Conformal Policy Control [@prinster2026cpc] extends this to closed-loop decision policies. Notice the point mass $\\tilde{w}_{n+1}(\\theta)\\delta_\\infty$: once $\\theta_k$ drifts far enough out of distribution that $\\tilde{w}_{n+1} > \\alpha$, the quantile jumps cleanly to $\\infty$, forcing a true physics solve.",
       citations: ["angelopoulos2021", "tibshirani2019", "prinster2026cpc"]
     }
   ],

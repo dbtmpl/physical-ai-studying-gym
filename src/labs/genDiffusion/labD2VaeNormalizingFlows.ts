@@ -421,7 +421,7 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
       id: "intro-1",
       kicker: "Invertible Geometry",
       title: "Stretching Probability Without Losing Mass",
-      body: "Imagine rolling, stretching, and pinching a lump of baker's dough on a countertop. Squeezing one patch smaller packs dough tighter there, while stretching another patch spreads it thin, yet the total mass of dough never changes. **Normalizing flows** apply that exact mass-conservation law to probability: they take a simple bell-shaped Gaussian base variable $z$ and pass it through a smooth invertible map $x = f(z)$ to sculpt a complex data density $p(x)$.\n\nTo track how tightly probability packs at each point, we use the **change-of-variables rule**, $p(x) = p(z) |\\det(\\partial f/\\partial z)|^{-1}$. The **Jacobian determinant** $|\\det(\\partial f/\\partial z)|$ simply measures how much a tiny square of area expands or shrinks locally under $f$. Why do we care? Unlike Energy-Based Models in [Lab D.1](#lab=mcmc-gibbs-hmc-ebm-langevin), flows never need an intractable partition function $Z$, giving exact likelihoods automatically. On the left (top on mobile), a single coupling layer bends blue grid lines and orange samples over the shaded density field above a draggable `Shear` handle. On the right (bottom on mobile), the Jacobian log-determinant heatmap colors compressed regions **red** (negative log-det, denser probability) and expanded regions **blue** (positive log-det, thinner probability). Next, we see how to compute that determinant cheaply in high dimensions.",
+      body: "Rolling and pinching a lump of baker's dough packs mass denser where it narrows and thinner where it stretches, yet total mass never changes. **Normalizing flows** apply that conservation law to probability by pushing a simple Gaussian base variable $z$ through a smooth invertible map $x = f(z)$ to sculpt a complex density $p(x)$.\n\nLocal density obeys the **change-of-variables rule**, $p(x) = p(z) |\\det(\\partial f/\\partial z)|^{-1}$, where the **Jacobian determinant** $|\\det(\\partial f/\\partial z)|$ measures how much an infinitesimal volume expands or shrinks under $f$. Unlike Energy-Based Models in [Lab D.1](#lab=mcmc-gibbs-hmc-ebm-langevin), flows avoid an intractable partition function $Z$ and yield exact likelihoods directly. On the left, one coupling layer warps blue grid lines and orange samples over the output density field. On the right, the Jacobian log-determinant heatmap colors compressed regions **red** (negative log-det, denser probability) and expanded regions **blue** (positive log-det, thinner probability). Next, we make that determinant cheap in high dimensions.",
       callout: "Conserving total probability mass links local volume compression directly to higher output density.",
       presetPatch: { view: "flow", numLayers: 1, shearScale: 0.4, shiftAmp: 0.3 }
     },
@@ -429,7 +429,7 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
       id: "intro-2",
       kicker: "Triangular Coupling",
       title: "RealNVP Affine Coupling Layers",
-      body: "Slide 1 showed that normalizing flows need the Jacobian determinant $|\\det(\\partial f/\\partial z)|$ to score exact densities. Unfortunately, computing the determinant of a dense $D \\times D$ matrix costs $\\mathcal{O}(D^3)$ operations, which makes arbitrary neural layers unusably slow on high-dimensional images or physics fields. **RealNVP affine coupling** breaks that cubic wall with a clever coordinate split.\n\nEach block splits coordinates into two halves $(z_1, z_2)$, leaves the first half untouched ($x_1 = z_1$), and rescales plus shifts the second half using functions of only the first half: $x_2 = z_2 \\odot \\exp(s(z_1)) + t(z_1)$, where $s$ sets log-scale, $t$ sets translation shift, and $\\odot$ means elementwise multiplication. Because $x_1$ never depends on $z_2$, the Jacobian matrix is strictly **triangular**: its log-determinant collapses to the fast linear sum $\\sum s(z_1)$, and inverting the map takes one closed-form subtraction and division without ever inverting the neural networks $s$ and $t$. On screen, stacking 3 alternating blocks twists both axes smoothly while keeping numerical round-trip error below $10^{-11}$. Next, we ask what happens when data lives on a thin low-dimensional surface instead of filling all $D$ dimensions.",
+      body: "Slide 1 showed that normalizing flows need the Jacobian determinant $|\\det(\\partial f/\\partial z)|$ for exact densities. Computing a dense $D \\times D$ determinant costs $\\mathcal{O}(D^3)$ operations, making general neural layers unusable on high-dimensional images or physics fields. **RealNVP affine coupling** breaks that cubic wall with a coordinate split.\n\nEach block partitions coordinates into $(z_1, z_2)$, keeps the first half fixed ($x_1 = z_1$), and scales plus shifts the second half using functions of only the first half: $x_2 = z_2 \\odot \\exp(s(z_1)) + t(z_1)$, where $s$ sets log-scale, $t$ sets translation, and $\\odot$ is elementwise multiplication. Because $x_1$ ignores $z_2$, the Jacobian is strictly **triangular**: its log-determinant collapses to the linear sum $\\sum s(z_1)$, and inversion needs one closed-form step without inverting networks $s$ or $t$. On screen, 3 alternating blocks bend both axes while keeping round-trip error below $10^{-11}$. Next, we ask what happens when data lives on a low-dimensional manifold.",
       callout: "Triangular affine coupling delivers exact densities and closed-form inverses in a single fast pass.",
       presetPatch: { view: "flow", numLayers: 3, shearScale: 0.9, shiftAmp: 0.6 }
     },
@@ -437,7 +437,7 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
       id: "intro-3",
       kicker: "Amortized Inference",
       title: "Variational Autoencoders & Rate-Distortion",
-      body: "Slides 1 and 2 kept all $D$ coordinates alive at every layer so every step remained strictly invertible. That is wasteful when real images or robot motions actually live on a compact low-dimensional manifold inside ambient space. A **Variational Autoencoder (VAE)** compresses each observation $x$ into a smaller latent vector $z$ using **amortized inference**: one shared encoder network $q_\\phi(z \\mid x)$ predicts a Gaussian latent belief in a single forward pass, while a decoder $p_\\theta(x \\mid z)$ reconstructs $x$ from $z$.\n\nBecause the true marginal likelihood $\\log p(x)$ is intractable, VAEs maximize the **Evidence Lower Bound (ELBO)**, a **rate-distortion tradeoff** balancing how sharply the decoder reconstructs $x$ against how far $q_\\phi(z \\mid x)$ strays from a simple Gaussian prior $p(z)$. That straying cost is measured by KL divergence $D_{\\mathrm{KL}}(q_\\phi(z \\mid x) \\parallel p(z))$ in **nats** (natural-logarithm information units, where one nat equals about `1.44` bits). Multiplying that rate term by $\\beta$ gives the $\\beta$-VAE objective: on the left (top on mobile), raising $\\beta$ pushes the blue ELBO curve downward by charging more for every nat of latent information. Next, we tighten that lower bound using multiple latent samples.",
+      body: "Slides 1 and 2 kept all $D$ coordinates alive at every layer so every step stayed bijective, which wastes capacity when real images or robot motions lie on a low-dimensional manifold. A **Variational Autoencoder (VAE)** compresses each observation $x$ into a compact latent vector $z$ via **amortized inference**: one shared encoder $q_\\phi(z \\mid x)$ predicts a Gaussian latent belief in one pass while a decoder $p_\\theta(x \\mid z)$ reconstructs $x$.\n\nBecause exact $\\log p(x)$ is intractable, VAEs maximize the **Evidence Lower Bound (ELBO)**, a **rate-distortion tradeoff** balancing reconstruction log-likelihood against KL divergence $D_{\\mathrm{KL}}(q_\\phi(z \\mid x) \\parallel p(z))$ in **nats** (natural-log information units, where one nat equals about `1.44` bits). Weighting the KL rate by $\\beta$ gives $\\mathcal{L}_{\\beta\\text{-VAE}} = \\mathbb{E}[\\log p_\\theta(x \\mid z)] - \\beta D_{\\mathrm{KL}}$: on the left, larger $\\beta$ charges more per nat of latent information, trading sharper reconstructions for tighter prior compression. Next, we tighten that lower bound with multiple draws.",
       callout: "Visit [Lab M.1](#lab=bayes-decision-kl-divergence) and [Lab M.6](#lab=em-variational-inference-ppca) for KL divergence and ELBO derivations.",
       presetPatch: { view: "vae", beta: 1.0, latentSigma: 0.5, iwaeSamplesK: 1 }
     },
@@ -445,7 +445,7 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
       id: "intro-4",
       kicker: "Multi-Sample Bounds",
       title: "Importance Weighted Autoencoders",
-      body: "Slide 3 introduced the standard VAE lower bound, which evaluates only one latent draw ($K = 1$) per training example. Whenever a simple Gaussian encoder $q_\\phi(z \\mid x)$ misses curved regions of the true posterior $p(z \\mid x)$, bad single draws drag the bound far below the exact log marginal likelihood $\\log p(x)$. That shortfall is called the **inference gap**, an approximation artifact of the restricted encoder family.\n\n**Importance Weighted Autoencoders (IWAE)** shrink this gap by drawing $K$ independent latent candidates ($K = 1$ to $32$) and averaging their joint density ratios $p_\\theta(x, z_k)/q_\\phi(z_k \\mid x)$ *inside* the logarithm to build the multi-sample bound $\\mathcal{L}_K$. Why is averaging before taking the logarithm so powerful? Because $\\log$ is concave, good latent draws rescue bad draws inside the sum, guaranteeing that expected $\\mathcal{L}_K$ climbs monotonically toward true $\\log p(x)$. On the right (bottom on mobile), watch the purple $\\mathcal{L}_K$ curve jump from `-3.54` at $K = 1$ almost right up to the dashed orange $\\log p(x)$ ceiling at `-2.02`. Next, we fix the other half of VAE mismatch: a rigid unimodal prior.",
+      body: "Slide 3 introduced the standard VAE lower bound, which evaluates only one latent draw ($K = 1$) per example. Whenever a Gaussian encoder $q_\\phi(z \\mid x)$ misses curved regions of the true posterior $p(z \\mid x)$, bad single draws drag the bound below exact log marginal likelihood $\\log p(x)$, leaving an **inference gap** (a variational approximation artifact of the restricted encoder).\n\n**Importance Weighted Autoencoders (IWAE)** shrink this gap by drawing $K$ independent candidates ($K = 1..32$) and averaging their density ratios $p_\\theta(x, z_k)/q_\\phi(z_k \\mid x)$ *inside* the logarithm to form $\\mathcal{L}_K$. Because $\\log$ is concave, good latent draws rescue poor ones inside the sum, guaranteeing expected $\\mathcal{L}_K$ climbs monotonically toward $\\log p(x)$. On the right, the purple $\\mathcal{L}_K$ curve rises from `-3.54` at $K = 1$ almost to the dashed orange $\\log p(x)$ ceiling at `-2.02`. Next, we cure the second VAE mismatch: a rigid unimodal prior.",
       callout: "See [Lab 2.6](#lab=probabilistic-inverse-flows-smdp) for related inverse-flow bounds in physical inference.",
       presetPatch: { view: "vae", beta: 1.0, latentSigma: 0.55, iwaeSamplesK: 16 }
     },
@@ -453,7 +453,7 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
       id: "intro-5",
       kicker: "Flow-Prior Bridge",
       title: "Replacing Rigid Gaussian Priors",
-      body: "Slide 4 tightened the encoder bound with multi-sample importance weighting, yet standard VAEs still hit a second wall: the **prior mismatch bottleneck**. Real datasets often group into separated clusters in latent space, whereas a standard centered Gaussian prior piles its highest probability right into the empty gap between clusters, forcing an unavoidable KL penalty.\n\nUniting Slides 2 and 3 solves both problems at once: keep the VAE's compact latent bottleneck, but replace its fixed Gaussian prior with a lightweight RealNVP **normalizing-flow prior** that bends base Gaussian noise onto separated modes with exact likelihoods. On the left (top on mobile), orange dots mark a bimodal target posterior (`Target q`), hollow slate rings show the isotropic Gaussian prior (`Gauss`) stranded in the empty center, and blue dots show a 2-layer flow prior (`Flow Prior`) covering both clusters. On the right (bottom on mobile), amber `Gauss KL` drops sharply to blue `Flow KL`, lifting the green `ELBO Gain` bar to `+2.43` nats. Continuous-time diffusion in [Lab D.3](#lab=score-sdes-probability-flow-cfg-dit) extends these exact flow and variational ideas into smooth differential trajectories. Next, you take the controls starting with RealNVP coupling blocks.",
+      body: "Slide 4 tightened the encoder bound with multi-sample weighting, yet standard VAEs still hit the **prior mismatch bottleneck**. Real data often forms separated latent clusters, whereas a centered Gaussian prior piles peak density into the empty valley between clusters, imposing an irreducible KL penalty.\n\nUniting Slides 2 and 3 solves both limitations: keep the VAE's compact latent bottleneck, but swap its fixed Gaussian prior for a RealNVP **normalizing-flow prior** that warps Gaussian noise onto separated clusters with exact log-densities. On the left, orange dots mark bimodal `Target q`, hollow slate rings show centered `Gauss` stranded in the gap, and blue dots show a 2-layer `Flow Prior` covering both clusters. On the right, amber `Gauss KL` (`3.65` nats) drops to blue `Flow KL` (`1.22` nats), lifting green `ELBO Gain` to `+2.43` nats. Continuous-time diffusion in [Lab D.3](#lab=score-sdes-probability-flow-cfg-dit) extends these exact flow and variational ideas into smooth differential trajectories. Next, you take the controls.",
       callout: "Flow priors unite normalizing flows and VAEs, eliminating multimodal prior-mismatch KL loss.",
       presetPatch: { view: "prior", numLayers: 2, shiftAmp: 1.15, shearScale: 0.8 }
     }
@@ -463,18 +463,18 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
     {
       id: "step-1",
       title: "RealNVP Affine Coupling Layers",
-      body: "Let us inspect how stacking RealNVP blocks builds nonlinear expressivity without losing linear-time invertibility. On the left, a regular 2D Gaussian coordinate lattice passes through alternating affine coupling layers, plotting warped blue grid lines and orange transformed samples over the shaded output density. On the right, the Jacobian log-determinant heatmap marks local compression in **red** (negative log-det, denser probability) and local expansion in **blue** (positive log-det, thinner probability), with exact numerical round-trip error printed underneath.\n\nRight now, the network uses only two coupling blocks, so each coordinate axis gets transformed only once and the grid shows gentle bending. Use the controls below (and drag the `Shear` handle on the left panel) to deepen the alternating coupling stack beyond two blocks so both axes warp each other across multiple stages while keeping every Jacobian strictly triangular.",
-      tryPrompt: "Deepen the alternating coupling stack past two blocks and adjust the Shear handle to see stronger nonlinear grid warps across both axes.",
+      body: "Slide 2 showed how RealNVP affine coupling layers achieve linear-time $\\mathcal{O}(D)$ triangular Jacobians by freezing half of the coordinates inside each block. On the left, a 2D Gaussian lattice passes through a 2-layer stack (`Layers = 2`, `Shear = 0.65`), plotting warped blue grid lines and orange samples over the output density. On the right, the Jacobian log-determinant heatmap shows mild **red** compression and **blue** expansion bands with exact `Round-Trip` error near `2.5e-16`.\n\nA student inspects this 2-layer baseline and argues that since two alternating blocks already touch both coordinate axes once, deeper stacks should not noticeably enrich the nonlinear warp without sacrificing exact triangular invertibility. Test that claim by moving into a deeper multi-stage composition beyond two blocks while monitoring both the warped grid and round-trip error.",
+      tryPrompt: "Test whether two alternating blocks exhaust nonlinear expressivity by moving into a multi-stage composition beyond two layers while checking round-trip accuracy.",
       presetPatch: { view: "flow", numLayers: 2, shearScale: 0.65, shiftAmp: 0.45 },
       canvasStage: "flow-coupling",
       visibleControls: ["view", "numLayers", "shearScale", "shiftAmp"],
       visibleLayers: ["flow"],
       focusHandles: ["handle-shear"],
       takeaway: "Stacking alternating affine coupling layers builds expressive invertible warps with linear-time triangular Jacobians.",
-      whyExplanation: "You just composed deeper nonlinear density warps at linear $\\mathcal{O}(D)$ determinant cost. Each individual block freezes half of the coordinates and scales plus shifts the other half, giving a triangular Jacobian whose log-determinant is simply $\\sum s(z_1)$. Stacking three or more alternating blocks lets both axes transform one another repeatedly, bending the coordinate grid strongly while preserving exact closed-form inversion.",
+      whyExplanation: "You just saw why depth matters in alternating coupling flows. In a 2-layer stack, each coordinate half is updated only once, restricting cross-axis interaction. Composing three or more alternating blocks lets both axes repeatedly transform one another into richer curved densities while total log-determinant remains a fast linear sum $\\sum_l \\sum_i s^{(l)}_i$ and exact round-trip inversion holds near machine precision; the honest tradeoff is linearly higher $\\mathcal{O}(L \\cdot D)$ depth compute and the topological constraint of preserving ambient dimension.",
       goal: {
-        prompt: "Deepen the alternating RealNVP coupling stack beyond two blocks to build a multi-stage invertible warp.",
-        hint: "Use the Coupling Layers control to stack additional alternating affine blocks on top of the two starter layers.",
+        prompt: "Move beyond the two-layer baseline into a deeper multi-stage invertible composition.",
+        hint: "In a 2-layer alternating block, each coordinate half is updated only once; what happens to cross-axis grid warping and total log-determinant when additional alternating blocks are composed?",
         check: (sim) => sim.numLayers >= 3,
         progressText: (sim) => `Layers: ${sim.numLayers}/3`
       },
@@ -484,23 +484,23 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
         citations: ["dinh2017realnvp"]
       },
       microCheck: {
-        question: "A 1,000-dimensional physics simulator swaps a dense neural layer for a RealNVP affine coupling layer to compute exact likelihoods. Why does the Jacobian determinant drop from prohibitive $\\mathcal{O}(D^3)$ cost to fast $\\mathcal{O}(D)$ cost?",
+        question: "Suppose an engineer stacks four RealNVP affine coupling layers but forgets to alternate coordinate masks, freezing $x_{1:d}$ in every single layer. What fails in the composed transformation?",
         options: [
-          "Because freezing half the inputs makes the Jacobian block-triangular, so its determinant is simply the product of diagonal scale entries.",
-          "Because affine coupling forces every neural weight matrix to be strictly orthogonal with determinant `1`.",
-          "Because the coupling layer discards the second half of the coordinates during likelihood evaluation.",
-          "Because the determinant is approximated by iterative gradient descent rather than evaluated exactly."
+          "The Jacobian matrix ceases to be triangular and determinant cost jumps to $\\mathcal{O}(D^3)$.",
+          "The first half $x_{1:d}$ remains strictly equal to its raw Gaussian base input across all four layers, collapsing cross-axis expressivity.",
+          "The map becomes non-invertible because repeated exponentials cannot be divided out.",
+          "The log-determinant becomes zero identically across the entire domain."
         ],
-        correctIndex: 0,
-        hint: "Check which partial derivatives $\\partial y_i / \\partial x_j$ are guaranteed to be zero in the coupling equations.",
-        explanation: "Leaving $x_{1:d}$ unchanged sets the upper-right Jacobian block to zero and the upper-left block to the identity, making the full Jacobian triangular so its log-determinant equals the fast sum $\\sum s(x_{1:d})$."
+        correctIndex: 1,
+        hint: "If the coordinate mask never swaps, how does $x_{1:d}$ change across $y^{(1)}_{1:d} = x_{1:d}$, $y^{(2)}_{1:d} = y^{(1)}_{1:d}$, and subsequent layers?",
+        explanation: "Without alternating masks (or invertible permutations like Glow's $1 \\times 1$ convolutions), the frozen partition passes straight through unchanged to the output, preventing the flow from shaping the joint distribution of $x_{1:d}$."
       }
     },
     {
       id: "step-2",
       title: "Exact Jacobian and Round-Trip Inversion",
-      body: "Step 1 showed how alternating coupling blocks bend space cleanly. Now let us stress-test volume distortion and exact analytical inversion across a deep 4-layer RealNVP stack. Because each block adds its own log-scale factor $s$ to the total log-determinant, stronger scaling carves intense **red** compression bands (where area shrinks and density spikes) alongside **blue** expansion bands on the right heatmap.\n\nIn iterative numerical solvers, extreme warping causes inversion errors to accumulate rapidly. Here, however, reversing an affine block requires only subtracting the shift $t$ and dividing by $\\exp(s)$, so `Max Round-Trip Err` stays near floating-point machine precision ($4 \\times 10^{-15}$, well below `1e-11`). Push the flow into intense local volume compression using the `Shear` handle or slider and confirm that exact inversion holds without numerical breakdown.",
-      tryPrompt: "Drive the 4-layer flow into intense local volume compression with deep red Jacobian bands while verifying round-trip error stays near machine precision below 1e-11.",
+      body: "Step 1 showed how alternating coupling blocks compose richer nonlinear warps. On screen, we now start with a 4-layer stack (`Shear = 1.15`) showing crisp **red** compression pockets and **blue** expansion bands on the Jacobian heatmap, while exact `Round-Trip` error sits at `4.1e-15`.\n\nAn engineer familiar with iterative fixed-point and Neural ODE solvers warns that pushing a 4-layer flow into intense local volume compression (deep red negative log-determinant pockets) will make inversion unstable and blow up round-trip coordinate error past `1e-11`. Stress-test that warning by driving the 4-layer map into strong local volume compression and checking whether exact inversion holds.",
+      tryPrompt: "Stress-test the iterative-solver warning by driving the 4-layer flow into intense local volume compression while checking whether round-trip error breaks down.",
       presetPatch: { view: "flow", numLayers: 4, shearScale: 1.15, shiftAmp: 0.85 },
       canvasStage: "flow-jacobian",
       bridgePages: [
@@ -508,18 +508,18 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
           id: "bridge-2",
           kicker: "Volume & Inversion",
           title: "Exact Jacobian Tracking & Round-Trip Precision",
-          body: "In Step 1, alternating coupling layers warped a flat Gaussian lattice into curved geometry without losing invertibility. Because total probability mass is conserved, pinching a grid cell smaller (negative log-determinant, **red**) concentrates probability density higher, whereas stretching a cell wider (positive log-determinant, **blue**) dilutes density.\n\nWritten in inverse form on the formula card, $p_Y(y) = p_X(f^{-1}(y))|\\det(\\partial f^{-1}/\\partial y)|$ rescales the base density by that exact local area ratio. Better yet, inverting $x_2 = (y_2 - t(y_1)) \\exp(-s(y_1))$ needs zero iterative root-finding, recovering $x$ to floating-point precision even under steep shear. Next, you will push shear into strong compression and verify round-trip stability.",
-          callout: "Notice the green Max Round-Trip Err readout staying near floating-point machine precision under steep warps."
+          body: "In Step 1, alternating coupling layers warped a flat Gaussian lattice into curved geometry without losing invertibility. Because total probability mass is conserved, pinching a grid cell smaller (negative log-determinant, **red**) concentrates probability density higher, whereas stretching a cell wider (positive log-determinant, **blue**) dilutes density.\n\nWritten in inverse form on the formula card, $p_Y(y) = p_X(f^{-1}(y))|\\det(\\partial f^{-1}/\\partial y)|$ rescales the base density by that exact local area ratio. Better yet, inverting $x_2 = (y_2 - t(y_1)) \\exp(-s(y_1))$ needs zero iterative root-finding, recovering $x$ to floating-point precision even under steep warps. Next, stress-test that inversion claim under strong compression.",
+          callout: "Closed-form affine inversion recovers base coordinates near machine precision without iterative root-finding."
         }
       ],
       visibleControls: ["view", "numLayers", "shearScale", "shiftAmp"],
       visibleLayers: ["flow"],
       focusHandles: ["handle-shear"],
       takeaway: "Closed-form affine coupling layers guarantee exact round-trip reconstruction and precise density rescaling even under steep warps.",
-      whyExplanation: "You just verified exact analytical invertibility under extreme Jacobian compression. Amplifying shear magnifies the exponential scale $s$ across all four layers, driving deep red compression pockets where volume shrinks and probability density surges. Yet because inverse coupling only subtracts $t$ and divides by $\\exp(s)$, round-trip coordinate error stays near floating-point epsilon below `1e-11`.",
+      whyExplanation: "You just refuted the iterative-breakdown warning for affine coupling layers. Intensifying shear amplifies local log-scale $s$ across all four layers, carving deep red compression pockets where volume shrinks and density spikes. Yet because reversing each block only evaluates $x_2 = (y_2 - t(y_1)) / \\exp(s(y_1))$ in closed form without root-finding, `Round-Trip` error remains near IEEE-754 float64 precision (`< 1e-11`); the real systems guardrail is bounding $s$ (e.g., via $c\\tanh$) so $\\exp(s)$ never overflows float32.",
       goal: {
-        prompt: "Push the 4-layer flow into strong local volume compression (deep red Jacobian bands) while confirming round-trip error stays below 1e-11.",
-        hint: "Drag the Shear handle rightward (or raise the Shear Scale slider) to intensify local log-scale stretching and compression across the four blocks.",
+        prompt: "Drive the 4-layer flow into intense local volume compression (deep red Jacobian bands) to test round-trip stability.",
+        hint: "Which warp parameter intensifies the exponential scale factor $s(z_1)$ inside each coupling block, and why does inverting $x_2 = (y_2 - t)/\\exp(s)$ stay accurate under steep compression?",
         check: (sim) => sim.shearScale > 1.35,
         progressText: (sim) => `Shear: ${sim.shearScale.toFixed(2)}`
       },
@@ -529,23 +529,23 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
         citations: ["dinh2017realnvp"]
       },
       microCheck: {
-        question: "While inspecting the Jacobian log-determinant heatmap of a 2D RealNVP flow, you spot a bright red pocket with $\\log|\\det(\\partial f/\\partial z)| = -3.0$. What is physically happening to probability mass mapped into that pocket?",
+        question: "On the Jacobian log-determinant heatmap of a 2D RealNVP flow, a bright red pocket reads $\\log|\\det(\\partial f/\\partial z)| = -3.0$. How does the output probability density $p_X(x)$ compare to the base density $p_Z(z)$ at that point?",
         options: [
-          "Local area is compressed by a factor of $e^3 \\approx 20$, concentrating probability density roughly 20 times higher there.",
-          "The forward transformation has folded over itself and become non-invertible at that location.",
-          "Probability mass has leaked out of the distribution so the density integrates below `1`.",
-          "The Gaussian base prior variance has collapsed to zero inside that region."
+          "Output density drops by a factor of $e^3 \\approx 20$ because negative log-det reduces probability.",
+          "Output density surges by a factor of $e^3 \\approx 20$, because compressing local area by $e^{-3}$ packs conserved probability mass `20x` tighter.",
+          "Output density decreases additively by `3.0` while total integral falls below `1`.",
+          "The mapping has folded onto itself and lost invertibility where log-det turns negative."
         ],
-        correctIndex: 0,
-        hint: "Apply mass conservation: if the same probability mass is squeezed into a smaller area, what happens to mass per unit area?",
-        explanation: "A negative forward log-determinant means local area shrinks by $\\exp(-3)$, so by conservation of probability mass the output density scales up by $\\exp(+3) \\approx 20$ while remaining smoothly invertible."
+        correctIndex: 1,
+        hint: "Plug $\\log|\\det(\\partial f/\\partial z)| = -3.0$ into $\\log p_X(x) = \\log p_Z(z) - \\log|\\det(\\partial f/\\partial z)|$; what happens to the minus signs?",
+        explanation: "A negative forward log-determinant means local area shrinks by $e^{-3}$ (still strictly positive, so smoothly invertible). Subtracting $-3.0$ adds $+3.0$ to $\\log p_X(x)$, multiplying density by $e^3 \\approx 20$."
       }
     },
     {
       id: "step-3",
       title: "beta-VAE Rate-Distortion Trade-off",
-      body: "Steps 1 and 2 kept full ambient dimensionality so every layer stayed invertible. Now we switch to a **Variational Autoencoder** to study how a compressed latent bottleneck trades reconstruction accuracy against latent regularization. On the left, the auto-scaled blue curve traces the $\\beta$-VAE objective across $\\beta$ from `0.1` to `4.0`, with an orange dot marking your active weight above a draggable `Beta` handle.\n\nRight now, the model starts in heavy over-compression: the large KL multiplier penalizes every nat of latent information harshly, squashing the encoder posterior $q_\\phi(z \\mid x)$ tightly toward the centered prior $p(z)$ at the expense of blurry reconstructions. Relax the KL bottleneck out of heavy compression and settle into the balanced rate-distortion zone (at or modestly above the classic ELBO baseline where $\\beta = 1$, linked in [Lab M.6](#lab=em-variational-inference-ppca)) without under-regularizing into pure reconstruction mode.",
-      tryPrompt: "Ease the heavily compressed VAE back into the balanced rate-distortion regime at or gently above the classic ELBO baseline without under-regularizing.",
+      body: "Steps 1 and 2 kept all ambient dimensions intact so every layer stayed bijective. Now we switch to a **Variational Autoencoder** to study how a compressed bottleneck balances reconstruction against latent regularization. On the left, the blue curve plots the $\\beta$-VAE objective across $\\beta \\in [0.1, 4.0]$ with an orange marker starting at $\\beta = 2.60$, representing heavy KL over-compression (`ELBO = -2.03`, single-sample $K = 1$).\n\nOne teammate argues that maximizing KL compression ($\\beta \\gg 1$) always yields a better representation, while another suggests dropping $\\beta$ near `0.1` to raise the objective above `-2.0` and get an even tighter lower bound on $\\log p(x)$. Examine both claims on the rate-distortion curve and locate the balanced regime that eases heavy over-compression while keeping a valid variational lower bound on $\\log p(x)$.",
+      tryPrompt: "Locate the balanced rate-distortion regime that eases heavy over-compression while preserving a valid variational lower bound on log marginal likelihood.",
       presetPatch: { view: "vae", beta: 2.6, latentSigma: 0.5, iwaeSamplesK: 1 },
       canvasStage: "vae-rate-distortion",
       bridgePages: [
@@ -553,7 +553,7 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
           id: "bridge-3",
           kicker: "Flows to VAEs",
           title: "Amortized Inference and the Rate-Distortion Bottleneck",
-          body: "Normalizing flows keep all $D$ input dimensions intact so every block stays bijective, yet images, audio, and robot states actually lie on much lower-dimensional manifolds. **Variational Autoencoders (VAEs)** exploit that structure by compressing data into a compact latent code $z$ through **amortized inference**, where one shared encoder $q_\\phi(z \\mid x)$ outputs posterior parameters for any input in a single pass.\n\nTraining maximizes a **rate-distortion** objective: reconstruction log-likelihood rewards accurate decoding (low distortion), while KL divergence in nats penalizes how much information $z$ carries beyond prior $p(z)$ (low rate). Weighting that KL term by $\\beta$ lets you sweep smoothly between sharp memorized reconstructions and strongly compressed latent codes. Next, you will bring an over-compressed VAE back into balance.",
+          body: "Normalizing flows keep all $D$ input dimensions intact so every block stays bijective, yet images, audio, and robot states actually lie on much lower-dimensional manifolds. **Variational Autoencoders (VAEs)** exploit that structure by compressing data into a compact latent code $z$ through **amortized inference**, where one shared encoder $q_\\phi(z \\mid x)$ outputs posterior parameters for any input in a single pass.\n\nTraining maximizes a **rate-distortion** objective: reconstruction log-likelihood rewards accurate decoding (low distortion), while KL divergence in nats penalizes how much information $z$ carries beyond prior $p(z)$ (low rate). Weighting that KL term by $\\beta$ sweeps smoothly between sharp memorized reconstructions and strongly compressed latent codes. Next, test both extremes of that tradeoff.",
           callout: "Lower beta favors sharper reconstruction; higher beta enforces tighter latent compression toward the prior."
         }
       ],
@@ -561,24 +561,24 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
       visibleLayers: ["vae"],
       focusHandles: ["handle-beta"],
       takeaway: "The beta-VAE objective explicitly trades reconstruction fidelity against latent KL compression in nats.",
-      whyExplanation: "You just navigated the VAE rate-distortion frontier directly. Starting under heavy KL regularization forces the encoder to throw away observation detail to stay close to the centered prior. Easing $\\beta$ back into the balanced zone at or gently above classic ELBO (`1.0` to `2.0`) restores reconstruction accuracy while still keeping the latent code organized instead of collapsing into an unregularized autoencoder.",
+      whyExplanation: "You just navigated both sides of the $\\beta$-VAE rate-distortion frontier. Heavy penalties ($\\beta \\gg 2$) push $q_\\phi(z \\mid x)$ onto $p(z)$ (**posterior collapse**), starving the decoder of input detail, whereas setting $\\beta < 1$ under-weights the KL term so $\\mathcal{L}_{\\beta\\text{-VAE}}$ is no longer guaranteed to lower-bound $\\log p(x)$. Operating in the balanced zone ($1.0 \\le \\beta \\le 2.0$) preserves a valid lower bound ($D_{\\mathrm{KL}} \\ge 0 \\implies \\mathcal{L}_{\\beta\\text{-VAE}} \\le \\mathcal{L}_{\\text{ELBO}} \\le \\log p(x)$) while keeping reconstructions sharp; the honest tradeoff is balancing generative likelihood against axis-aligned disentanglement.",
       goal: {
-        prompt: "Relax the over-compressed VAE into the balanced rate-distortion zone at or modestly above the classic ELBO baseline.",
-        hint: "Move the Beta handle leftward from heavy compression toward the classic ELBO weight of 1.0, stopping before dropping below 1.0 into under-regularized territory.",
+        prompt: "Find the balanced rate-distortion regime at or modestly above the valid classic ELBO bound without heavy over-compression.",
+        hint: "What happens to the validity of $\\mathcal{L}_{\\beta\\text{-VAE}} \\le \\log p(x)$ when $\\beta < 1$, and what happens to latent information (posterior collapse) when $\\beta$ stays far above `2.0`?",
         check: (sim) => sim.beta >= 1.0 && sim.beta <= 2.0,
         progressText: (sim) => `Beta: ${sim.beta.toFixed(2)}`
       },
       microCheck: {
-        question: "A representation-learning team trains a $\\beta$-VAE with a very large KL weight ($\\beta = 4.0$) and notices that reconstructions turn blurry and identical across distinct inputs. What phenomenon is occurring?",
+        question: "A student lowers $\\beta$ from `1.0` to `0.2`, sees $\\mathcal{L}_{\\beta\\text{-VAE}}$ jump higher than the classic ELBO, and claims they found a strictly tighter valid lower bound on $\\log p(x)$. What is the flaw in their claim?",
         options: [
-          "The strong KL penalty forces $q_\\phi(z \\mid x)$ to collapse onto the prior $p(z)$ (posterior collapse), starving the decoder of input-specific information.",
-          "The decoder has become strictly invertible like a RealNVP flow, losing compression capacity.",
-          "Raising $\\beta$ disables the prior $p(z)$ and causes the encoder to overfit single pixels.",
-          "The importance sample count $K$ automatically dropped to zero, halting gradient updates."
+          "Lowering $\\beta$ forces $D_{\\mathrm{KL}}$ to become negative, shrinking the objective.",
+          "Lowering $\\beta$ triggers severe posterior collapse, reducing reconstruction accuracy.",
+          "Because $\\beta < 1$ under-penalizes the nonnegative KL rate term, $\\mathcal{L}_{\\beta\\text{-VAE}}$ can exceed true $\\log p(x)$ and is no longer a valid variational lower bound.",
+          "The ELBO only exists for normalizing flows, never for VAEs."
         ],
-        correctIndex: 0,
-        hint: "Check what happens to $D_{\\mathrm{KL}}(q_\\phi(z \\mid x) \\parallel p(z))$ when its weight $\\beta$ dominates the reconstruction term.",
-        explanation: "When $\\beta$ is too large, minimizing $\\beta D_{\\mathrm{KL}}$ dominates the objective, driving $q_\\phi(z \\mid x) \\approx p(z)$ regardless of $x$. Because $z$ carries almost zero nats about $x$, the decoder can only output an average blurry reconstruction."
+        correctIndex: 2,
+        hint: "When $\\beta < 1$, what is the sign of $(1 - \\beta) D_{\\mathrm{KL}}(q_\\phi(z \\mid x) \\parallel p(z))$ added on top of the classic ELBO, and can the sum stay guaranteed below $\\log p(x)$?",
+        explanation: "Because $D_{\\mathrm{KL}}(q_\\phi(z \\mid x) \\parallel p(z)) \\ge 0$, $\\mathcal{L}_{\\beta\\text{-VAE}} \\le \\mathcal{L}_{\\text{ELBO}} \\le \\log p(x)$ holds only for $\\beta \\ge 1$. For $\\beta < 1$, the objective adds $(1 - \\beta)D_{\\mathrm{KL}} > 0$ above the ELBO and can overshoot true $\\log p(x)$."
       },
       formalization: {
         label: "beta-VAE Objective",
@@ -589,8 +589,8 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
     {
       id: "step-4",
       title: "IWAE Tightening Bound",
-      body: "Step 3 explored single-sample ELBO ($K = 1$), where any mismatch between the Gaussian encoder $q_\\phi(z \\mid x)$ and the true posterior leaves a large gap beneath exact log marginal likelihood $\\log p(x)$. Now look at the right panel: the purple curve plots the **Importance Weighted Autoencoder (IWAE)** bound $\\mathcal{L}_K$ across sample counts $K \\in \\{1, 2, 4, 8, 16, 32\\}$, rising toward the dashed orange ceiling marking exact $\\log p(x) = -2.02$.\n\nAt $K = 1$, standard ELBO lags far behind at `-3.54`, and the starting setting on screen still leaves a visible gap below the dashed ceiling. Expand the multi-sample importance pool using the controls or the right drag handle until the blue marker enters the upper-sample regime and closes nearly the entire remaining inference gap.",
-      tryPrompt: "Expand the importance-sample pool into the high-sample regime so the blue IWAE marker nearly meets the dashed orange log p(x) ceiling.",
+      body: "Step 3 examined single-sample ELBO ($K = 1$), where encoder mismatch leaves an inference gap beneath exact $\\log p(x)$. On the right panel, the purple curve traces the **Importance Weighted Autoencoder (IWAE)** bound $\\mathcal{L}_K$ across $K \\in \\{1, 2, 4, 8, 16, 32\\}$ approaching the dashed orange ceiling at $\\log p(x) = -2.02$. Right now, $K = 8$ still leaves a visible gap below the ceiling.\n\nA student argues that drawing extra latent candidates merely averages down Monte Carlo variance around the exact same single-sample expectation $\\mathcal{L}_1$, so probing larger $K$ cannot systematically close the inference gap. Test that claim on the live curve by reaching the upper multi-sample regime where the blue marker closely approaches the dashed $\\log p(x)$ ceiling.",
+      tryPrompt: "Test whether larger multi-sample pools merely reduce noise or genuinely close the inference gap by reaching the tight-bound regime near the dashed log p(x) ceiling.",
       presetPatch: { view: "vae", beta: 1.0, latentSigma: 0.55, iwaeSamplesK: 8 },
       canvasStage: "vae-iwae",
       bridgePages: [
@@ -598,7 +598,7 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
           id: "bridge-4",
           kicker: "Single to Multi-Sample",
           title: "Closing the Inference Gap with Importance Weighting",
-          body: "In Step 3, standard ELBO drew only one latent vector from encoder $q_\\phi(z \\mid x)$, so every single mismatched draw penalized the bound directly. **Importance Weighted Autoencoders (IWAE)** instead draw $K$ independent candidates and average their joint likelihood ratios $p_\\theta(x, z_k)/q_\\phi(z_k \\mid x)$ *before* taking the logarithm.\n\nWhy does averaging inside the log tighten the bound? Because the logarithm is concave, **Jensen's inequality** proves that the log of an average always beats or equals the average of logs. High-weight draws naturally dominate poor draws inside the average, so expected $\\mathcal{L}_K$ climbs monotonically toward true $\\log p(x)$ (with tiny finite-sample Monte Carlo wobble across the 80 trials plotted here). Next, push the sample pool into the tight-bound regime.",
+          body: "In Step 3, standard ELBO drew only one latent vector from encoder $q_\\phi(z \\mid x)$, so every single mismatched draw penalized the bound directly. **Importance Weighted Autoencoders (IWAE)** instead draw $K$ independent candidates and average their joint likelihood ratios $p_\\theta(x, z_k)/q_\\phi(z_k \\mid x)$ *before* taking the logarithm.\n\nWhy does averaging inside the log tighten the bound? Because the logarithm is concave, **Jensen's inequality** proves that the log of an average always beats or equals the average of logs. High-weight draws naturally dominate poor draws inside the average, so expected $\\mathcal{L}_K$ climbs monotonically toward true $\\log p(x)$ (with small finite-sample Monte Carlo wobble across the 80 trials plotted here). Next, test that tightening directly.",
           callout: "Notice how steeply the purple IWAE curve climbs from $K = 1$ toward the dashed orange $\\log p(x)$ ceiling."
         }
       ],
@@ -606,10 +606,10 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
       visibleLayers: ["vae"],
       focusHandles: ["handle-iwae"],
       takeaway: "Averaging K importance ratios inside the logarithm monotonically tightens the expected marginal likelihood bound toward log p(x).",
-      whyExplanation: "You just closed the variational inference gap using multi-sample importance weighting. Averaging $K$ joint-to-proposal density ratios before applying the concave logarithm reduces estimator variance inside the log, guaranteeing $\\mathcal{L}_{K'} \\ge \\mathcal{L}_K$ in expectation whenever $K' > K$. Moving into the upper-sample regime lifts the blue marker right onto the dashed $\\log p(x)$ ceiling (see [Lab 2.6](#lab=probabilistic-inverse-flows-smdp)).",
+      whyExplanation: "You just falsified the variance-only misconception. Averaging $K$ ELBO values *outside* the log leaves the expectation stuck at $\\mathcal{L}_1$, whereas averaging importance ratios $w_k = p(x, z_k)/q(z_k \\mid x)$ *inside* the concave logarithm reduces Jensen's bias as $\\mathcal{O}(1/K)$, guaranteeing $\\mathcal{L}_{16}, \\mathcal{L}_{32} \\ge \\mathcal{L}_8$ in expectation right up to the dashed $\\log p(x)$ ceiling (see [Lab 2.6](#lab=probabilistic-inverse-flows-smdp)); the honest tradeoff is $K\\times$ memory/compute and lower encoder-gradient SNR unless paired with doubly reparameterized estimators (DReG).",
       goal: {
-        prompt: "Tighten the IWAE bound into the upper-sample regime where the blue marker closely hugs the dashed orange log p(x) ceiling.",
-        hint: "Move the Importance Samples K control or right drag handle into the top two sample-count choices.",
+        prompt: "Reach the upper multi-sample IWAE regime where the blue marker closely approaches the dashed log p(x) ceiling.",
+        hint: "Because $\\log$ is concave, how does averaging $K$ importance ratios *inside* the logarithm change the expected gap $\\log p(x) - \\mathcal{L}_K$ as you move into the largest sample counts?",
         check: (sim) => sim.iwaeSamplesK >= 16,
         progressText: (sim) => `K: ${sim.iwaeSamplesK}`
       },
@@ -619,23 +619,23 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
         citations: ["kingma2014vae"]
       },
       microCheck: {
-        question: "Why does the IWAE multi-sample objective $\\mathcal{L}_K$ tighten the variational lower bound on $\\log p(x)$ compared to averaging $K$ independent single-sample ELBO estimates?",
+        question: "Compare two $K$-sample estimators using the same draws $z_1, \\dots, z_K \\sim q(z \\mid x)$: Estimator A computes $\\frac{1}{K}\\sum_k \\log w_k$ (averaging outside $\\log$), while Estimator B computes $\\log(\\frac{1}{K}\\sum_k w_k)$ (IWAE). How do their expected values compare?",
         options: [
-          "Because averaging importance ratios *inside* the concave logarithm down-weights poor latent draws via Jensen's inequality, whereas averaging outside only reduces Monte Carlo noise around the same loose $\\mathcal{L}_1$ mean.",
-          "Because increasing $K$ drops the KL regularization term completely from the VAE loss.",
-          "Because multi-sample importance weighting converts the stochastic encoder into a deterministic point map.",
-          "Because IWAE evaluates the true posterior $p(z \\mid x)$ directly without ever using the decoder likelihood."
+          "Both have the exact same expected value $\\mathcal{L}_1$; only Estimator B has lower variance.",
+          "Estimator A is strictly higher in expectation because summing logs avoids exponentiation.",
+          "Both exceed true $\\log p(x)$ once $K > 1$.",
+          "Estimator A stays stuck in expectation at $\\mathcal{L}_1$, whereas Estimator B is strictly tighter ($\\mathcal{L}_K \\ge \\mathcal{L}_1$) by Jensen's inequality and converges to $\\log p(x)$ as $K \\to \\infty$."
         ],
-        correctIndex: 0,
-        hint: "Compare $\\mathbb{E}[\\log(\\frac{1}{K}\\sum w_k)]$ against $\\frac{1}{K}\\sum \\mathbb{E}[\\log w_k]$ using concavity of the logarithm.",
-        explanation: "Averaging $K$ ELBO values outside the log leaves the expected bound stuck at $\\mathcal{L}_1$. Averaging the $K$ importance ratios inside the concave $\\log$ applies Jensen's inequality to yield a strictly tighter lower bound approaching $\\log p(x)$."
+        correctIndex: 3,
+        hint: "Because $\\log$ is concave, what does Jensen's inequality say about $\\log(\\frac{1}{K}\\sum w_k)$ compared to $\\frac{1}{K}\\sum \\log w_k$?",
+        explanation: "Averaging logs outside merely reduces Monte Carlo noise around the loose single-sample ELBO $\\mathcal{L}_1$. Averaging ratios inside the concave $\\log$ lets high-weight draws rescue poor ones, tightening the expected lower bound monotonically toward $\\log p(x)$."
       }
     },
     {
       id: "step-5",
       title: "Normalizing-Flow Prior vs Gaussian Prior",
-      body: "Now we combine normalizing flows (Steps 1 and 2) with VAEs (Steps 3 and 4) to cure the rigid Gaussian prior bottleneck. On the left, orange dots form two separated target posterior clusters (`Target q`), while hollow slate rings show a standard centered Gaussian prior (`Gauss`) wasting probability mass in the empty middle gap. On the right, horizontal bars compare `Gauss KL` (amber) against `Flow KL` (blue) and display the net `ELBO Gain` (green) in nats.\n\nRight now, the blue flow prior (`Flow Prior`) uses only a single coupling layer, so it can only bend along one coordinate axis and leaves most of the multimodal mismatch unresolved (only `+0.96` nats gained). Add alternating coupling flexibility using the controls or left handle until the blue flow prior splits cleanly onto both orange clusters and drives `ELBO Gain` above `1.8` nats.",
-      tryPrompt: "Build a multi-layer normalizing-flow prior flexible enough to wrap both separated orange modes and lift Flow-Prior ELBO Gain substantially.",
+      body: "Now we unite normalizing flows (Steps 1–2) with VAEs (Steps 3–4) to tackle multimodal prior mismatch. On the left, orange dots form two separated target posterior clusters (`Target q`), hollow slate rings show a centered Gaussian prior (`Gauss`, `Gauss KL = 3.65` nats) wasting mass in the empty gap, and blue dots show a 1-layer `Flow Prior` (`Flow KL = 2.69` nats, `ELBO Gain = +0.96` nats).\n\nAn engineer sees that a 1-layer flow is already invertible and nonlinear yet recovers only `+0.96` nats, concluding that the remaining `2.69` nats must be irreducible target entropy rather than a flow-prior architecture bottleneck. Test that conclusion by finding a flow-prior configuration that wraps both clusters and lifts `ELBO Gain` above `1.8` nats.",
+      tryPrompt: "Falsify the claim that the remaining KL gap is irreducible by finding a flow-prior configuration that wraps both clusters and lifts ELBO Gain above 1.8 nats.",
       presetPatch: { view: "prior", numLayers: 1, shiftAmp: 1.15, shearScale: 0.8 },
       canvasStage: "flow-prior-vae",
       bridgePages: [
@@ -643,18 +643,18 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
           id: "bridge-5",
           kicker: "Flows Meet VAEs",
           title: "Solving the Gaussian Prior Bottleneck with Flow Priors",
-          body: "Standard VAEs regularize every encoded latent toward one centered Gaussian bell curve, imposing an irreducible KL penalty whenever real data clusters into separated modes. Replacing that fixed prior with a RealNVP **flow prior** warps unimodal Gaussian noise into a curved, multi-peaked shape while preserving exact change-of-variables log-densities.\n\nEvery nat of KL divergence saved between the rigid Gaussian prior and the flexible flow prior translates directly into higher ELBO. Looking ahead to [Lab D.3](#lab=score-sdes-probability-flow-cfg-dit), continuous-time diffusion models generalize both invertible flow warps and variational latent transitions into smooth stochastic differential trajectories. Next, watch how stacking alternating layers lets the flow prior split onto both orange clusters.",
-          callout: "Watch the blue flow-prior cloud break out of the empty valley and cover both orange posterior modes."
+          body: "Standard VAEs regularize every encoded latent toward one centered Gaussian bell curve, imposing an irreducible KL penalty whenever real data clusters into separated modes. Replacing that fixed prior with a RealNVP **flow prior** warps unimodal Gaussian noise into a curved, multi-peaked shape while preserving exact change-of-variables log-densities.\n\nEvery nat of KL divergence saved between the rigid Gaussian prior and the flexible flow prior translates directly into higher ELBO. Looking ahead to [Lab D.3](#lab=score-sdes-probability-flow-cfg-dit), continuous-time diffusion models generalize both invertible flow warps and variational latent transitions into smooth stochastic differential trajectories. Next, test what gives a flow prior enough flexibility to cover both separated clusters.",
+          callout: "When a flow prior wraps both orange posterior modes, prior-mismatch KL drops sharply and ELBO climbs."
         }
       ],
       visibleControls: ["view", "numLayers", "shiftAmp"],
       visibleLayers: ["prior"],
       focusHandles: ["handle-layers"],
       takeaway: "A multi-layer normalizing-flow prior splits unimodal Gaussian mass across separated posterior modes, eliminating prior-mismatch ELBO loss.",
-      whyExplanation: "You just eliminated multimodal prior mismatch by uniting flows and VAEs. A single RealNVP coupling layer transforms only one coordinate axis, leaving the blue cloud misaligned with diagonally separated clusters (`+0.96` nats). Stacking alternating coupling layers lets both axes bend together onto both orange modes, cutting `Flow KL` sharply and lifting `ELBO Gain` well above `1.8` nats.",
+      whyExplanation: "You just proved the remaining KL gap was an architecture bottleneck, not irreducible entropy. A 1-layer coupling flow deforms only one coordinate axis, leaving the blue prior cloud misaligned with diagonally separated clusters (`+0.96` nats). Adding alternating coupling depth lets both axes bend together onto both orange modes, cutting `Flow KL` dramatically and lifting `ELBO Gain` past `1.8` nats; the honest tradeoff is extra prior parameters and topological stiffness compared to continuous latent diffusion.",
       goal: {
-        prompt: "Build a multi-layer flow prior that wraps both separated posterior modes and lifts Flow-Prior ELBO Gain above 1.8 nats.",
-        hint: "A single coupling layer can only deform one axis; increase Coupling Layers so alternating warps can fold the blue prior cloud onto both orange clusters.",
+        prompt: "Eliminate multimodal prior mismatch enough to lift Flow-Prior ELBO Gain above 1.8 nats.",
+        hint: "How many coordinate axes can a single RealNVP coupling layer transform at once, and what happens to `Flow KL` when alternating layers can deform both axes across diagonal clusters?",
         check: (sim) => {
           if (sim.view !== "prior") return false;
           const res = computeFlowPriorForSim(sim);
@@ -671,16 +671,16 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
         citations: ["dinh2017realnvp", "kingma2014vae"]
       },
       microCheck: {
-        question: "A robot policy VAE encodes two distinct grasp strategies into two well-separated latent clusters, yet its standard Gaussian prior keeps producing a stubbornly high KL penalty. How does replacing the Gaussian prior with a RealNVP flow prior resolve this?",
+        question: "The average VAE KL term decomposes as $\\mathbb{E}_{p_{\\mathrm{data}}}[D_{\\mathrm{KL}}(q_\\phi(z \\mid x) \\parallel p(z))] = I_q(x; z) + D_{\\mathrm{KL}}(q_\\phi(z) \\parallel p(z))$. Why does replacing a rigid Gaussian prior $p(z)$ with a RealNVP flow prior raise the ELBO without erasing latent information?",
         options: [
-          "It removes the reconstruction likelihood term so only KL is optimized.",
-          "It warps unimodal base Gaussian noise onto both separated latent clusters with exact log-densities, slashing prior-mismatch KL.",
-          "It collapses both grasp clusters into one point by forcing encoder variance to zero.",
-          "It disables gradient backpropagation through the latent bottleneck during training."
+          "It drives mutual information $I_q(x; z)$ to zero so the decoder ignores $z$.",
+          "It shrinks the aggregate-posterior mismatch $D_{\\mathrm{KL}}(q_\\phi(z) \\parallel p_\\psi(z))$ by matching separated modes, leaving useful mutual information $I_q(x; z)$ intact.",
+          "It replaces the encoder $q_\\phi(z \\mid x)$ with an exact deterministic lookup table.",
+          "It drops the decoder reconstruction log-likelihood term from the ELBO."
         ],
         correctIndex: 1,
-        hint: "Think about what happens to $D_{\\mathrm{KL}}(q \\parallel p)$ when prior $p$ can split mass across both clusters instead of wasting density in the empty gap between them.",
-        explanation: "An invertible normalizing-flow prior transforms a simple Gaussian into a multimodal prior matching the aggregate posterior, directly cutting prior-mismatch KL and lifting the ELBO."
+        hint: "In $I_q(x; z) + D_{\\mathrm{KL}}(q_\\phi(z) \\parallel p(z))$, which term depends on matching the overall shape of the prior $p(z)$ to the aggregate latent cloud $q_\\phi(z)$?",
+        explanation: "A flexible flow prior $p_\\psi(z)$ directly slashes the prior-hole penalty $D_{\\mathrm{KL}}(q_\\phi(z) \\parallel p_\\psi(z))$ across separated clusters while letting the encoder preserve high mutual information $I_q(x; z)$ for sharp decoding."
       }
     }
   ],
@@ -690,16 +690,16 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
       id: "quiz-1",
       title: "RealNVP Triangular Jacobian",
       kicker: "Invertible Blocks",
-      question: "A team builds a normalizing flow over 512-dimensional sensor vectors and needs exact log-likelihoods at every training step. Why does RealNVP affine coupling avoid the $\\mathcal{O}(D^3)$ bottleneck of dense layers?",
+      question: "A dense $D \\times D$ invertible layer requires $\\mathcal{O}(D^3)$ compute for $\\log|\\det J|$, making $D = 512$ impractical. How does RealNVP affine coupling reduce exact determinant cost to $\\mathcal{O}(D)$ while still allowing deep non-invertible neural networks for $s$ and $t$?",
       options: [
-        "It enforces orthogonal weights via spectral normalization so every determinant equals `1`.",
-        "It freezes half the coordinates and scales plus shifts the other half using only the frozen half, yielding a triangular Jacobian whose log-determinant is a linear sum.",
-        "It drops the determinant correction term whenever input dimension exceeds `100`.",
-        "It approximates the inverse map using 50 steps of conjugate gradient descent."
+        "By restricting every weight matrix inside $s$ and $t$ to be strictly orthogonal with unit determinant.",
+        "By freezing $z_{1:d}$ so the upper-right Jacobian block is zero, making $J$ block-triangular whose determinant depends only on $\\exp(s(z_{1:d}))$ without ever inverting $s$ or $t$.",
+        "By using Hutchinson trace estimation to approximate $\\log|\\det J|$ stochastically in one pass.",
+        "By truncating the Jacobian to its top-left $16 \\times 16$ corner whenever $D > 16$."
       ],
       correctIndex: 1,
-      hint: "Look at the off-diagonal blocks of the Jacobian matrix when $y_1 = x_1$ ignores $x_2$.",
-      explanation: "Leaving half the variables unchanged creates a block-triangular Jacobian whose determinant is the product of its diagonal entries, giving an exact $\\mathcal{O}(D)$ log-determinant and closed-form inverse."
+      hint: "Write out the $2 \\times 2$ block Jacobian of $x_1 = z_1$, $x_2 = z_2 \\odot \\exp(s(z_1)) + t(z_1)$; where do derivatives of $s$ and $t$ land?",
+      explanation: "Derivatives of $s$ and $t$ appear only in the lower-left off-diagonal block, which drops out of a triangular determinant completely. Both $\\log|\\det J| = \\sum s(z_1)$ and the closed-form inverse $z_2 = (x_2 - t(x_1))/\\exp(s(x_1))$ run in $\\mathcal{O}(D)$ without inverting $s$ or $t$."
     },
     {
       id: "quiz-2",
@@ -707,59 +707,59 @@ export const labD2VaeNormalizingFlows: LabDefinition<LabD2Sim> = {
       kicker: "Density Conservation",
       question: "A 2D normalizing flow maps a base Gaussian patch of area `1.0` onto an output patch of area `0.25`. How must the change-of-variables formula adjust the probability density at the output point $y$?",
       options: [
-        "Multiply the base density at $x = f^{-1}(y)$ by `4`, since the inverse Jacobian determinant $|\\det(\\partial f^{-1}/\\partial y)| = 1/0.25$ scales density inversely with local area.",
-        "Divide the base density at $x = f^{-1}(y)$ by `4` because smaller output cells hold less probability.",
-        "Leave the base density unchanged because smooth invertible maps never alter probability density values.",
-        "Estimate the output density by averaging Euclidean distances to all training samples."
+        "Multiply the base density at $x = f^{-1}(y)$ by `4`, since $|\\det(\\partial f^{-1}/\\partial y)| = 1/0.25$ scales density inversely with local area.",
+        "Divide the base density at $x = f^{-1}(y)$ by `4` because a quarter-sized output patch holds one quarter as much probability.",
+        "Multiply the base density by `2` because linear length shrinks by $\\sqrt{0.25} = 0.5$.",
+        "Leave the base density unchanged because smooth bijections conserve local density values."
       ],
       correctIndex: 0,
-      hint: "Remember baker's dough: squeezing the same mass into one-quarter the area makes mass per unit area four times denser.",
+      hint: "In $p_Y(y)\\,dy = p_X(x)\\,dx$, if the area element shrinks by a factor of `4` ($dy = 0.25\\,dx$), what must happen to $p_Y(y)$ to keep total mass equal?",
       explanation: "Conservation of probability mass requires $p_Y(y)\\,dy = p_X(x)\\,dx$, so shrinking area by a factor of `4` multiplies local density by $|\\det(\\partial f^{-1}/\\partial y)| = 4$."
     },
     {
       id: "quiz-3",
       title: "beta-VAE Rate-Distortion Balance",
       kicker: "Rate-Distortion",
-      question: "In a $\\beta$-VAE, moving $\\beta$ downward from `3.0` to `1.0` noticeably sharpens decoded reconstructions while raising the latent KL rate in nats. Why does this shift occur?",
+      question: "Viewing a $\\beta$-VAE as a lossy channel with distortion $D = -\\mathbb{E}[\\log p_\\theta(x \\mid z)]$ and rate $R = \\mathbb{E}[D_{\\mathrm{KL}}(q_\\phi(z \\mid x) \\parallel p(z))]$, what happens along the Pareto frontier when you lower $\\beta$ from `3.0` to `1.0`?",
       options: [
-        "Lowering $\\beta$ forces the latent code $z$ to become strictly deterministic with zero variance.",
-        "Lowering $\\beta$ converts the encoder-decoder architecture into a bijective normalizing flow.",
-        "Lowering $\\beta$ relaxes the rate penalty toward the prior, allowing $q_\\phi(z \\mid x)$ to transmit more nats about $x$ for lower reconstruction distortion.",
-        "Lowering $\\beta$ drives the true data marginal likelihood $\\log p(x)$ upward."
+        "Both rate $R$ and distortion $D$ drop simultaneously to zero.",
+        "Rate $R$ shrinks toward zero, causing posterior collapse and blurrier reconstructions.",
+        "Lowering the slope penalty $\\beta = -\\partial D / \\partial R$ lets the encoder transmit more nats (higher rate $R$) to achieve sharper reconstructions (lower distortion $D$).",
+        "The encoder switches from amortized inference to exact MCMC sampling."
       ],
       correctIndex: 2,
-      hint: "Consider how scaling the KL term changes the relative price of encoding extra information in $z$.",
-      explanation: "In the rate-distortion tradeoff, $\\beta$ sets the price of latent KL rate. Reducing $\\beta$ lets the encoder store richer input-specific information in $z$, reducing reconstruction error at the cost of higher KL divergence."
+      hint: "In minimizing $D + \\beta R$, what happens to the optimal $(R, D)$ operating point when the price $\\beta$ per nat of rate $R$ falls by a factor of three?",
+      explanation: "Because $\\beta$ sets the price of latent KL rate, lowering $\\beta$ from `3.0` to `1.0` buys lower reconstruction distortion $D$ by spending more latent rate $R$, moving cleanly to the true ELBO operating point."
     },
     {
       id: "quiz-4",
-      title: "IWAE vs Single-Sample ELBO",
+      title: "IWAE Convergence and Gradient Subtlety",
       kicker: "Multi-Sample Bounds",
-      question: "Suppose a Gaussian VAE encoder poorly matches a skewed true posterior $p(z \\mid x)$. What happens when you switch from standard ELBO ($K = 1$) to an IWAE bound with $K = 32$ latent draws?",
+      question: "A team raises IWAE sample count from $K = 1$ to $K = 32$ on a skewed posterior. What is the true mathematical effect on the variational bound $\\mathcal{L}_K$ and compute?",
       options: [
-        "The expected bound drops below $\\mathcal{L}_1$ because bad samples corrupt the average.",
-        "The encoder no longer needs a decoder likelihood $p_\\theta(x \\mid z)$ during training.",
-        "The latent dimension shrinks automatically by a factor of `32`.",
-        "Averaging `32` importance ratios inside the concave logarithm down-weights poor draws and monotonically tightens the bound toward true $\\log p(x)$."
+        "Expected $\\mathcal{L}_{32}$ equals $\\mathcal{L}_1$, and only gradient variance decreases.",
+        "Expected $\\mathcal{L}_{32}$ overshoots $\\log p(x)$ slightly because of importance reweighting.",
+        "Compute stays constant in $K$ because all 32 latent draws reuse one decoder pass.",
+        "Expected $\\mathcal{L}_{32}$ tightens monotonically toward $\\log p(x)$ via Jensen's inequality (bias shrinks as $\\mathcal{O}(1/K)$), at `32x` per-example decoder cost and lower standard encoder-gradient SNR."
       ],
       correctIndex: 3,
-      hint: "Recall Jensen's inequality applied to averaging importance weights inside $\\log$.",
-      explanation: "Because $\\log$ is concave, averaging $K$ importance ratios $p(x, z_k)/q(z_k \\mid x)$ inside the logarithm produces a tighter lower bound $\\mathcal{L}_{32} \\ge \\mathcal{L}_1$ that approaches exact $\\log p(x)$ as $K \\to \\infty$."
+      hint: "How fast does the bias $\\log p(x) - \\mathcal{L}_K$ shrink inside $\\log(\\frac{1}{K}\\sum w_k)$, and how do per-example compute and encoder-gradient SNR change with $K$?",
+      explanation: "Averaging $K$ importance ratios inside the concave $\\log$ shrinks the inference gap $\\log p(x) - \\mathcal{L}_K$ as $\\mathcal{O}(1/K)$, while costing $K\\times$ memory/compute and reducing naive encoder gradient SNR (motivating DReG estimators)."
     },
     {
       id: "quiz-5",
-      title: "Flow Priors & Generative Continuum",
+      title: "Manifold Compression Plus Expressive Priors",
       kicker: "Unifying Models",
-      question: "Why do modern generative architectures combine VAEs, normalizing flows, and continuous-time diffusion (as in [Lab D.3](#lab=score-sdes-probability-flow-cfg-dit) and [Lab 2.6](#lab=probabilistic-inverse-flows-smdp)) rather than using a plain isotropic Gaussian prior for everything?",
+      question: "Why do modern high-resolution generators (such as Latent Diffusion and DiT in [Lab D.3](#lab=score-sdes-probability-flow-cfg-dit)) pair a VAE compressor with an expressive latent flow or diffusion prior instead of running a pixel-space RealNVP flow directly?",
       options: [
-        "Plain Gaussian priors cannot be sampled on GPUs in parallel.",
-        "Flexible flow priors and continuous-time trajectories eliminate multimodal prior mismatch while keeping compact latent manifolds and tractable training.",
-        "Normalizing flows only operate on 1D scalar distributions and cannot scale past two variables.",
-        "Diffusion models replace all probability densities with adversarial discriminators."
+        "Pixel-space RealNVP flows cannot evaluate exact log-likelihoods.",
+        "A bijective pixel-space flow must carry all $D$ ambient dimensions (including high-frequency sensor noise) through every layer, whereas a VAE compresses onto a $d \\ll D$ manifold and an expressive latent prior eliminates Gaussian prior holes.",
+        "VAEs are strictly invertible bijections on pixel space while RealNVP flows are lossy.",
+        "Gaussian priors already achieve zero prior mismatch on multimodal image datasets."
       ],
       correctIndex: 1,
-      hint: "Think about combining the compact latent compression of VAEs with the multimodal expressivity of invertible maps and continuous trajectories.",
-      explanation: "Latent compression avoids full ambient dimensionality while flow priors and latent diffusion eliminate rigid unimodal prior mismatch, unifying exact density geometry with scalable generative modeling."
+      hint: "Why must a pixel-space diffeomorphism $f: \\mathbb{R}^D \\to \\mathbb{R}^D$ carry every ambient coordinate through every layer, whereas a VAE paired with a latent flow prior avoids that overhead?",
+      explanation: "Diffeomorphisms preserve ambient dimension $D$, forcing pixel-space flows to spend massive capacity on pixel noise. Compressing into a compact $d \\ll D$ VAE latent space and fitting a flow or diffusion prior solves both ambient dimensionality and multimodal prior mismatch."
     }
   ],
 

@@ -599,7 +599,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       id: "intro-3-adjoint",
       kicker: "Adjoint State Method",
       title: "One Backward Wave Computes Every Sensitivity at Once",
-      body: "Slide 2 showed that nudging inputs one by one scales linearly with the number of design knobs $|\\theta|$. The **Adjoint Method** flips the question around: because we only care about *one* scalar performance score $J$ (such as total drag or mismatch), we do not need to know how every individual knob perturbs every single node.\n\nInstead, we run **one forward solve** for the blue states $u$, then send **one backward sensitivity wave** $\\lambda$ (shown by the green leftward arrows) from the objective $J$ across all stations simultaneously. Each value $\\lambda_i$ answers how much $J$ shifts if station $i$'s force balance is nudged by `+1`. Multiplying $\\lambda$ against how each knob enters the equation immediately gives all `1,024` gradients at once! Look at the HUD and bottom card: total solve cost stays frozen at **2 solves** ($O(1)$ in $|\\theta|$), and $|\\text{Adj} - \\text{FD}| \\sim 10^{-14}$ proves both methods agree to machine precision. Next, we preview how time-dependent rollouts manage GPU memory.",
+      body: "Slide 2 showed that nudging inputs one by one scales linearly with the number of design knobs $|\\theta|$. The **Adjoint Method** flips the question around: because we only care about *one* scalar performance score $J$ (such as total drag or mismatch), we do not need to know how every individual knob perturbs every single node.\n\nInstead, we run **one forward solve** for the blue states $u$, then solve a single transpose system $A^\\top \\lambda = -\\partial J / \\partial u$ to send **one backward sensitivity wave** $\\lambda$ (shown by the green leftward arrows) across all stations simultaneously. Each value $\\lambda_i$ measures how much $J$ shifts if station $i$'s force balance is nudged by `+1`, so one inner product $dJ/d\\theta = \\lambda^\\top (\\partial R/\\partial\\theta)$ gives all `1,024` gradients at once. Look at the HUD and bottom card: total solve cost stays frozen at **2 solves** ($O(1)$ in $|\\theta|$), and $|\\text{Adj} - \\text{FD}| \\sim 10^{-14}$ confirms machine precision. Next, we see how long time rollouts manage GPU memory.",
       callout: "The green Adjoint bar stays fixed at `2` solves for any parameter count $|\\theta|$, matching Finite Differences to machine precision (`~1e-14`).",
       presetPatch: {
         mode: "adjoint",
@@ -617,10 +617,10 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
     },
     {
       id: "intro-4-roadmap",
-      kicker: "Lab Roadmap",
+      kicker: "Checkpointing & Safety",
       title: "Memory Checkpointing for Long Rollouts, Then Safety Bounds",
-      body: "Slide 3 showed how one backward adjoint wave computes thousands of sensitivities in just `2` solves. Real simulations also unroll forward across $T$ time steps, creating a hidden memory bottleneck: saving every single intermediate step on an automatic-differentiation tape quickly overflows GPU video memory (**VRAM**). Look at the bottom-right **Revolve** card: saving only $\\lceil\\log_2 T\\rceil$ periodic keyframes and replaying short gaps keeps memory tiny while preserving exact gradients.\n\nThis lab connects both pillars of trustworthy Physical AI. First, Steps 1 and 2 let you test the finite-difference scaling wall and Revolve checkpointing memory yourself. Then, Steps 3 and 4 switch to **Conformal Uncertainty Quantification (UQ)**, where you will wrap a fast neural surrogate in distribution-free error envelopes and trigger an automatic safety brake whenever a new test input drifts out-of-distribution.",
-      callout: "Steps 1 and 2 master $O(1)$ adjoint gradients and Revolve memory; Steps 3 and 4 build distribution-free Conformal UQ safety brakes.",
+      body: "Slide 3 showed how one backward adjoint wave computes thousands of sensitivities in just `2` solves. Real simulations also unroll forward across $T$ time steps, creating a hidden memory bottleneck: saving every single intermediate step on an automatic-differentiation tape consumes $O(T)$ GPU video memory (**VRAM**) and overflows on long trajectories. Look at the bottom-right **Revolve** card: saving only $\\lceil\\log_2 T\\rceil$ periodic keyframes and replaying short gaps keeps VRAM logarithmic while preserving exact gradients.\n\nFast optimization is only half of trustworthy Physical AI. Once teams accelerate design loops with neural surrogates, they still need distribution-free **Conformal Uncertainty Quantification (UQ)** to bound prediction error and trigger an automatic safety brake whenever a new query drifts out-of-distribution. Next, you will put adjoint scaling, Revolve checkpointing, and conformal guardrails to the test.",
+      callout: "Revolve cuts rollout VRAM from $O(T)$ to $O(\\log_2 T)$; Conformal UQ later wraps fast surrogates in distribution-free safety brakes.",
       presetPatch: {
         mode: "adjoint",
         paramDim: 1024,
@@ -739,8 +739,8 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
     {
       id: "scaling-wall",
       title: "The Parameter Scaling Wall (O(|θ|))",
-      body: "On screen is our 6-node coupled physical chain $u_0 \\dots u_5$ (kept at 6 stations so every state bar stays easy to read), paired with the bottom **Solve Cost** card tracking how real CAD optimization scales as we add more adjustable shape knobs $|\\theta|$. Right now the problem has only `64` design parameters, so brute-force **Finite Differences** still look manageable.\n\nImagine scaling that same wing or bracket up to a realistic high-resolution surface mesh with over a thousand independent shape parameters. Expand the design parameter count into the thousand-parameter regime and compare the surging red Finite Difference solve bar against the flat green Adjoint bar. Notice how quickly forward perturbations hit a computational wall while adjoint cost stays pinned at `2` solves, setting up Step 2's backward sensitivity wave.",
-      tryPrompt: "Scale the design problem into the thousand-parameter regime to compare brute-force Finite Difference solves against constant Adjoint cost.",
+      body: "On screen is our 6-node coupled physical chain $u_0 \\dots u_5$ (kept at 6 stations so every state bar stays easy to read), paired with the bottom **Solve Cost** card tracking how gradient computation scales with design dimension $|\\theta|$. At the starting baseline ($|\\theta| = 64$), brute-force **Finite Differences** require `65` solves, which can still appear manageable.\n\nA colleague conjectures that adjoint solve count must also grow noticeably once a realistic CAD surface mesh exceeds a thousand independent shape parameters. Put that conjecture to the test by exploring the thousand-parameter design regime and comparing how the red Finite Difference solve counter and the green Adjoint counter each respond.",
+      tryPrompt: "Test the colleague's scaling claim in the thousand-parameter CAD regime and compare how Finite Difference and Adjoint solve counts respond.",
       presetPatch: {
         mode: "adjoint",
         paramDim: 64,
@@ -757,8 +757,8 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       usesClock: false,
       autoPlay: false,
       goal: {
-        prompt: "Push the wing design problem past a thousand adjustable shape parameters to expose the linear Finite Difference scaling wall.",
-        hint: "Slide Parameter Dim |θ| past 1,000 and compare the red FD Solves counter against the constant Adjoint Solves = 2 readout.",
+        prompt: "Explore the thousand-parameter CAD design regime to contrast linear Finite Difference solve growth against constant Adjoint cost.",
+        hint: "For a single scalar objective $J$, how many PDE solves does finite differencing require as design dimension $|\\theta|$ grows past a thousand, and why does the adjoint solve count stay unchanged?",
         check: (_sim, params) => Number(params.paramDim ?? 64) >= 1024,
         progressText: (_sim, params) => {
           const d = Math.round(Number(params.paramDim ?? 64));
@@ -770,7 +770,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       takeaway:
         "Forward finite differences require one extra PDE solve per design knob, hitting an $O(|\\theta|)$ scaling wall that adjoints bypass completely.",
       whyExplanation:
-        "You just exposed the fundamental bottleneck of forward-mode sensitivity analysis. Because finite differences perturb one shape parameter at a time and re-solve the entire coupled system, solve count grows strictly linearly as $|\\theta| + 1$. In contrast, the adjoint method scales with the number of scalar objectives (`1` drag metric) rather than the number of inputs, holding total cost at `2` passes even past a thousand parameters.",
+        "You just refuted the colleague's claim and exposed the bottleneck of forward-mode sensitivity analysis. Because finite differences perturb one shape parameter at a time and re-solve the entire coupled system, solve count grows strictly linearly as $|\\theta| + 1$. In contrast, the adjoint method scales with the number of scalar objectives (`1` drag metric) rather than the number of inputs, holding total cost at `2` passes even past a thousand parameters.",
       camera: { scale: 1.10, nx: 0.45, ny: 0.65 },
       formalization: {
         label: "Formalize FD Scaling vs Reverse Memory",
@@ -806,8 +806,8 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
           camera: { scale: 1.05, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Now test both sensitivity propagation and rollout memory together on the 6-node chain. Dragging the orange **target load** handle $u^*_4$ changes the mismatch at station `4`, sending one backward **Lagrange multiplier** wave $\\lambda_0 \\dots \\lambda_5$ leftward across every coupled node via a single transpose linear solve ($A^\\top \\lambda = -\\partial J / \\partial u$), while $|\\text{Adj} - \\text{FD}| \\sim 10^{-14}$ confirms exact accuracy.\n\nAt the same time, look at the bottom-right **Revolve Checkpointing** card. Extend the simulation into a long multi-hundred-step rollout horizon so linear orange `AD Tape` VRAM climbs far above logarithmic green `Revolve` checkpoint memory, then answer the concept check. After mastering fast physics gradients, Step 3 shifts to certifying surrogate accuracy with conformal prediction.",
-      tryPrompt: "Extend the simulation into a long multi-hundred-step rollout horizon to separate linear AD Tape VRAM from logarithmic Revolve memory, drag target load u*₄ to watch λ₀..λ₅ update together, and answer the check.",
+      body: "On our 6-node chain right now, dragging the orange **target load** handle $u^*_4$ changes station `4`'s mismatch and sends one backward **Lagrange multiplier** wave $\\lambda_0 \\dots \\lambda_5$ leftward via $A^\\top \\lambda = -\\partial J / \\partial u$, matching finite differences to `~1e-14`. At the starting short horizon (`T = 120`), orange `AD Tape` VRAM and green `Revolve` VRAM sit relatively close together.\n\nAn engineer claims that storing every forward frame on a naive autodiff tape remains nearly as memory-efficient as binomial checkpointing even on long unsteady simulations. Test that claim in the multi-hundred-step rollout regime while probing $u^*_4$, then answer the concept check.",
+      tryPrompt: "Test the autodiff-tape memory claim in a long multi-hundred-step rollout regime, probe target load u*₄ to watch λ₀..λ₅ update together, and answer the check.",
       presetPatch: {
         mode: "adjoint",
         paramDim: 512,
@@ -824,8 +824,8 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       usesClock: false,
       autoPlay: false,
       goal: {
-        prompt: "Push the simulation into a long rollout horizon where linear O(T) AD Tape VRAM dramatically exceeds logarithmic O(log₂ T) Revolve checkpointing.",
-        hint: "Increase Rollout Horizon T past 300 steps and watch the orange Tape bar outrun the compact green Revolve bar.",
+        prompt: "Reach a long unsteady rollout regime where linear O(T) AD Tape VRAM dramatically exceeds logarithmic O(log₂ T) Revolve checkpointing.",
+        hint: "Because naive AD Tape memory scales linearly with horizon $T$ while Revolve stores only $\\lceil\\log_2 T\\rceil$ checkpoints, how does the gap between the orange and green VRAM bars grow as $T$ enters the multi-hundred-step regime?",
         check: (_sim, params) => Number(params.horizonT ?? 120) >= 320,
         progressText: (_sim, params) => {
           const T = Math.round(Number(params.horizonT ?? 120));
@@ -845,14 +845,14 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
           "`2,048` squared solves because every surface control point interacts with every other point."
         ],
         correctIndex: 0,
-        hint: "Check whether the right-hand side $-\\partial J / \\partial u$ of the adjoint equation $A^\\top \\lambda = -\\partial J / \\partial u$ depends on the number of input knobs $|\\theta|$.",
+        hint: "Does the right-hand side $-\\partial J / \\partial u$ of the adjoint system $A^\\top \\lambda = -\\partial J / \\partial u$ depend on the number of input knobs $|\\theta|$ or only on the number of scalar objectives?",
         explanation:
           "Because the adjoint system $A^\\top \\lambda = -\\partial J / \\partial u$ is driven only by the single scalar objective $J$, solving it once produces the multiplier vector $\\lambda$, which yields every component of $dJ / d\\theta$ via one fast inner product."
       },
       takeaway:
         "One forward pass and one backward adjoint pass compute all $|\\theta|$ sensitivities together while Revolve keeps rollout VRAM at $O(\\log_2 T)$.",
       whyExplanation:
-        "You just observed both pillars of scalable differentiable physics: reverse-mode adjoint sensitivity and binomial checkpointing. Solving $A^\\top \\lambda = -\\partial J / \\partial u$ propagated station `4`'s mismatch backward across the entire coupled chain in a single solve matching finite differences to `1e-14`. Meanwhile, growing horizon $T$ caused naive AD Tape memory to expand linearly while Revolve held VRAM logarithmic by storing only a handful of keyframes.",
+        "You just refuted the tape-memory claim and observed both pillars of scalable differentiable physics: reverse-mode adjoint sensitivity and binomial checkpointing. Solving $A^\\top \\lambda = -\\partial J / \\partial u$ propagated station `4`'s mismatch backward across the coupled chain in a single pass matching finite differences to `1e-14`, while growing $T$ drove naive AD Tape memory linearly upward as Revolve held VRAM logarithmic with only a handful of keyframes.",
       camera: { scale: 1.05, nx: 0.52, ny: 0.52 },
       formalization: {
         label: "Formalize the Adjoint State Equation",
@@ -909,8 +909,8 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
           camera: { scale: 1.05, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "On screen are the `120` blue held-out calibration runs alongside the **Sorted Residual CDF** sorting every past surrogate error $s_i = |y_i - \\hat{f}(x_i)|$. Under **exchangeability**, every calibration point carries equal weight `1/120`, and the dashed green line at height $1 - \\alpha$ picks out the split conformal safety radius $\\hat{\\tau}_{\\text{split}}$.\n\nSuppose this surrogate is promoted from offline exploration to a safety-critical design loop where a `10%` miss rate is far too risky and engineers demand at least **`95%` finite-sample coverage**. Adjust the allowed **Miscoverage** control to meet that stricter safety bar, watching the green target line rise on the CDF and the certified error band expand into the upper residual tail. Next, Step 4 reveals what breaks when a new query leaves the blue cloud altogether.",
-      tryPrompt: "Tighten the allowed miscoverage rate to demand at least 95% finite-sample coverage and watch the Split Conformal error radius expand.",
+      body: "On screen are `120` blue held-out calibration runs alongside the **Sorted Residual CDF** sorting every past surrogate error $s_i = |y_i - \\hat{f}(x_i)|$. Under **exchangeability**, every calibration point carries equal weight `1/120`, and the starting `10%` miscoverage rate certifies `90%` finite-sample coverage.\n\nA product manager wants to deploy this surrogate in a safety-critical flight loop requiring at least **`95%` certified finite-sample coverage**, claiming that demanding stricter reliability will shrink the certified error radius $\\hat{\\tau}_{\\text{split}}$. Put their claim to the test by configuring the calibration for at least `95%` coverage and checking which way the error band actually moves.",
+      tryPrompt: "Test the product manager's claim by achieving at least `95%` certified finite-sample coverage and observing how $\\hat{\\tau}_{\\text{split}}$ responds.",
       presetPatch: {
         mode: "conformal",
         paramDim: 512,
@@ -927,8 +927,8 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       usesClock: false,
       autoPlay: false,
       goal: {
-        prompt: "Configure Split Conformal calibration for a strict high-reliability regime (at least 95% certified finite-sample coverage).",
-        hint: "Target coverage equals 1 - α, so lower the Miscoverage α slider until allowed misses drop to 5% or less and watch Split τ̂ widen.",
+        prompt: "Achieve a high-reliability Split Conformal calibration with at least `95%` certified finite-sample coverage.",
+        hint: "If target coverage equals $1 - \\alpha$, what allowed miss rate $\\alpha$ achieves `95%` coverage, and does lifting the $1 - \\alpha$ threshold on the sorted residual CDF widen or narrow $\\hat{\\tau}_{\\text{split}}$?",
         check: (_sim, params) => Number(params.alpha ?? 0.1) <= 0.05,
         progressText: (sim, params) => {
           const conf = ensureConformal(sim, params);
@@ -940,7 +940,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       takeaway:
         "Split conformal prediction guarantees finite-sample coverage under exchangeability by picking the empirical $(1 - \\alpha)$ residual quantile.",
       whyExplanation:
-        "You just traded band tightness for higher finite-sample reliability on the empirical residual CDF. Reducing allowed miscoverage $\\alpha$ lifted the green $1 - \\alpha$ horizontal line, forcing $\\hat{\\tau}_{\\text{split}}$ further right along the sorted residuals so at least `95%` of exchangeable future queries fall inside the certified interval without any Gaussian error assumption.",
+        "You just refuted the product manager's claim and observed the core coverage-versus-width tradeoff on the empirical residual CDF. Reducing allowed miscoverage $\\alpha$ lifted the green $1 - \\alpha$ horizontal line, pulling $\\hat{\\tau}_{\\text{split}}$ further right into the upper tail of sorted residuals so at least `95%` of exchangeable future queries fall inside the certified interval without any Gaussian error assumption.",
       camera: { scale: 1.05, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize Split Conformal Coverage",
@@ -957,7 +957,7 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
         {
           id: "bridge-4a-covariate-shift",
           kicker: "Concept Bridge",
-          title: "Leaving the Cloud: Shift Kernel σ, Kish ESS & p_{n+1} Abstention",
+          title: "Leaving the Cloud: Shift Kernel σ, Kish ESS & pₙ₊₁ Abstention",
           body: "Step 3's split conformal guarantee relied on **exchangeability**: the new test input looked just like the `120` blue calibration dots. In real engineering, flight envelopes shift and new geometries move **out-of-distribution (OOD)**, a regime called **covariate shift**. When $x_{\\text{test}}$ drifts away from the cloud, trusting equal weights across all `120` distant past runs silently breaks the safety guarantee.\n\n**Weighted conformal prediction** repairs this by weighting each past calibration dot according to how close it lies to $x_{\\text{test}}$, controlled by **Shift Kernel** width $\\sigma$ (smaller $\\sigma$ fades distant dots faster). **Kish Effective Sample Size (`ESS`)**, defined as $(\\sum w_i)^2 / \\sum w_i^2$, counts how many truly relevant nearby runs still support our query. If one lonely edge dot dominates, `ESS` collapses toward `1` (tripping the red guardrail brake below `30`). Better still, weighted conformal places reserved probability mass $p_{n+1}$ at $+\\infty$ for the unseen test point itself: once $p_{n+1} > \\alpha$, the certified radius snaps to **`+∞ ABSTAIN`**, signaling the system to hand control back to an exact physics solver. Next, trigger that safety brake yourself.",
           callout: "As $x_{\\text{test}}$ leaves the calibration cloud, distant blue dots fade, Kish ESS collapses, and $\\hat{\\tau}_w$ snaps to `+∞ ABSTAIN`.",
           presetPatch: {
@@ -976,8 +976,8 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Right now, the test query $x_{\\text{test}}$ sits close to the center of the `120` blue calibration runs, so plenty of nearby evidence keeps Kish **ESS** healthy and the weighted conformal band $\\hat{\\tau}_w$ finite and narrow. Recall that a trustworthy surrogate must recognize when a new input leaves its training experience instead of guessing with false confidence.\n\nMove the query out-of-distribution by dragging $x_{\\text{test}}$ away from the blue cloud (or using the shift and kernel controls below) until nearby evidence thins out completely and reserved test mass $p_{n+1}$ exceeds allowed miscoverage $\\alpha$. Watch the blue dots fade, the weighted CDF curve flatten below the green $1 - \\alpha$ line, and the guardrail engage **`+∞ ABSTAIN`** so an exact physics solver safely takes over.",
-      tryPrompt: "Move the test query far enough out-of-distribution that local calibration support vanishes and the weighted conformal guardrail triggers +∞ ABSTAIN.",
+      body: "Right now, the test query $x_{\\text{test}}$ sits close to the center of the `120` blue calibration runs, so plenty of nearby evidence keeps Kish **ESS** healthy and the weighted conformal band $\\hat{\\tau}_w$ finite and narrow.\n\nA skeptical engineer claims that weighted conformal prediction can always issue a finite certified error bar for any test query simply by enlarging the interval slightly. Falsify that claim directly: find an out-of-distribution regime where local calibration support collapses and the weighted conformal guardrail refuses any finite bound (`+∞ ABSTAIN`).",
+      tryPrompt: "Falsify the always-finite-bound claim by finding an out-of-distribution regime where weighted conformal calibration triggers `+∞ ABSTAIN`.",
       presetPatch: {
         mode: "conformal",
         paramDim: 512,
@@ -994,8 +994,8 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       usesClock: false,
       autoPlay: false,
       goal: {
-        prompt: "Drive the test query into severe covariate shift until no finite calibration bound can certify safety and the guardrail snaps to +∞ ABSTAIN.",
-        hint: "Drag the x_test handle far outside the blue calibration cloud (or increase Test Shift and tighten Shift Kernel σ) until Weighted τ̂_w reads +∞ ABSTAIN.",
+        prompt: "Find a severe covariate-shift regime where no finite calibration bound can certify safety and the guardrail snaps to `+∞ ABSTAIN`.",
+        hint: "As a test query moves far outside the calibration cloud (or as the shift kernel localizes more tightly), what happens to the reserved test probability mass $p_{n+1}$ relative to allowed miscoverage $\\alpha$?",
         check: (sim, params) =>
           !Number.isFinite(ensureConformal(sim, params).weightedQuantile),
         progressText: (sim, params) => {
@@ -1003,12 +1003,12 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
           return `ESS=${conf.ess.toFixed(1)} · Weighted τ̂_w=${Number.isFinite(conf.weightedQuantile) ? conf.weightedQuantile.toFixed(3) : "+∞ ABSTAIN"}`;
         },
         insight:
-          "Once reserved test likelihood mass p_{n+1} exceeds allowed miscoverage α, no finite residual quantile can certify coverage, so the guardrail abstains."
+          "Once reserved test likelihood mass $p_{n+1}$ exceeds allowed miscoverage $\\alpha$, no finite residual quantile can certify coverage, so the guardrail abstains."
       },
       takeaway:
         "Under severe covariate shift, weighted conformal prediction collapses Kish ESS and triggers $+\\infty$ abstention rather than issuing unsafe guesses.",
       whyExplanation:
-        "You just triggered a mathematically certified out-of-distribution safety brake. Moving $x_{\\text{test}}$ away from the calibration cloud starved neighbor likelihood weights, collapsing Kish ESS and pushing the weighted empirical CDF ceiling below $1 - \\alpha$. Because reserved test mass $p_{n+1}$ exceeded $\\alpha$, weighted conformal prediction refused to output a misleading finite error bar and snapped to $+\\infty$ abstention so control hands back to an exact solver.",
+        "You just refuted the always-finite-bound claim and triggered a certified out-of-distribution safety brake. Moving $x_{\\text{test}}$ far from the calibration cloud starved neighbor likelihood weights, collapsing Kish ESS and pushing the weighted empirical CDF ceiling below $1 - \\alpha$. Because reserved test mass $p_{n+1}$ exceeded $\\alpha$, weighted conformal prediction refused to fabricate a finite error bar and snapped to $+\\infty$ abstention so control hands back to an exact solver.",
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize Weighted Conformal & Kish ESS",
@@ -1022,19 +1022,19 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
   masteryQuiz: [
     {
       id: "quiz-03-fd-vs-adjoint",
-      title: "When Adjoints Beat Finite Differences",
+      title: "When Forward Beats Reverse (and Vice Versa)",
       question:
-        "A structural design team wants gradients of **1 scalar stress objective** $J$ with respect to **`2,000` CAD mesh parameters** $\\theta$. Why does the adjoint method dramatically outperform forward finite differences?",
+        "Suppose an engineering task flips from optimizing `1` scalar drag objective over `2,000` CAD knobs to computing the full sensitivity Jacobian of `2,000` sensor outputs with respect to just `3` actuator inputs. A teammate insists reverse-mode adjoints are still orders of magnitude faster than forward sensitivities. What is the flaw in their claim?",
       options: [
-        "Finite differences require `2,001` full PDE solves (scaling with inputs), whereas the adjoint needs just `1` forward and `1` backward solve (scaling with outputs).",
-        "Adjoints skip solving the forward physics equation altogether and read sensitivities directly from the target load.",
-        "Finite differences only apply to 1D systems with fewer than `10` nodes.",
-        "Adjoints approximate all `2,000` gradients by dropping the coupling matrix $A$."
+        "Reverse-mode adjoints scale with output count $m$ (`2,000` backward solves), whereas forward sensitivities scale with input count $p$ (`3` forward tangent solves), so forward mode wins whenever $p \\ll m$.",
+        "Adjoints cannot differentiate through coupled linear systems once the number of actuators drops below `10`.",
+        "Forward finite differences always require `2,001` PDE solves regardless of how few inputs exist.",
+        "Both forward and reverse modes cost exactly `2` PDE solves for any input dimension $p$ and output dimension $m$."
       ],
       correctIndex: 0,
-      hint: "Compare how many inputs (`2,000`) versus how many scalar outputs (`1`) enter the problem, and recall the scaling law $|\\theta| + 1$ versus `2`.",
+      hint: "Compare forward-mode cost $O(p)$ against reverse-mode adjoint cost $O(m)$ when input dimension is $p = 3$ and output dimension is $m = 2,000$?",
       explanation:
-        "Forward finite differences scale linearly with input dimension ($|\\theta| + 1$ solves), whereas reverse-mode adjoints scale with output dimension (`1` scalar objective $J$). Solving one forward system and one transpose adjoint system delivers all `2,000` exact gradients in just `2` passes.",
+        "Forward sensitivities (tangent linear or finite differences) require $O(p)$ solves while reverse-mode adjoints require $O(m)$ solves. Adjoints dominate shape optimization because $p \\gg m$ (`2,000` knobs, `1` scalar drag), but forward mode wins decisively when $p = 3 \\ll m = 2,000$.",
       presetPatch: {
         mode: "adjoint",
         paramDim: 2000,
@@ -1049,19 +1049,19 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
     },
     {
       id: "quiz-03-revolve-memory",
-      title: "Why Revolve Checkpointing Exists",
+      title: "Horizon Scaling in Revolve Checkpointing",
       question:
-        "When differentiating through a long unsteady fluid rollout of $T = 500$ time steps, what specific engineering tradeoff does **Revolve checkpointing** make compared to a naive autodiff tape?",
+        "Doubling an unsteady fluid rollout from $T = 250$ to $T = 500$ time steps doubles naive `AD Tape` VRAM. Under logarithmic **Revolve checkpointing** ($\\lceil\\log_2 T\\rceil$ snapshots), how does VRAM change and what engineering price do you pay?",
       options: [
-        "It increases GPU VRAM by a factor of `500` so the backward sweep never has to recompute any state.",
-        "It slashes GPU VRAM from linear $O(T)$ down to logarithmic $O(\\log_2 T)$ snapshots by replaying short forward segments between checkpoints.",
-        "It drops the backward Lagrange multiplier $\\lambda$ and estimates gradients via random perturbations.",
-        "It freezes all design parameters after step `10` so no memory is needed for later steps."
+        "Revolve VRAM also doubles, while total forward compute drops in half.",
+        "Revolve needs only `1` additional checkpoint snapshot (logarithmic $O(\\log_2 T)$ VRAM), trading modest extra forward recomputation (`~2-3x`) between keyframes.",
+        "Revolve requires zero GPU memory by discarding all forward states and approximating gradients via finite differences.",
+        "Revolve freezes parameter gradients after step `250` so memory stays constant with zero recomputation."
       ],
       correctIndex: 1,
-      hint: "Compare the growth rate of the orange Tape VRAM bar versus the green Revolve VRAM bar as horizon $T$ grows large.",
+      hint: "By how much does $\\lceil\\log_2 T\\rceil$ increase when horizon $T$ doubles from `250` to `500`, and how does the backward pass recover unstored states between checkpoints?",
       explanation:
-        "A naive reverse-mode AD tape stores all $T$ forward states in GPU VRAM ($O(T)$ memory). Revolve stores only $\\lceil\\log_2 T\\rceil$ checkpoints and recomputes short sub-intervals during backpropagation, trading modest extra compute for huge VRAM savings.",
+        "Because $\\log_2(2T) = \\log_2(T) + 1$, doubling a rollout horizon adds just one extra stored keyframe under Revolve. In exchange for cutting VRAM from $O(T)$ to $O(\\log_2 T)$, the solver replays short forward segments between checkpoints during backpropagation.",
       presetPatch: {
         mode: "adjoint",
         paramDim: 512,
@@ -1076,19 +1076,19 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
     },
     {
       id: "quiz-03-split-conformal-alpha",
-      title: "Miscoverage α and Band Width",
+      title: "Miscoverage α and Certified Band Width",
       question:
-        "In **Split Conformal Prediction** over `120` exchangeable calibration runs, what happens to the certified error radius $\\hat{\\tau}_{\\text{split}}$ when you tighten allowed miscoverage $\\alpha$ from `20%` down to `2%`?",
+        "A colleague tightens allowed miscoverage $\\alpha$ from `20%` down to `2%` on `120` held-out calibration runs and predicts that the certified radius $\\hat{\\tau}_{\\text{split}}$ will shrink because the model is held to a stricter standard. What is the flaw in their prediction?",
       options: [
-        "The safety band shrinks sharply because demanding stricter coverage makes the surrogate more accurate.",
-        "The safety band stays completely unchanged because the `120` calibration residuals did not move.",
-        "The safety band widens into the upper tail of past residuals so at least `98%` of exchangeable test runs fall inside.",
-        "The algorithm discards the `18%` largest calibration errors before taking the quantile."
+        "Tightening $\\alpha$ retrains the surrogate weights online, shrinking residuals before taking the quantile.",
+        "The certified radius stays completely unchanged because the `120` held-out residuals did not move.",
+        "Raising target coverage $1 - \\alpha$ from `80%` to `98%` pulls the order statistic deeper into the upper error tail, widening $\\hat{\\tau}_{\\text{split}}$.",
+        "Split conformal discards the largest `18%` of calibration residuals whenever $\\alpha$ drops below `5%`."
       ],
       correctIndex: 2,
-      hint: "Target coverage is $1 - \\alpha$. Moving from `80%` coverage up to `98%` coverage raises the horizontal green line on the Sorted Residual CDF.",
+      hint: "On a monotonically increasing Sorted Residual CDF, what happens to the horizontal crossing point $\\hat{\\tau}_{\\text{split}}$ when target coverage $1 - \\alpha$ rises from `0.80` to `0.98`?",
       explanation:
-        "Split conformal picks the $\\lceil(n + 1)(1 - \\alpha)\\rceil$ order statistic of held-out residuals. Tightening $\\alpha$ from `20%` to `2%` lifts target coverage from `80%` to `98%`, pulling $\\hat{\\tau}_{\\text{split}}$ further into the upper error tail without needing Gaussian assumptions.",
+        "Split conformal selects the $\\lceil(n + 1)(1 - \\alpha)\\rceil$ order statistic of untouched calibration residuals. Raising $1 - \\alpha$ from `80%` to `98%` demands covering almost every past error, which strictly widens $\\hat{\\tau}_{\\text{split}}$ into the upper tail.",
       presetPatch: {
         mode: "conformal",
         paramDim: 512,
@@ -1103,19 +1103,19 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
     },
     {
       id: "quiz-03-ess-collapse",
-      title: "Interpreting Kish Effective Sample Size",
+      title: "Evaluating Kish ESS Under Covariate Shift",
       question:
-        "As a new flight-test query $x_{\\text{test}}$ moves far outside the `120`-point calibration cloud, why does **Kish Effective Sample Size (`ESS`)** collapse toward `1`?",
+        "Out of `120` calibration runs, severe covariate shift leaves one nearest boundary point with weight $w_1 = 1.0$ and the other `119` runs with $w_i \\approx 0$. What value does **Kish ESS** $= (\\sum w_i)^2 / \\sum w_i^2$ report, and why does it trip the safety brake?",
       options: [
-        "The calibration dataset automatically deletes points once shift distance exceeds `0.5`.",
-        "Choosing a small miscoverage $\\alpha$ forces `ESS` to approach zero regardless of query position.",
-        "Weighted conformal assigns equal weight `1/120` to every calibration point at all distances.",
-        "Distance-decaying likelihood weights concentrate nearly all mass onto just one or two closest edge points."
+        "It stays near `120` because all `120` calibration runs remain stored in memory.",
+        "It drops to `0` because the numerator $(\\sum w_i)^2$ vanishes whenever one weight dominates.",
+        "It equals `1 / 120`, meaning every calibration point now receives uniform weight.",
+        "It collapses to `1.0`, warning that effectively only a single calibration point supports the query so local error bounds are unreliable."
       ],
       correctIndex: 3,
-      hint: "Evaluate $\\mathrm{ESS} = (\\sum w_i)^2 / \\sum w_i^2$ when one nearest neighbor has weight `1` and the other `119` weights are practically `0`.",
+      hint: "Plug $w_1 = 1$ and $w_2 = \\dots = w_{120} = 0$ into $(\\sum w_i)^2 / \\sum w_i^2$: what number emerges, and how many independent neighbors does it represent?",
       explanation:
-        "Under covariate shift, importance weighting down-weights distant calibration runs so only the single nearest boundary dot keeps significant weight. That drives $(\\sum w_i)^2 / \\sum w_i^2 \\to 1$, warning that local evidence is exhausted.",
+        "When a single point carries weight `1` and all others are near `0`, $(\\sum w_i)^2 / \\sum w_i^2 = 1^2 / 1^2 = 1.0$. Even with `120` stored points, an ESS near `1` proves local evidence is exhausted and triggers fallback below the guardrail threshold (`ESS < 30`).",
       presetPatch: {
         mode: "conformal",
         paramDim: 512,
@@ -1132,17 +1132,17 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
       id: "quiz-03-abstain-meaning",
       title: "What +∞ Abstention Tells a System",
       question:
-        "Under severe covariate shift ($p_{n+1} > \\alpha$), a deployed neural CFD surrogate outputs **`τ̂_w = +∞` (ABSTAIN)**. Why is this the desired safety behavior rather than a software bug?",
+        "Under severe covariate shift ($p_{n+1} > \\alpha$), a deployed neural CFD surrogate outputs **`τ̂_w = +∞` (ABSTAIN)**. A software engineer opens a bug ticket to clamp $\\hat{\\tau}_w$ to the largest finite calibration error instead. Why would clamping break the system's safety guarantee?",
       options: [
-        "It refuses to fabricate a false finite error guarantee on unsupported inputs and signals the router to fall back to an exact solver or safe controller.",
-        "It certifies that the surrogate's true prediction error at $x_{\\text{test}}$ equals zero.",
-        "It indicates that the backward adjoint equation converged to machine precision (`1e-14`).",
-        "It tells the optimizer to multiply the learning rate by ten to leave the local minimum."
+        "Clamping fabricates an uncertified finite bound on unsupported out-of-distribution inputs, defeating the `+∞` abstention signal that routes control back to an exact physics solver.",
+        "Clamping drives the backward adjoint gradient error above `1e-14` during forward inference.",
+        "Clamping shrinks Kish ESS further by setting all calibration weights to zero.",
+        "Clamping forces miscoverage $\\alpha$ to exceed `1.0`, making the empirical CDF decrease."
       ],
       correctIndex: 0,
-      hint: "Compare returning a falsely narrow safety bar on an unseen wing regime against explicitly flagging missing evidence.",
+      hint: "If reserved probability mass $p_{n+1}$ at $+\\infty$ already exceeds allowed miscoverage $\\alpha$, can any finite residual from past calibration data still certify $1 - \\alpha$ coverage?",
       explanation:
-        "Weighted conformal prediction assigns probability mass $p_{n+1}$ at $+\\infty$ for the unseen test query. When $p_{n+1} > \\alpha$, no finite bound calibrated on past data can guarantee $1 - \\alpha$ coverage, so triggering an abstention brake prevents silent surrogate failures.",
+        "Weighted conformal prediction places probability mass $p_{n+1}$ at $+\\infty$ for the unseen test query. Once $p_{n+1} > \\alpha$, the weighted CDF never reaches $1 - \\alpha$ at any finite residual, so returning `+∞ ABSTAIN` is the exact mathematical mechanism that prevents silent OOD extrapolation and triggers exact-solver fallback.",
       presetPatch: {
         mode: "conformal",
         paramDim: 512,
@@ -1160,10 +1160,10 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
     {
       id: "dd-intro-1-hook",
       slideId: "intro-1-hook",
-      title: "PDE-Constrained Shape Optimization & Surrogate Risk",
+      title: "PDE-Constrained KKT Optimality & Surrogate Risk",
       category: "theory",
       markdown:
-        "Engineering inverse design minimizes a scalar performance functional $J(u(\\theta), \\theta)$ subject to governing physics $R(u, \\theta) = 0$ [@giles2000]. Modern workflows combine adjoint-informed neural operators [@shapedino2026] with distribution-free uncertainty bounds so designers can explore high-dimensional CAD manifolds rapidly without trusting unverified extrapolations.",
+        "Engineering inverse design minimizes a scalar functional $J(u(\\theta), \\theta)$ subject to the state constraint $R(u, \\theta) = 0$ [@giles2000]. First-order Karush-Kuhn-Tucker (KKT) stationarity of $\\mathcal{L}(u, \\theta, \\lambda) = J + \\lambda^\\top R$ couples three equations: primal feasibility ($R = 0$), dual adjoint feasibility ($(\\partial_u R)^\\top\\lambda = -\\partial_u J$), and reduced-gradient optimality ($\\partial_\\theta J + \\lambda^\\top \\partial_\\theta R = 0$). Modern pipelines accelerate this reduced-space search with derivative-informed neural operators [@shapedino2026] paired with conformal uncertainty envelopes to guard against out-of-distribution extrapolations.",
       formula:
         "\\min_{\\theta \\in \\mathbb{R}^p} J\\big(u(\\theta), \\theta\\big) \\quad \\text{subject to} \\quad R\\big(u(\\theta), \\theta\\big) = 0",
       citations: ["giles2000", "shapedino2026"]
@@ -1193,10 +1193,10 @@ export const lab03AdjointsConformal: LabDefinition<Lab03Sim> = {
     {
       id: "dd-intro-4-roadmap",
       slideId: "intro-4-roadmap",
-      title: "Unifying Differentiable Solvers With Calibrated UQ",
+      title: "Trust-Region Surrogate Optimization With Conformal Guardrails",
       category: "systems",
       markdown:
-        "Fast optimization and reliable deployment require two complementary mechanisms: adjoint differentiation scales gradient-based design to thousands of variables [@giles2000], while split and weighted conformal prediction provide finite-sample coverage guarantees that hold for any black-box neural surrogate [@angelopoulos2021]. Combining both creates closed-loop design pipelines that know when to accelerate with surrogates and when to query exact physics.",
+        "Fast optimization and reliable deployment form a closed-loop trust-region architecture: adjoint differentiation delivers $O(1)$ reduced gradients for high-dimensional design updates [@giles2000], while split and weighted conformal prediction certify finite-sample error bounds around any black-box surrogate without Gaussian assumptions [@angelopoulos2021]. Whenever an optimization step pushes $\\theta$ into an under-sampled regime where conformal radius widens or abstains, the outer trust-region controller invokes the exact PDE solver and appends the new run to the calibration bank.",
       formula:
         "\\text{Design Loop} = \\underbrace{\\mathcal{O}(1)\\text{ Adjoint } \\nabla_\\theta J}_{\\text{fast optimization}} \\;+\\; \\underbrace{\\mathbb{P}(|Y - \\hat{f}(X)| \\le \\hat{\\tau}) \\ge 1 - \\alpha}_{\\text{certified safety}}",
       citations: ["giles2000", "angelopoulos2021"]

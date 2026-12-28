@@ -334,9 +334,9 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
       id: "intro-1-what-is-vla",
       kicker: "Vision-Language-Action",
       title: "How a VLA Brain Turns Pixels and Prompts Into Action Chunks",
-      body: "Imagine telling a kitchen robot to pick up the red mug and pour water smoothly. A **Vision-Language-Action (VLA)** model turns a web-trained multimodal language model into a physical robot controller. It reads three streams of input tokens: camera **Image** patches, spoken **Text** words, and **Proprioception** (live joint-angle sensors telling the robot where its own arm currently sits).\n\nInstead of predicting just one tiny motor command at a time, modern VLAs output an **action chunk**, a short bundle of future joint targets such as `50` consecutive steps spanning one full second at `50 Hz`. Predicting a chunk keeps motion coherent across pauses and hesitation. On screen right now, you see the four token groups along the top and a `4x4` **attention mask** grid below showing which groups are allowed to share information. Next, we learn how to read every cell of that grid.",
+      body: "Imagine telling a kitchen robot to pick up the red mug and pour water smoothly. A **Vision-Language-Action (VLA)** model turns a web-trained multimodal language model into a physical robot controller reading three input streams: camera **Image** patches $I_t$, spoken **Text** words $L$, and **Proprioception** $q_t$ (live joint-angle sensors telling the robot where its arm currently sits).\n\nInstead of predicting a single motor step at a time, modern VLAs predict an **action chunk** $A_t = (a_t, a_{t+1}, \\dots, a_{t+H-1}) \\in \\mathbb{R}^{H \\times d_a}$, a bundle of $H = 50$ consecutive $d_a$-dimensional joint targets spanning `1.0 s` at `50 Hz`. Chunking keeps trajectories coherent across human pauses and shrinks compounding single-step drift. On screen right now are the four token groups along the top and the `4x4` **attention mask** grid below showing which groups may share information. Next, we learn how to read every cell of that grid.",
       callout:
-        "A VLA fuses camera patches, language instructions, and joint sensors to predict a multi-step future motor chunk.",
+        "A VLA maps camera patches, language instructions, and joint sensors to a multi-step future action chunk A_t.",
       presetPatch: { view: "architecture", arch: "vlm", chunkMode: "naive", delayMs: 160, tau: 1.0, advantageGate: false },
       visibleLayers: ["mask"],
       focusHandles: [],
@@ -348,7 +348,7 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
       id: "intro-2-attention-mask",
       kicker: "Attention Wiring",
       title: "Reading the 4x4 Attention Mask: Row Reads Column",
-      body: "Slide 1 introduced the four token groups inside a VLA pipeline. Inside a transformer, tokens exchange context using **attention**: each token queries helpful information stored by other tokens in a key-value memory buffer called the **KV-cache**. Read the `4x4` grid on screen as **Row reads Column**. A colored cell lets that row look at that column, whereas a blank `MASKED` cell blocks access.\n\nWhy does that wiring choice matter? Look at **LLaVA**, shown right now: it uses a strict **causal** mask where earlier Image tokens cannot peek forward at later Text prompt words. By contrast, **PaliGemma** uses a **Prefix-LM** mask with two-way (`BIDIR`) attention across Image and Text, letting visual patches fuse directly with the instruction before action decoding even begins. Next, we see why the Action columns must be sealed off from Image and Text rows.",
+      body: "Slide 1 introduced the four token groups inside a VLA pipeline. Inside a transformer, tokens exchange context using **attention** governed by a binary mask matrix $M$: each query row reads keys and values stored in a memory buffer called the **KV-cache** wherever $M_{ij} = 1$, while a blank `MASKED` cell ($M_{ij} = 0$) blocks access. Read the `4x4` grid on screen as **Row reads Column**.\n\nWhy does that wiring choice matter? Look at **LLaVA**, shown right now: it enforces a strict **causal** mask $M_{ij} = \\mathbf{1}\\{i \\ge j\\}$, so earlier Image tokens cannot peek forward at later Text prompt words. By contrast, **PaliGemma** uses a **Prefix-LM** mask with bidirectional (`BIDIR`, $M_{ij} = 1$) attention across Image and Text, fusing visual patches with the task instruction before action decoding even begins. Next, we see why Action columns must be sealed off from Image and Text rows.",
       callout:
         "Bidirectional Prefix-LM lets camera patches attend to task words directly, whereas causal LLaVA blocks Image tokens from reading Text.",
       presetPatch: { view: "architecture", arch: "llava", chunkMode: "naive", delayMs: 160, tau: 1.0, advantageGate: false },
@@ -362,7 +362,7 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
       id: "intro-3-kv-isolation",
       kicker: "KV-Cache Isolation",
       title: "Protecting the Cached VLM Prefix From Noisy Action Samples",
-      body: "Slide 2 compared how Image and Text tokens share information. Now switch to the $\\pi_0$ and **SmolVLA** blockwise mask shown on screen, and trace the curved attention arcs under the top token pills. These modern architectures attach a lightweight **Action Expert** that iteratively refines random Gaussian noise into a clean motion chunk across several denoising steps per camera frame.\n\nNotice a crucial engineering constraint: if the giant Vision-Language Model's Image or Text rows were allowed to read the noisy Action columns, every single denoising step would contaminate the VLM's saved `KV-cache` and force a slow full recomputation. Keeping `Image -> Action` and `Text -> Action` strictly `MASKED` lets the robot run the heavy VLM **once** per frame and reuse its clean cached scene notes across fast `50 Hz` Action Expert steps. Next, we compare discrete action bins against continuous flow curves.",
+      body: "Slide 2 compared how Image and Text tokens share information. Now switch to the $\\pi_0$ and **SmolVLA** blockwise mask shown on screen, and trace the curved attention arcs under the top token pills. These modern architectures attach a lightweight **Action Expert** that iteratively refines random Gaussian noise into a clean motion chunk across $N_{\\text{ODE}}$ denoising steps per camera frame.\n\nNotice a crucial systems constraint: if the giant Vision-Language Model's Image or Text rows were allowed to read the noisy Action columns, every denoising step would alter the VLM's saved `KV-cache` and force a slow full recomputation ($N_{\\text{ODE}} T_{\\text{VLM}}$). Keeping `Image -> Action` and `Text -> Action` strictly `MASKED` lets the robot run the heavy VLM **once** per frame ($T_{\\text{total}} = T_{\\text{VLM}} + N_{\\text{ODE}} T_{\\text{expert}}$) and reuse its clean cached scene notes across fast `50 Hz` steps. Next, we compare discrete action bins against continuous flow curves.",
       callout:
         "Masking VLM rows away from noisy Action columns lets the heavy vision-language backbone run once per frame while the Action Expert iterates fast.",
       presetPatch: { view: "architecture", arch: "pi0", chunkMode: "rtc", delayMs: 160, tau: 1.0, advantageGate: false },
@@ -376,7 +376,7 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
       id: "intro-4-tokens-vs-flow",
       kicker: "Action Representation",
       title: "From 256-Bin Staircases and FAST DCT to Continuous Flow",
-      body: "Slide 3 explained how blockwise masking protects the VLM cache. Now look at the right-hand continuity curve to compare how three VLA generations represent physical motion. Early models like **RT-2** and **OpenVLA** round each continuous joint command into **256 discrete vocabulary bins** and emit them one token at a time. That discretization creates the jagged orange staircase error shown on screen and caps control speed around `5 Hz`.\n\n**FAST** improves discrete tokenization by compressing smooth chunks into cosine waves (**DCT**, like JPEG audio/image compression) packed with **Byte-Pair Encoding (BPE)**. Modern flow VLAs ($\\pi_0$ and **SmolVLA**) skip discrete bins altogether: **Conditional Flow Matching** marches an ordinary differential equation (**ODE**) along a learned velocity field $v_\\theta$ from pure noise ($\\tau = 0$) to a smooth real-valued trajectory ($\\tau = 1$). Next, we confront what happens when GPU inference latency interrupts a live `50 Hz` robot.",
+      body: "Slide 3 explained how blockwise masking protects the VLM cache. Now look at the right-hand continuity curve to compare how three VLA generations represent physical motion. Early models like **RT-2** and **OpenVLA** round each continuous joint command into **256 discrete vocabulary bins** and emit them sequentially. That discretization creates the jagged orange staircase **representation artifact** shown on screen and caps control speed around `5 Hz`.\n\n**FAST** improves discrete tokenization by compressing smooth chunks into cosine waves (**DCT**, like JPEG compression) packed with **Byte-Pair Encoding (BPE)**. Modern flow VLAs ($\\pi_0$ and **SmolVLA**) skip discrete bins altogether: **Conditional Flow Matching** integrates the continuous ODE $dA_t^\\tau / d\\tau = v_\\theta(A_t^\\tau, o_t, \\tau)$ along flow time $\\tau \\in [0, 1]$ from noise ($\\tau = 0$) to a smooth real-valued trajectory ($\\tau = 1$). Next, we confront what happens when GPU inference latency interrupts a live `50 Hz` robot.",
       callout:
         "Continuous flow matching eliminates 256-bin quantization staircases and delivers smooth real-valued motor curves at 50 Hz.",
       presetPatch: { view: "architecture", arch: "rt2", chunkMode: "rtc", delayMs: 160, tau: 1.0, advantageGate: false },
@@ -390,7 +390,7 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
       id: "intro-5-rtc-seam",
       kicker: "Real-Time Latency",
       title: "The 160 ms GPU Latency Seam and Boundary Jerk",
-      body: "Slide 4 produced one smooth action chunk in isolation. On a real physical robot, however, computing a brand-new chunk on a GPU still takes roughly `160 ms`, while the robot's motors must keep moving continuously during that delay window. Look at the live trajectory plot now on screen: time runs left to right, and the bold black **frozen prefix** shows commands already sent to the motors while the GPU was busy thinking.\n\nWhat happens if you simply swap to the brand-new orange chunk as soon as it finishes (`Naive` mode)? Because the world moved during those `160 ms`, the new curve starts at a mismatched height and slope right at the delay seam. That sudden snap produces a massive spike in **boundary jerk** (measured in `u/s³`, the rate of change of acceleration), breaking smooth position and slope matching ($C^1$ continuity) and rattling real gearboxes. Next, we see how prefix inpainting removes that snap.",
+      body: "Slide 4 produced one smooth action chunk in isolation. On a real physical robot, however, computing a brand-new chunk on a GPU incurs real hardware inference delay $d \\approx 160\\,\\text{ms}$, during which the motors already execute $k_d = \\lceil d / \\Delta t \\rceil = 8$ commands at `50 Hz` ($\\Delta t = 20\\,\\text{ms}$). Look at the live trajectory plot now on screen: time runs left to right, and the bold black **frozen prefix** shows those already-dispatched commands.\n\nIf you simply swap to the brand-new orange chunk as soon as it finishes (`Naive` mode), the world has moved during those `160 ms`, so the new curve starts at a mismatched height and slope right at the delay seam. That sudden snap injects a massive **boundary jerk** spike (measured in `u/s³`, the rate of change of acceleration), breaking $C^1$ position-and-slope continuity and rattling real gearboxes. Next, we see how prefix inpainting removes that snap.",
       callout:
         "Swapping naively to a new chunk after a 160 ms GPU delay creates a sharp boundary jerk spike right at the latency seam.",
       presetPatch: { view: "rtc", arch: "pi0", chunkMode: "naive", delayMs: 160, tau: 1.0, advantageGate: false },
@@ -404,7 +404,7 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
       id: "intro-6-rtc-inpaint",
       kicker: "Prefix Inpainting",
       title: "Real-Time Action Chunking (RTC) Soft-Masked Flow",
-      body: "Slide 5 exposed the painful snap caused by naive chunk swaps across a `160 ms` GPU delay. **Real-Time Action Chunking (RTC)** solves this problem by treating trajectory stitching exactly like **image inpainting**, except along time instead of pixels. The black prefix commands dispatched during the delay window cannot be undone, so RTC freezes them as fixed boundary anchors.\n\nDuring flow denoising, RTC applies a smooth guidance weight $W$ that equals `1` across the committed black prefix and tapers gently down to `0` over the upcoming horizon. That soft mask pulls the start of the new chunk seamlessly onto the motion already in progress while letting the dark blue future tail bend cleanly toward the green target curve. Boundary jerk drops dramatically without halting the robot for a single millisecond. Next, we add runtime safety checks for unexpected objects.",
+      body: "Slide 5 exposed the painful snap caused by naive chunk swaps across a `160 ms` GPU delay. **Real-Time Action Chunking (RTC)** treats trajectory stitching like **image inpainting** along time: the black prefix commands $A_{\\text{committed}}$ already sent to the motors cannot be undone, so RTC freezes them as fixed boundary anchors.\n\nDuring ODE denoising, RTC blends the learned velocity field with a prefix pull using a decaying soft mask $W$: $v_{\\text{RTC}} = (1 - W)v_\\theta + W(A_{\\text{committed}} - A_t^\\tau)/(1 - \\tau)$, where $W = 1$ over the committed black prefix and tapers smoothly to `0` across the upcoming horizon. That soft mask pins the start of the new chunk seamlessly onto the motion already in progress while letting the dark blue future tail bend cleanly toward the green target without halting the arm. Next, we add runtime safety checks for unexpected objects.",
       callout:
         "RTC freezes already-dispatched delay commands and softly guides the remaining flow tail to preserve smooth motion across chunk seams.",
       presetPatch: { view: "rtc", arch: "pi0", chunkMode: "rtc", delayMs: 160, tau: 1.0, advantageGate: false },
@@ -418,7 +418,7 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
       id: "intro-7-vlafail-recap",
       kicker: "Safety & Recovery",
       title: "Workspace OOD Guardrails (VLA-FAIL) and RECAP Recovery",
-      body: "Slide 6 made chunk transitions silky smooth, yet smooth motion is still dangerous if an unfamiliar **out-of-distribution (OOD)** object enters the camera view inside the green **physical workspace zone** at the bottom. A policy can smoothly hallucinate straight into a collision. **VLA-FAIL** catches this in one forward pass with zero extra rollouts by tracking two numbers: **Last-Layer Mahalanobis Distance (LLMD)**, which measures how many covariance-scaled standard deviations the VLM's final hidden feature $z$ sits from training scenes, and **Action Chunk Consistency (ACC)**, measuring overlap agreement across consecutive chunks.\n\nStopping safely is vital, and recovering cleanly from drift is even better. **RECAP** ($\\pi^*_{0.6}$) scores offline human corrections and autonomous rollouts with a learned value critic, tagging helpful moves with binary advantage gate $I_t = 1$. Turning that gate on uses **classifier-free guidance** to pull drifting red trajectories smoothly back onto green recovery paths. Now let us explore every layer interactively.",
+      body: "Slide 6 made chunk transitions silky smooth, yet smooth motion can mask a dangerous **neural hallucination artifact** when an unfamiliar **out-of-distribution (OOD)** object enters the green **physical workspace zone** at the bottom. **VLA-FAIL** catches this in one forward pass with zero extra rollouts via two signals: **Last-Layer Mahalanobis Distance**, $\\text{LLMD}(z) = \\sqrt{(z - \\mu)^\\top \\Sigma^{-1}(z - \\mu)}$ (measuring covariance-scaled distance of the VLM's final hidden feature $z$ from training scenes), and **Action Chunk Consistency (ACC)** across consecutive overlapping chunks.\n\nStopping safely avoids a crash, and recovering cleanly from drift is even better. **RECAP** ($\\pi^*_{0.6}$) scores offline human corrections and autonomous rollouts with a learned value critic $V(o_t)$, tagging helpful moves with binary advantage gate $I_t = 1$. Activating that gate uses **classifier-free guidance** to pull drifting red trajectories smoothly back onto green recovery paths. Next, you will put every layer to the test.",
       callout:
         "VLA-FAIL catches unfamiliar workspace scenes in one pass via LLMD and ACC, while RECAP guides drifting trajectories back into recovery.",
       presetPatch: { view: "rtc", arch: "pi0", chunkMode: "rtc", delayMs: 160, tau: 1.0, advantageGate: true },
@@ -433,9 +433,9 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
     {
       id: "prefix-lm-vs-causal",
       title: "PaliGemma Prefix-LM vs LLaVA Causal Mask",
-      body: "Let us trace the VLA stack from the bottom up, starting with how vision and language tokens exchange information inside the backbone. Remember from Slide 2 that you read the `4x4` attention matrix on screen as **Row reads Column**. Right now, **PaliGemma** is active: both the Image row and the Text row attend to each other bidirectionally (`BIDIR`), allowing visual patch features to adapt directly to the spoken task before action decoding begins.\n\nNot every vision-language model uses bidirectional prefix fusion. Standard decoder-only language models enforce a strict **causal mask** where earlier tokens can never inspect tokens that arrive later in the prompt. Use the backbone selector to inspect the causal vision-language architecture and verify which cells flip to `MASKED`.",
+      body: "Let us test the VLA stack from the bottom up, starting with how vision and language tokens exchange information inside the backbone. On screen right now, **PaliGemma** is active in the `4x4` attention grid (read **Row reads Column**): both the Image row and the Text row attend to each other bidirectionally (`BIDIR`), fusing visual patches with spoken task words right from the start.\n\nA teammate inspects that symmetric `BIDIR` block and conjectures that *every* vision-language backbone allows early Image tokens to peek forward at later Text prompt words. Test that conjecture across the available VLM backbones to find the architecture that falsifies it.",
       tryPrompt:
-        "Inspect the strictly causal vision-language backbone in the `4x4` attention grid (and click matrix rows) to see which cross-modal link becomes blocked.",
+        "Falsify the teammate's bidirectional-fusion claim by finding the VLM backbone whose `4x4` attention mask blocks Image tokens from reading later Text words.",
       presetPatch: { view: "architecture", arch: "vlm", chunkMode: "naive", delayMs: 160, tau: 1.0, advantageGate: false },
       visibleControls: ["arch"],
       visibleLayers: ["mask"],
@@ -446,8 +446,8 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       goal: {
-        prompt: "Select the strictly causal VLM backbone whose attention mask prevents Image tokens from reading later Text tokens.",
-        hint: "Compare the two VLM backbones in the selector and watch the cell where the Image row intersects the Text column.",
+        prompt: "Falsify universal bidirectional Image-Text fusion by identifying the strictly causal VLM backbone.",
+        hint: "In a decoder-only causal mask ($M_{ij} = \\mathbf{1}\\{i \\ge j\\}$), which VLM backbone prevents the earlier Image row from reading the later Text column?",
         check: (_sim, params) => String(params.arch) === "llava",
         progressText: (_sim, params) =>
           String(params.arch) === "llava"
@@ -457,7 +457,7 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
           "Prefix-LM lets vision patches fuse with the prompt before decoding, whereas LLaVA keeps vision tokens causally isolated from future prompt tokens."
       },
       whyExplanation:
-        "You just uncovered the structural contrast between Prefix-LM and decoder-only causal VLMs. Masking the Image row away from the Text column forces visual patches to encode the scene blind to the instruction, leaving language-guided grounding entirely to later text layers. Bidirectional prefix attention in PaliGemma lets vision patches fuse directly with the task prompt right at the start of the forward pass.",
+        "You just refuted the universal bidirectional-fusion claim by exposing LLaVA's decoder-only causal mask ($M_{ij} = \\mathbf{1}\\{i \\ge j\\}$). Because visual tokens sit before the text prompt, masking `Image -> Text` forces image patches to encode the scene blind to the instruction, leaving language grounding to later text layers. PaliGemma's Prefix-LM trades causal simplicity for full early cross-modal grounding.",
       takeaway:
         "PaliGemma attends bidirectionally across image and prompt tokens, whereas LLaVA enforces strict causal masking from image to text.",
       formalization: {
@@ -475,7 +475,7 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
           id: "bridge-mask-to-flow",
           kicker: "Concept Bridge",
           title: "Attaching a Continuous Flow Action Expert to a Frozen VLM Prefix",
-          body: "Step 1 showed how the VLM prefix fuses camera images with language instructions. Now we add the right-hand trajectory card to answer the next architectural question: how should a VLA emit smooth joint velocities? Early designs like **RT-2** and **OpenVLA** round continuous motor angles into `256` discrete vocabulary tokens, creating coarse staircase jitter and slow sequential decoding.\n\n**FAST** compresses smooth chunks into cosine frequency coefficients (**DCT**) plus Byte-Pair Encoding (**BPE**), while flow-matching models ($\\pi_0$ and **SmolVLA**) integrate a continuous velocity field $v_\\theta$ along flow time $\\tau \\in [0, 1]$ from noise to smooth actions. Crucially, they keep the VLM prefix masked away from noisy action samples so the giant vision-language `KV-cache` computes only once per frame.",
+          body: "Step 1 contrasted bidirectional Prefix-LM and causal VLM wiring. Now we add the right-hand trajectory card to test how VLAs represent continuous joint motion. Early designs like **RT-2** and **OpenVLA** round motor angles into `256` discrete vocabulary tokens, creating coarse staircase jitter and slow `5 Hz` sequential decoding.\n\n**FAST** compresses smooth chunks into cosine coefficients (**DCT**) plus **BPE**, while flow-matching VLAs integrate a continuous velocity field $v_\\theta$ along flow time $\\tau \\in [0, 1]$ while keeping the VLM prefix masked away from noisy action samples so the giant `KV-cache` computes only once per frame. Next, test whether discrete staircases are an unavoidable limit of transformer VLAs.",
           callout:
             "Compare discrete 256-bin staircase quantization against continuous 50 Hz flow matching with blockwise KV-cache isolation.",
           presetPatch: { view: "architecture", arch: "rt2", chunkMode: "naive", delayMs: 160, tau: 1.0, advantageGate: false },
@@ -486,9 +486,9 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Look at the right-hand continuity panel right now: the orange curve steps awkwardly in flat ledges because the active discrete backbone rounds every joint command into `256` coarse bins. On delicate contact tasks like Lab 5.1's peg insertion, that discretization jitter shakes the wrist and caps control rate around `5 Hz`.\n\nSwitch to the continuous **flow-matching** VLA architecture to eliminate staircase rounding error and unlock `50 Hz` action chunks while isolating noisy denoising iterations from the cached VLM prefix. Then scrub **Flow Denoise** $\\tau$ to watch the curve morph from static noise into a smooth wave, and answer the Concept Check.",
+      body: "On the right-hand continuity panel right now, the orange curve steps in flat ledges because the active discrete VLA rounds every joint command into `256` coarse bins and emits tokens sequentially near `5 Hz`. On delicate tasks like Lab 5.1's peg insertion, that discretization artifact shakes the wrist.\n\nAn engineer inspecting the orange staircase argues that because transformer VLAs are built on language backbones, they are inherently stuck with discrete vocabulary rounding and slow sequential token rates. Falsify that claim by finding the VLA architecture that produces smooth real-valued `50 Hz` chunks (inspecting how flow time $\\tau$ transforms noise into motion), then complete the Concept Check.",
       tryPrompt:
-        "Replace the jagged 256-bin staircase with the continuous flow-matching VLA backbone, scrub **Flow Denoise** $\\tau$ to watch denoising unfold, and complete the Concept Check.",
+        "Falsify the discrete-bottleneck claim by locating the continuous `50 Hz` VLA architecture, observe how $\\tau$ refines the trajectory, and complete the Concept Check.",
       presetPatch: { view: "architecture", arch: "rt2", chunkMode: "naive", delayMs: 160, tau: 1.0, advantageGate: false },
       visibleControls: ["arch", "tau"],
       visibleLayers: ["mask", "continuity"],
@@ -499,8 +499,8 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       goal: {
-        prompt: "Eliminate the discrete 256-bin staircase by selecting the continuous flow-matching VLA backbone.",
-        hint: "Choose the backbone option that runs a continuous ODE Action Expert at 50 Hz rather than autoregressive discrete tokens.",
+        prompt: "Falsify the discrete-quantization bottleneck by reaching a continuous `50 Hz` real-valued VLA architecture.",
+        hint: "Which backbone pairs a frozen VLM prefix with a continuous ODE velocity field $v_\\theta(A_t^\\tau, o_t, \\tau)$ instead of 256-bin autoregressive tokens?",
         check: (_sim, params) => String(params.arch) === "pi0",
         progressText: (_sim, params) =>
           String(params.arch) === "pi0"
@@ -510,20 +510,20 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
           "Flow matching eliminates discrete quantization staircases while isolating noisy ODE states from the frozen VLM prefix."
       },
       whyExplanation:
-        "You just replaced coarse discrete bin rounding with a continuous flow-matching velocity field. Integrating real-valued trajectories over flow time $\\tau \\in [0, 1]$ removes quantization steps completely, while keeping `Image -> Action` and `Text -> Action` masked locks noisy ODE intermediates out of the VLM `KV-cache`. That cache reuse is what lets $\\pi_0$ and SmolVLA deliver `50 Hz` control without re-encoding camera frames on every denoising iteration.",
+        "You just refuted the discrete-token bottleneck by switching to a continuous flow-matching Action Expert. Integrating $v_\\theta$ over $\\tau \\in [0, 1]$ outputs real-valued joint commands with zero 256-bin staircase error, while keeping `Image -> Action` and `Text -> Action` masked isolates noisy ODE steps from the VLM `KV-cache`. The tradeoff is tuning ODE step count $N_{\\text{ODE}}$ against per-tick compute latency.",
       microCheck: {
         question:
-          "In the blockwise attention mask of a flow-matching VLA like $\\pi_0$ or SmolVLA, why are the Image and Text rows strictly masked from attending to the Action Chunk columns $A_t^\\tau$?",
+          "Suppose an engineer unlocks the `Image -> Action` and `Text -> Action` cells in $\\pi_0$'s blockwise attention mask so camera patches can attend to the noisy action chunk $A_t^\\tau$ at every denoising step. Why does closed-loop control speed collapse?",
         options: [
-          "So noisy intermediate ODE action samples never corrupt the VLM KV-cache, allowing the expensive VLM prefix to run once per frame.",
-          "Because Vision Transformer image patches cannot share matrix dimensions with continuous action vectors.",
-          "To force the Action Expert to output discrete joint tokens sequentially at `5 Hz`.",
-          "To prevent the Action Expert from reading camera observations during flow denoising."
+          "Because changing $A_t^\\tau$ at every ODE step alters the VLM keys and values, forcing the heavy 3B VLM backbone to recompute from scratch on every denoising step instead of reusing one cached prefix.",
+          "Because Vision Transformer image patches cannot share attention dimensions with continuous motor actions.",
+          "Because unlocking those cells forces the Action Expert back into 256-bin sequential discrete tokens.",
+          "Because blocking `Action -> Image` prevents the ODE from ever reading camera observations."
         ],
         correctIndex: 0,
-        hint: "Check which direction is open (`Action -> Image/Text`) versus which direction is `MASKED` (`Image/Text -> Action`) when the flow backbone runs multiple ODE steps.",
+        hint: "If Image and Text rows read $A_t^\\tau$, which changes at every ODE iteration $\\tau_k$, can the VLM KV-cache computed at $\\tau_0$ still be reused at $\\tau_1, \\dots, \\tau_K$?",
         explanation:
-          "Action tokens attend to the frozen Image and Text keys/values, while Image and Text remain masked from Actions. Because the VLM prefix never depends on noisy sample $A_t^\\tau$, its heavy KV-cache is computed once per camera frame and reused across every fast ODE denoising step."
+          "Keeping Image and Text masked from Action columns makes $(K_{\\text{VLM}}, V_{\\text{VLM}})$ invariant to noisy action samples $A_t^\\tau$. Unlocking those cells breaks KV invariance and multiplies the heavy VLM prefill cost by every ODE step."
       },
       takeaway:
         "Continuous flow matching eliminates 256-bin quantization jitter while blockwise masking keeps the VLM KV-cache reusable.",
@@ -542,9 +542,9 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
           id: "bridge-flow-to-rtc",
           kicker: "Concept Bridge",
           title: "Stitching Action Chunks Smoothly Across 160 ms GPU Latency",
-          body: "Step 2 generated a smooth individual action chunk. Now we switch views to the **RTC & VLA-FAIL** trajectory timeline to solve a real hardware systems hurdle: running a big VLA on a GPU still takes roughly `160 ms`, during which the robot arm has already executed eight commands from the previous chunk.\n\nLook at the bold black **frozen prefix** on screen. If the robot swaps naively to the freshly computed orange chunk at $t = 160\\,\\text{ms}$, position and slope jump abruptly, creating a sharp **boundary jerk** spike (`u/s³`) that violates smooth $C^1$ continuity. **Real-Time Action Chunking (RTC)** avoids that snap by pinning the committed black prefix and applying a decaying guidance mask $W$ (`1` on the prefix, tapering smoothly to `0` ahead) to bend the new flow tail seamlessly onward.",
+          body: "Step 2 generated a smooth individual action chunk. Now we switch views to the **RTC & VLA-FAIL** trajectory timeline to solve a real hardware systems hurdle: running a big VLA on a GPU still takes roughly `160 ms`, during which the robot arm has already executed eight commands from the previous chunk.\n\nLook at the bold black **frozen prefix** on screen. Swapping naively to the new orange chunk at $t = 160\\,\\text{ms}$ jumps both position and slope, spiking **boundary jerk** (`u/s³`) and breaking $C^1$ continuity. Next, test whether asynchronous stitching can smooth that seam without pausing the robot.",
           callout:
-            "Compare naive chunk swapping against prefix-guided flow inpainting across the 160 ms inference delay seam.",
+            "Compare naive chunk swapping against asynchronous trajectory stitching across the 160 ms inference delay seam.",
           presetPatch: { view: "rtc", arch: "pi0", chunkMode: "naive", delayMs: 160, tau: 1.0, advantageGate: false },
           visibleLayers: ["rtc"],
           focusHandles: [],
@@ -553,9 +553,9 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "On screen right now, the robot runs with a realistic `160 ms` GPU inference delay under naive chunk swapping. Notice the jagged kink right where the black committed prefix hands off to the new orange chunk, sending **Boundary Jerk** soaring in the HUD. On physical manipulators, repeated boundary snaps shake loose grippers and trigger joint fault limits.\n\nUse the **Chunk Stitcher** control to select a stitching strategy that freezes the committed delay prefix and cuts boundary jerk by more than half while tracking smoothly toward the green target. You can also drag **Target Peak** to stress-test sharper direction reversals.",
+      body: "On screen right now, the robot suffers a `160 ms` GPU inference delay under naive chunk swapping. Notice the jagged kink where the black committed prefix hands off to the orange chunk, sending **Boundary Jerk** soaring in the HUD and rattling real harmonic drives.\n\nA controls engineer looks at that `160 ms` delay and claims that because the first eight commands have already been sent to the motors, no asynchronous stitching strategy can cut boundary jerk by more than half at $d = 160\\,\\text{ms}$ without halting the arm. Falsify their claim across the available stitching strategies (and stress-test sharper reversals with **Target Peak**).",
       tryPrompt:
-        "Eliminate the sharp boundary jerk spike across the `160 ms` delay seam using the **Chunk Stitcher** control, and optionally drag **Target Peak** to test fast turns.",
+        "Falsify the engineer's claim across the `160 ms` delay seam by finding a stitching strategy that cuts boundary jerk by more than half while tracking smoothly.",
       presetPatch: { view: "rtc", arch: "pi0", chunkMode: "naive", delayMs: 160, tau: 1.0, advantageGate: false },
       visibleControls: ["chunkMode", "delayMs", "tau"],
       visibleLayers: ["rtc"],
@@ -566,8 +566,8 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       goal: {
-        prompt: "Cut the chunk-seam boundary jerk by more than half across the `160 ms` inference delay using prefix-guided stitching.",
-        hint: "Compare Naive, Ensemble, and RTC Inpaint in the Chunk Stitcher control while watching the Boundary Jerk metric and the seam at t = 160 ms.",
+        prompt: "Cut boundary jerk by more than half across the `160 ms` latency seam without halting execution.",
+        hint: "Rather than jumping abruptly or linearly averaging mismatched old and new chunks, which stitcher pins the committed `0..160 ms` prefix with soft mask $W$ during flow denoising?",
         check: (sim, params) => {
           const mode = String(params.chunkMode ?? "naive") as RtcChunkMode;
           const rtc = simulateRtcTracking({
@@ -592,7 +592,7 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
           "Soft-masked prefix guidance freezes already-dispatched commands and smoothly bends the future flow tail."
       },
       whyExplanation:
-        "You just removed the latency seam discontinuity using soft-masked flow inpainting. Rather than discarding the commands already sent during the `160 ms` compute window, RTC pins the new ODE trajectory onto that committed prefix with weight $W = 1$ and gradually hands control back to the learned velocity field $v_\\theta$ as $W \\to 0$. That guarantees smooth position and velocity continuity across chunk handoffs without pausing the robot.",
+        "You just refuted the unfixable-seam claim via RTC soft-masked prefix inpainting. By setting $W = 1$ across the already-dispatched delay prefix and tapering $W \\to 0$ over the switch horizon, RTC constrains the new ODE trajectory to extend the committed motion with continuous position and velocity ($C^1$) before bending onto the fresh target. The tradeoff is slightly slower initial turn response when delay $d$ consumes a large share of the chunk.",
       takeaway:
         "RTC freezes the in-flight delay prefix and flow-inpaints the remaining horizon for smooth C¹ transitions.",
       formalization: {
@@ -610,7 +610,7 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
           id: "bridge-rtc-to-safety",
           kicker: "Concept Bridge",
           title: "Detecting Out-of-Distribution Hallucinations Without Extra Sampling",
-          body: "Step 3 kept chunk handoffs silky smooth across GPU delays. Smoothness alone, however, can actually hide a dangerous failure: if an unseen **out-of-distribution (OOD)** object enters the robot's green **physical workspace zone** at the bottom of the canvas, the policy may smoothly hallucinate a confident collision.\n\nTo catch silent hallucinations fast enough for real-time control, **VLA-FAIL** monitors two zero-sampling signals in a single forward pass. **Last-Layer Mahalanobis Distance (LLMD)** measures how far the VLM's final hidden state $z$ strays from training scenes in covariance-scaled standard deviations, while **Action Chunk Consistency (ACC)** checks whether overlapping consecutive chunks still agree. When either signal trips its safety threshold, the guardrail issues a deterministic `STOP`.",
+          body: "Step 3 kept chunk handoffs silky smooth across GPU delays. Smoothness alone, however, can hide a dangerous **neural hallucination artifact**: if an unseen **out-of-distribution (OOD)** object enters the green **physical workspace zone** at the bottom of the canvas, the policy may smoothly steer straight into a collision.\n\nRunning ten duplicate rollouts to estimate uncertainty would ruin `50 Hz` speed. **VLA-FAIL** instead inspects two zero-sampling signals in one forward pass: **Last-Layer Mahalanobis Distance (LLMD)** of hidden feature $z$ and **Action Chunk Consistency (ACC)** across consecutive overlapping chunks. Next, test whether single-pass latent monitoring catches an unexpected workspace intrusion.",
           callout:
             "VLA-FAIL flags unfamiliar workspace scenes in one forward pass by combining hidden-feature distance (LLMD) with chunk overlap consistency (ACC).",
           presetPatch: { view: "rtc", arch: "pi0", chunkMode: "rtc", delayMs: 160, tau: 1.0, advantageGate: false },
@@ -621,9 +621,9 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Look at the bottom workspace lane now visible on screen. The red **OOD Intruder** handle sits safely off to the side, so the camera sees a familiar training scene: **LLMD** stays low and the **Guardrail** HUD reads `SAFE`. Running ten duplicate policy rollouts to check uncertainty would ruin `50 Hz` speed, so **VLA-FAIL** inspects the single forward pass already being computed.\n\nTest how this zero-sampling monitor reacts when an unexpected object invades the robot's operating region. Move the red intruder handle inside the green physical workspace zone until unfamiliar latent features trigger the deterministic `STOP` alert.",
+      body: "On screen right now, the red **OOD Intruder** sits outside the green workspace lane, so the scene matches training statistics: **LLMD** stays low and the **Guardrail** HUD reads `SAFE`. Meanwhile, RTC keeps the plotted trajectory completely smooth.\n\nA skeptical colleague argues that without drawing multiple Monte Carlo action rollouts, a single forward pass cannot distinguish a familiar background clutter object outside the workspace from a dangerous OOD intrusion inside it. Test their claim with the red **OOD Intruder** handle to find the spatial regime where single-pass **VLA-FAIL** triggers a deterministic `STOP`.",
       tryPrompt:
-        "Bring the red **OOD Intruder** handle into the green physical workspace zone until the runtime guardrail detects latent feature drift and switches from `SAFE` to `STOP`.",
+        "Falsify the multi-rollout claim by testing where the red **OOD Intruder** causes single-pass latent monitoring to switch the **Guardrail** from `SAFE` to `STOP`.",
       presetPatch: { view: "rtc", arch: "pi0", chunkMode: "rtc", delayMs: 160, tau: 1.0, advantageGate: false },
       visibleControls: ["delayMs", "chunkMode"],
       visibleLayers: ["rtc", "vlafail"],
@@ -634,8 +634,8 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       goal: {
-        prompt: "Move the unfamiliar intruder into the active green workspace zone so VLA-FAIL detects latent OOD drift and trips `STOP`.",
-        hint: "Drag the red OOD Intruder handle rightward into the center of the green workspace band while watching the LLMD gauge climb past its threshold.",
+        prompt: "Locate the workspace intrusion regime that pushes single-pass VLA-FAIL past its safety boundary into `STOP`.",
+        hint: "Where must an unfamiliar object enter relative to the active green workspace zone for the VLM's covariance-whitened feature distance $\\text{LLMD}(z)$ to cross `3.0`?",
         check: (sim, params) => {
           const fail = evaluateVlaFail(
             computeIntruderNormDist(sim),
@@ -656,7 +656,7 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
           "Measuring latent distance and consecutive-chunk consistency detects OOD failures in a single forward pass with zero extra sampling."
       },
       whyExplanation:
-        "You just triggered a single-pass out-of-distribution safety halt. Placing an unseen obstacle inside the active workspace pushed the VLM's final hidden embedding $z$ several covariance-scaled standard deviations away from its training cluster while simultaneously eroding overlap agreement between consecutive action chunks. Checking these two quantities costs almost zero latency and halts silent hallucinations before hardware damage occurs.",
+        "You just refuted the multi-rollout requirement via single-pass Mahalanobis monitoring. Bringing an unfamiliar obstacle inside the active workspace pushed the VLM's final hidden embedding $z$ beyond `3.0` covariance-scaled standard deviations while simultaneously eroding consecutive-chunk overlap consistency (ACC). The tradeoff is calibrating the `LLMD` threshold carefully so harmless background shifts do not trigger false alarms.",
       takeaway:
         "VLA-FAIL pairs Last-Layer Mahalanobis Distance with chunk consistency to halt OOD hallucinations before execution.",
       formalization: {
@@ -674,7 +674,7 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
           id: "bridge-safety-to-recap",
           kicker: "Concept Bridge",
           title: "From Stopping Safely to Steering Out of Trouble",
-          body: "Step 4 showed how VLA-FAIL halts cleanly when a scene looks unfamiliar. Stopping avoids a crash, yet a production robot also needs to recover smoothly whenever small errors cause its motion to drift off course. Online reinforcement learning directly on real hardware is risky and unstable.\n\n**RECAP** ($\\pi^*_{0.6}$) learns recovery safely offline. A learned value critic $V(o_t)$ scores every past autonomous rollout and human correction by its **advantage** $A^\\pi$ (how much better that action performed than the average baseline). Winning moves receive binary indicator $I_t = 1$. At test time, **classifier-free guidance (CFG)** blends the unconditioned and advantage-conditioned velocity fields to steer drifting trajectories back onto the green recovery track.",
+          body: "Step 4 showed how VLA-FAIL halts cleanly when a scene looks unfamiliar. Stopping avoids a crash, yet a production robot also needs to recover smoothly whenever small errors cause its motion to drift off course, without risking unstable online reinforcement learning on physical hardware.\n\n**RECAP** ($\\pi^*_{0.6}$) scores logged autonomous rollouts and human corrections offline with a learned value critic $V(o_t)$, tagging above-average recovery moves with binary advantage indicator $I_t = 1$. At deployment, **classifier-free guidance (CFG)** blends unconditioned and advantage-conditioned velocity fields. Next, test whether offline advantage conditioning can bend a drifting trajectory back onto target.",
           callout:
             "Advantage-conditioned classifier-free guidance steers flow trajectories out of drift without unstable online RL updates.",
           presetPatch: { view: "rtc", arch: "pi0", chunkMode: "rtc", delayMs: 160, tau: 1.0, advantageGate: false },
@@ -685,9 +685,9 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Look at the red drifting trajectory branching away from the green target curve on screen. Without advantage conditioning, the baseline flow model repeats average demonstration behavior and lets small errors compound into task failure. When **RECAP** labels helpful human interventions with binary gate $I_t = 1$, it can compute a corrective guidance direction $v_\\theta(\\cdot, I_t=1) - v_\\theta(\\cdot, \\varnothing)$ at every flow step.\n\nActivate advantage-guided recovery to watch the green classifier-free guidance arrows pull the drifting tail back onto the target path, and scrub **Flow Denoise** $\\tau$ to see how recovery unfolds smoothly from noise to final action.",
+      body: "On screen right now, the unconditioned baseline flow trajectory (red) drifts away from the green target curve because standard imitation averages both clean demonstrations and minor errors. Without extra guidance, small deviations compound into task failure.\n\nAn ML engineer looking at that drifting red curve argues that fixing compounding drift requires running risky online policy-gradient RL directly on the physical robot, because a static offline-trained flow model cannot change its steering direction at test time. Test whether offline advantage conditioning can falsify that claim and pull the drifting trajectory back onto the green recovery path.",
       tryPrompt:
-        "Activate advantage-conditioned flow guidance to bend the red drifting trajectory back onto the green recovery curve, then scrub **Flow Denoise** $\\tau$ to inspect the steering field.",
+        "Falsify the online-RL-only claim by engaging offline advantage conditioning so the drifting red trajectory bends back onto the green recovery path, and inspect how flow time $\\tau$ evolves.",
       presetPatch: { view: "rtc", arch: "pi0", chunkMode: "rtc", delayMs: 160, tau: 1.0, advantageGate: false },
       visibleControls: ["advantageGate", "tau"],
       visibleLayers: ["rtc", "vlafail", "recap"],
@@ -698,8 +698,8 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       goal: {
-        prompt: "Enable advantage-conditioned recovery guidance so classifier-free steering pulls the drifting trajectory back onto the safe path.",
-        hint: "Toggle the RECAP Advantage Gate control to switch from unconditioned baseline flow to guided recovery.",
+        prompt: "Steer the drifting red trajectory back onto the green recovery path using offline advantage-conditioned flow guidance.",
+        hint: "In classifier-free guidance $\\tilde{v}_\\theta = v_\\theta(\\cdot, \\varnothing) + w[v_\\theta(\\cdot, I_t=1) - v_\\theta(\\cdot, \\varnothing)]$, what binary condition turns on the positive-advantage recovery field?",
         check: (_sim, params) => Boolean(params.advantageGate),
         progressText: (_sim, params) =>
           Boolean(params.advantageGate)
@@ -709,7 +709,7 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
           "Classifier-free advantage guidance steers the continuous velocity field toward high-value recovery corrections without unstable RL updates."
       },
       whyExplanation:
-        "You just applied offline classifier-free advantage guidance to a live flow policy. Conditioning the ODE velocity field on positive-advantage trajectories and extrapolating with guidance scale $w > 0$ bent the drifting action tail cleanly back toward the green target. That lets teams improve real-world robots using logged failures and human teleoperation fixes without destabilizing the underlying imitation model.",
+        "You just refuted the online-RL requirement using offline classifier-free advantage guidance. Conditioning the same flow velocity field on positive-advantage labels ($I_t = 1$) and extrapolating by guidance scale $w > 0$ bent the drifting red tail cleanly onto the green recovery track. The engineering tradeoff is choosing moderate $w$: too little leaves drift uncorrected, while excessive $w$ amplifies high-frequency noise and causes oscillatory over-corrections.",
       takeaway:
         "RECAP conditions flow-matching velocity fields on binary advantage indicators to steer failing trajectories smoothly into recovery.",
       formalization: {
@@ -724,19 +724,19 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
     {
       id: "lab52-q1",
       kicker: "Concept Check",
-      title: "Prefix-LM vs Causal Vision-Language Attention",
+      title: "Why Prefix-LM Sharpens Multi-Object Visual Grounding",
       question:
-        "A robot must pick up the specific green bowl mentioned in a spoken instruction inside a cluttered kitchen. How does PaliGemma's Prefix-LM mask differ from LLaVA's strictly causal mask on Image and Text tokens?",
+        "A tabletop scene contains both a green bowl and a red bowl, and the spoken prompt asks for the green bowl. A teammate argues that LLaVA's causal mask and PaliGemma's Prefix-LM mask produce identical early visual patch representations because both process the same camera image first. What is wrong with their argument?",
       options: [
-        "LLaVA allows Image patches to attend bidirectionally to future Action tokens while hiding the prompt.",
-        "PaliGemma allows bidirectional attention across Image and Text tokens before suffix decoding, whereas LLaVA masks Image tokens from reading later Text words.",
-        "Prefix-LM removes all image tokens before decoding so only text enters the Action Expert.",
-        "Causal masks always compute faster than Prefix-LM because they skip proprioception completely."
+        "LLaVA allows Image patches to attend forward to future Action tokens while masking Text.",
+        "Under PaliGemma's Prefix-LM mask ($M_{ij} = 1$), Image patches attend bidirectionally to Text prompt words in every layer, whereas LLaVA's causal mask ($M_{ij} = \\mathbf{1}\\{i \\ge j\\}$) keeps Image tokens blind to the later prompt.",
+        "Prefix-LM discards all visual patch tokens before self-attention so only text reaches the Action Expert.",
+        "Causal masks always compute faster only because they skip proprioceptive joint angles."
       ],
       correctIndex: 1,
-      hint: "Look at the cell where the Image row reads the Text column inside the `4x4` attention grid for both backbones.",
+      hint: "In the `4x4` attention mask (Row reads Column), what is the value of the `(Image, Text)` cell in PaliGemma versus LLaVA?",
       explanation:
-        "In a Prefix-LM like PaliGemma, vision patches and prompt words attend to each other bidirectionally, letting visual representations specialize to the task words immediately rather than waiting for later causal text layers.",
+        "In a Prefix-LM, Image and Text tokens share full bidirectional attention across all transformer layers, letting visual features specialize directly to 'green bowl' immediately. In causal LLaVA, earlier Image tokens never see the prompt that follows them.",
       presetPatch: { view: "architecture", arch: "vlm", chunkMode: "naive", delayMs: 160, tau: 1.0, advantageGate: false },
       visibleLayers: ["mask"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -744,19 +744,19 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
     {
       id: "lab52-q2",
       kicker: "Concept Check",
-      title: "Why Flow Matching Replaces 256-Bin Tokens",
+      title: "Quantifying the Latency Payoff of VLM KV-Cache Isolation",
       question:
-        "Why do modern flow-matching VLAs like $\\pi_0$ and SmolVLA track smooth contact trajectories more accurately than early 256-bin discrete token VLAs like RT-2 and OpenVLA?",
+        "In a flow-matching VLA, one 3B VLM prefix pass takes $T_{\\text{VLM}} = 15\\,\\text{ms}$, one 300M Action Expert ODE step takes $T_{\\text{expert}} = 1.5\\,\\text{ms}$, and denoising uses $N_{\\text{ODE}} = 10$ steps. How does total chunk latency compare with blockwise KV-cache isolation versus without it?",
       options: [
-        "Flow matching reduces GPU inference delay instantaneously to `0 ms`.",
-        "Flow matching removes the need for camera calibration or proprioception.",
-        "Integrating a continuous velocity field outputs real-valued action chunks without discrete bin quantization staircases or slow token-by-token decoding.",
-        "Flow matching eliminates the need for any attention mask between vision and actions."
+        "Both designs take `16.5 ms` because ODE steps run in parallel across time.",
+        "Blockwise isolation saves only `1.5 ms` because the Action Expert dominates FLOPs.",
+        "With KV isolation, total latency is $15 + 10(1.5) = 30\\,\\text{ms}$ (`33 Hz`), whereas without isolation the VLM must re-run all `10` times, exploding latency to $10(15 + 1.5) = 165\\,\\text{ms}$ (`6 Hz`).",
+        "Without KV isolation, latency drops to `15 ms` because the Action Expert is bypassed."
       ],
       correctIndex: 2,
-      hint: "Compare the smooth dark blue continuous wave against the stepped orange curve on the continuity card.",
+      hint: "What do you get from $T_{\\text{VLM}} + N_{\\text{ODE}} T_{\\text{expert}}$ when the VLM runs once versus $N_{\\text{ODE}}(T_{\\text{VLM}} + T_{\\text{expert}})$ when noisy actions contaminate the cache?",
       explanation:
-        "Rounding continuous joint trajectories into `256` discrete vocabulary tokens introduces staircase quantization error and slow sequential decoding, whereas conditional flow matching denoises smooth continuous trajectories in parallel.",
+        "Masking `Image -> Action` and `Text -> Action` keeps VLM keys and values invariant across all `10` ODE steps, amortizing the `15 ms` VLM pass once (`30 ms` total) instead of paying it `10` times (`165 ms`).",
       presetPatch: { view: "architecture", arch: "pi0", chunkMode: "naive", delayMs: 160, tau: 1.0, advantageGate: false },
       visibleLayers: ["mask", "continuity"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -764,19 +764,19 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
     {
       id: "lab52-q3",
       kicker: "Concept Check",
-      title: "How RTC Prefix Inpainting Removes Boundary Jerk",
+      title: "Committed Prefix Length and RTC Masking at 50 Hz",
       question:
-        "A robot arm runs at `50 Hz` while its GPU takes `160 ms` to compute each new flow action chunk. How does Real-Time Action Chunking (RTC) eliminate violent acceleration snaps at the `160 ms` handoff seam?",
+        "A robot streams actions at `50 Hz` ($\\Delta t = 20\\,\\text{ms}$) while GPU chunk generation takes $d = 160\\,\\text{ms}$. How many steps from the previous chunk have already been sent to the motors when the new chunk arrives, and how does RTC prevent a jerk spike at step $k_d$?",
       options: [
-        "It brakes all motors to zero velocity for `160 ms` while waiting for every new chunk.",
-        "It discards the previous chunk instantly at $t = 160\\,\\text{ms}$ and jumps straight to the newest prediction.",
-        "It converts the `50 Hz` continuous flow head back into a `5 Hz` discrete token decoder.",
-        "It freezes the already-dispatched delay prefix and applies a decaying soft mask $W$ during flow denoising so the new tail bends smoothly from the committed motion."
+        "Only `1` step has been sent; RTC zeroes out motor velocities for `160 ms` before starting the new chunk.",
+        "All `50` steps have already finished, so RTC linearly averages the expired chunk with the new chunk.",
+        "Exactly `16` steps have been sent; RTC switches back to `5 Hz` discrete 256-bin tokens to hide the seam.",
+        "Exactly $k_d = 160/20 = 8$ steps are already committed; RTC pins those `8` steps with mask $W = 1$ and tapers $W \\to 0$ over the transition band so the new flow tail extends them with $C^1$ continuity."
       ],
       correctIndex: 3,
-      hint: "Inspect how mask $W$ blends the learned velocity $v_\\theta$ with the committed prefix inside $v_{\\text{RTC}}$.",
+      hint: "How many `20 ms` motor steps fit inside a `160 ms` compute delay, and what weight $W$ does RTC assign on $[0, k_d)$ versus $[k_d, k_s)$?",
       explanation:
-        "Pinning the unchangeable commands already sent during the `160 ms` delay window ($W = 1$) and decaying $W \\to 0$ over the future tail preserves continuous position and slope ($C^1$ continuity) across chunk switches.",
+        "At `20 ms` per step, `160 ms` of compute delay commits $k_d = 8$ irrecoverable motor commands. RTC freezes indices `[0, 8)` with $W = 1$ and smoothly decays $W \\to 0$ ahead, preventing position and slope discontinuities at the handoff seam.",
       presetPatch: { view: "rtc", arch: "pi0", chunkMode: "rtc", delayMs: 160, tau: 1.0, advantageGate: false },
       visibleLayers: ["rtc"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -784,19 +784,19 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
     {
       id: "lab52-q4",
       kicker: "Concept Check",
-      title: "VLA-FAIL Zero-Sampling Safety Guardrail",
+      title: "Why VLA-FAIL Needs Both LLMD and ACC",
       question:
-        "An unexpected tool drops into the robot's workspace during live execution. What two zero-sampling signals does VLA-FAIL inspect in a single forward pass to halt a silent hallucination?",
+        "During a visually familiar tabletop grasp, invisible oil on the handle causes no visual anomaly (`LLMD = 1.2 < 3.0`), yet consecutive action chunks begin disagreeing wildly (`ACC = 0.28 < 0.45`). What does VLA-FAIL output, and why is combining both signals critical?",
       options: [
-        "Last-Layer Mahalanobis Distance (LLMD) of the VLM's final hidden state plus Action Chunk Consistency (ACC) across overlapping chunks.",
-        "GPU memory clock speed and total number of training epochs.",
-        "Number of discrete BPE tokens and raw image file compression size.",
-        "Joint motor temperature and Euclidean pixel brightness of the top corner."
+        "It triggers `STOP` via the logical OR rule ($\\text{LLMD} > 3.0 \\lor \\text{ACC} < 0.45$), catching erratic in-distribution policy flip-flopping that pure visual feature distance misses.",
+        "It stays `SAFE` because `LLMD` alone must exceed `3.0` before any halt can fire.",
+        "It raises inference delay from `160 ms` to `500 ms` to draw ten Monte Carlo rollouts.",
+        "It disables `ACC` whenever visual features match training statistics."
       ],
       correctIndex: 0,
-      hint: "Look at the two gauges inside the VLA-FAIL guardrail panel that trigger `STOP`.",
+      hint: "Inspect the logical connective (`OR` vs `AND`) inside VLA-FAIL's stopping rule $\\text{LLMD} > 3.0 \\lor \\text{ACC} < 0.45$: which failure mode does each term catch?",
       explanation:
-        "LLMD measures covariance-scaled distance of final hidden features from training statistics, while ACC measures overlap agreement between consecutive chunks, catching OOD drift in one forward pass without extra rollouts.",
+        "LLMD catches visual OOD intrusions in the VLM embedding, while ACC catches erratic control hesitation or mode flip-flopping across consecutive chunks even in visually normal scenes. Pairing them with logical OR halts both failure families in one pass.",
       presetPatch: { view: "rtc", arch: "pi0", chunkMode: "rtc", delayMs: 160, tau: 1.0, advantageGate: false },
       visibleLayers: ["rtc", "vlafail"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -804,19 +804,19 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
     {
       id: "lab52-q5",
       kicker: "Concept Check",
-      title: "RECAP Classifier-Free Advantage Guidance",
+      title: "Classifier-Free Guidance Scale Tradeoffs in RECAP",
       question:
-        "In RECAP ($\\pi^*_{0.6}$), why does turning on binary advantage gate $I_t = 1$ with classifier-free guidance scale $w > 0$ steer a drifting robot back onto the task?",
+        "In RECAP's guided velocity $\\tilde{v}_\\theta = v_\\theta(\\cdot, \\varnothing) + w[v_\\theta(\\cdot, I_t=1) - v_\\theta(\\cdot, \\varnothing)]$, an engineer argues that setting guidance scale $w$ as large as possible (say $w = 15$) always produces cleaner recovery from drift. What is the flaw in their claim?",
       options: [
-        "It ignores camera observations so the arm replays a fixed open-loop recording.",
-        "It extrapolates the flow velocity field away from unconditioned average drift toward positive-advantage recovery actions labeled by an offline value critic.",
-        "It locks the guardrail in permanent `STOP` mode until a human resets the robot.",
-        "It forces the VLM prefix to attend backward into noisy action tokens."
+        "Setting $w > 1$ turns off the positive-advantage recovery branch completely.",
+        "While moderate $w > 0$ amplifies the recovery vector toward positive-advantage corrections, extreme $w$ over-extrapolates off the learned data manifold, amplifying velocity noise and causing stiff oscillatory overshoot.",
+        "Guidance scale $w$ only multiplies the VLM KV-cache size and has no effect on the ODE trajectory.",
+        "Setting $w = 0$ already uses `100%` of the advantage-conditioned field $v_\\theta(\\cdot, I_t=1)$."
       ],
       correctIndex: 1,
-      hint: "Examine the direction vector $v_\\theta(\\cdot, I_t=1) - v_\\theta(\\cdot, \\varnothing)$ multiplied by $w$.",
+      hint: "Look at how $w$ scales the difference vector $v_\\theta(\\cdot, I_t=1) - v_\\theta(\\cdot, \\varnothing)$: what happens to estimation noise in that difference when $w$ becomes huge?",
       explanation:
-        "Classifier-free advantage guidance amplifies the velocity difference between positive-advantage recovery behavior ($I_t = 1$) and unconditioned baseline behavior, bending the ODE smoothly out of failure without unstable online RL.",
+        "Classifier-free guidance extrapolates linearly along the difference between positive-advantage and unconditioned velocity fields. Moderate $w$ bends drifting trajectories smoothly back onto task completion, whereas extreme $w$ magnifies approximation noise into jerky, off-manifold oscillations.",
       presetPatch: { view: "rtc", arch: "pi0", chunkMode: "rtc", delayMs: 160, tau: 1.0, advantageGate: true },
       visibleLayers: ["rtc", "vlafail", "recap"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -826,10 +826,10 @@ export const lab52VlmFlowVlaRtc: LabDefinition<VlaSimState> = {
     {
       id: "dd-52-intro-1",
       slideId: "intro-1-what-is-vla",
-      title: "Action Chunking Horizon and Compounding Error Reduction",
+      title: "Action Chunking Horizon, Covariate Shift Scaling, and Staleness Tradeoffs",
       category: "architecture",
       markdown:
-        "Predicting a single motor step $a_t$ per forward pass amplifies small imitation errors exponentially over long episodes (covariate shift) and struggles with human demonstration pauses. Predicting an **action chunk** $A_t = (a_t, \\dots, a_{t+H-1})$ of $H = 50$ steps at `50 Hz` reduces the effective decision horizon by $H\\times$ and preserves temporal coherence across multimodal manipulation primitives [@act2023; @pi0_2024].",
+        "In behavioral cloning with single-step prediction ($H = 1$) and per-step error $\\epsilon$, small state errors compound over episode length $T$ into quadratic $O(\\epsilon T^2)$ covariate shift while also breaking on human pauses where zero velocity looks ambiguous. Predicting an **action chunk** $A_t = (a_t, \\dots, a_{t+H-1})$ of $H = 50$ steps at `50 Hz` reduces the number of open-loop replanning transitions by $H\\times$ and preserves smooth temporal structure across multimodal manipulation primitives [@act2023; @pi0_2024]. The engineering subtlety is choosing $H$: overly long chunks executed open-loop lag behind moving targets or unexpected contact slips, motivating receding-horizon truncation or RTC inpainting.",
       formula: "A_t = \\left(a_t, a_{t+1}, \\dots, a_{t+H-1}\\right) \\in \\mathbb{R}^{H \\times d_a}, \\qquad \\pi_\\theta(A_t \\mid I_t, L, q_t)",
       citations: ["act2023", "pi0_2024"]
     },

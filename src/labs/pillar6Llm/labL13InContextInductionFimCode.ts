@@ -313,7 +313,7 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
       id: "intro-1",
       kicker: "In-Context Learning Puzzle",
       title: "Zero Weight Updates, Yet New Tasks Emerge Inside the Prompt",
-      body: "Imagine handing a stranger three examples of a secret made-up cipher on a napkin and watching them decode a fourth message instantly, without changing a single synapse in their brain. Frozen language models perform the exact same feat through **In-Context Learning (ICL)**: they adapt to brand-new patterns purely inside forward activations with zero gradient updates to their weights. How can fixed attention weights run a brand-new algorithm on the fly?\n\nLook at the left panel right now, which shows two side-by-side 5x5 causal attention grids reading the short sequence `[A, B, C, D, A]`. Each row is a query token looking leftward at earlier keys (gray cells on the right are causally masked). The blue **L1 Prev-Token** head shifts each token's identity one step forward, feeding the purple **L2 Induction** head so the final row (`A`) locks brightly onto the orange-bordered `B` cell (`97.2%` probability). On the right panel, the solid blue **Induction Score** curve and dashed orange **ICL Loss** curve trace how sharply this copying ability turns on as Head Sharpness grows. Next, we see why a single attention layer can never pull this off alone.",
+      body: "Imagine handing a stranger three examples of a secret made-up cipher on a napkin and watching them decode a fourth message instantly, without changing a single synapse in their brain. Frozen language models perform the exact same feat through **In-Context Learning (ICL)**: they adapt to brand-new patterns purely inside forward activations with zero gradient updates to their weights, routing query $q_T$ against composed keys $k_j^{(2)}$ via $\\operatorname{softmax}(\\beta\\, q_T^\\top k_j^{(2)})$.\n\nOn the left panel, two side-by-side 5x5 causal attention grids read `[A, B, C, D, A]`, where each row attends leftward (gray upper-right cells are causally masked). Blue **L1 Prev-Token** shifts each predecessor one step forward, feeding purple **L2 Induction** so final row `A` locks brightly onto the orange-bordered `B` cell (`97.2%` probability). On the right, solid blue **Induction Score** and dashed orange **ICL Loss** trace how abruptly this copying circuit turns on with sharpness $\\beta$. Next, we see why a single attention layer can never solve this alone.",
       callout: "Chaining two specialized attention heads turns frozen transformer weights into an on-the-fly associative memory.",
       presetPatch: {
         view: "induction",
@@ -327,7 +327,7 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
       id: "intro-2",
       kicker: "Two-Layer Circuit Necessity",
       title: "Why One Attention Layer Cannot Copy Patterns",
-      body: "Slide 1 showed a two-layer circuit predicting `B` after seeing `[A, B, C, D, A]` with `97.2%` confidence. Why cannot a single causal attention layer do the same job on brand-new random tokens? At the final position (the second `A`), its query vector $q_4$ knows it is looking for `A`, so it can match earlier keys that store `A` (position `0`). Yet the answer we need (`B`) lives one slot *after* `A` at position `1`, which initially stores only `B`'s own embedding! Without a prior layer, a 1-layer model stalls below `20%`.\n\n**Key-Composition (K-composition)** solves this puzzle in two hops. Layer 1 (the Previous-Token Head) copies `A`'s identity into position `1`'s residual stream, stamping `B` with a hidden label saying \"I followed A.\" Layer 2 (the Induction Head) reads that copied label as its search key, matches query `A` straight onto position `1`, and outputs value `B`. Notice how flat and diffuse both grids look right now at low sharpness (`1.0`, giving `30.3%` copy probability and high attention **entropy** `1.58`, which measures how spread-out attention weights are), compared to `97.2%` at `5.0` and `100.0%` past `9.0`. Next, we see how attention generalizes from copying symbols to solving linear regression inside a prompt.",
+      body: "Slide 1 showed a two-layer circuit predicting `B` from `[A, B, C, D, A]` with `97.2%` confidence. Why does any single causal attention layer stall below `20%` on unseen random tokens? At position `4` (the second `A`), query $q_4$ knows it wants `A`, so it can match earlier keys holding `A` (position `0`). Yet the successor `B` lives one slot later at position `1`, which initially stores only `B`'s embedding and carries no record of `A`.\n\n**Key-Composition (K-composition)** solves this in two hops: Layer 1 (Previous-Token Head) copies predecessor `A` into position `1`'s residual stream, giving Layer 2 the shifted key $k_j^{(2)} = W_K^{(2)}(x_j + \\text{Attn}^{(1)}(x_j, x_{j-1}))$ so query `A` matches position `1` directly and emits `B`. At low sharpness $\\beta = 1.0$, both grids look diffuse (`30.3%` target probability and high Shannon attention **entropy** $H = -\\sum_j \\alpha_j \\ln \\alpha_j = 1.58$ nats, near uniform $\\ln 5 \\approx 1.61$), compared to `97.2%` at `5.0` and `100.0%` past `9.0`. Next, we see how attention solves continuous linear regression in context.",
       callout: "Completing unseen patterns [A][B]...[A] -> [B] requires at least two composed attention layers: one to shift keys, one to match and copy.",
       presetPatch: {
         view: "induction",
@@ -341,7 +341,7 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
       id: "intro-3",
       kicker: "Implicit Optimization",
       title: "Attention Layers as Few-Shot Ridge & Gradient Descent",
-      body: "Slides 1 and 2 explained how two attention layers copy arbitrary symbols in context. Even more remarkably, multi-layer transformers can learn continuous mathematical rules from prompt examples without changing any weights. Suppose a prompt lists $k$ clean input-output pairs $(x_i, y_i)$ followed by a new test query $x_{\\text{test}}$. Linearized self-attention computes inner products $(x_{\\text{test}}^T x_i) y_i$ that match the exact algebra of taking **implicit gradient descent** steps over the prompt pairs inside a single forward pass!\n\nOn the left panel, watch mean squared error (MSE) drop steeply as demonstration count $k$ grows from `1` to `16`. The orange **Impl GD** curve closely tracks the solid blue closed-form **Ridge regression** optimum $(X_k^T X_k + \\lambda I)^{-1} X_k^T y_k$, where the small $\\lambda I$ penalty keeps estimates numerically stable when $k$ is small. On the right bar chart, compare clean Ridge and Implicit GD against the red **Noisy-Label Floor** (`+0.28`): corrupted labels inside the prompt inject irreducible error that no forward pass can erase. Next, we see a clever token-ordering trick that lets causal code models read lines *below* the cursor.",
+      body: "Slides 1 and 2 explained discrete symbol copying; remarkably, multi-layer transformers also learn continuous functions from prompt examples with frozen weights. Given $k$ input-output pairs $(x_i, y_i)$ and a test query $x_{\\text{test}}$, linearized self-attention computes inner products $\\sum_i (x_{\\text{test}}^\\top x_i) y_i$ that match the exact algebra of **implicit gradient descent** steps inside a single forward pass.\n\nOn the left panel, test mean squared error (MSE) plunges as demonstration count $k$ grows from `1` to `16`. Orange **Impl GD** closely tracks the solid blue closed-form **Ridge regression** optimum $\\hat{w}_{\\text{Ridge}} = (X_k^\\top X_k + \\lambda I)^{-1} X_k^\\top y_k$, where $\\lambda I$ stabilizes estimation when $k$ is small (the small gap between orange and blue is an optimization-depth approximation artifact). On the right bars, compare both clean curves against the red **Noisy-Label Floor** (`+0.28`): corrupted labels inject real irreducible data noise that extra forward-pass steps cannot erase. Next, we see how token ordering lets causal coders read lines below the cursor.",
       callout: "Clean prompt demonstrations drive attention's implicit forward-pass optimizer steadily toward the closed-form Ridge solution.",
       presetPatch: {
         view: "icl",
@@ -355,7 +355,7 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
       id: "intro-4",
       kicker: "Code Infilling & Retries",
       title: "Seeing Below the Cursor Without Breaking Causal Masking",
-      body: "Slides 1 through 3 studied how causal transformers read leftward across prompts. In real software editing, however, you rarely write files strictly top to bottom: you place your cursor in the middle of a function with existing lines both above and below. Standard left-to-right (**L2R**) causal masking blinds the model to every line below the cursor (`48%` context accuracy and `36%` single-shot pass rate), so it has to guess variable names and return types blindly.\n\n**Fill-in-the-Middle (FIM)** solves this with zero change to the transformer architecture using **Prefix-Suffix-Middle (PSM)** rearrangement: `<PRE> p <SUF> s <MID> m`. Look at the three colored blocks on the left panel: placing the green suffix (`return y`) *to the left* of the purple middle (`y = x * 2`) lets standard causal attention read both above and below the cursor (`91%` accuracy, `62%` single-shot pass). On the right panel, the green curve shows how pairing FIM with sandboxed unit-test **Execution Retries** shrinks failure exponentially via $\\text{Pass@}R = 1 - (1 - p_{\\text{base}})^R$, jumping to `97.9%` in `4` retries versus `83.2%` for dashed amber L2R. This ties together causal masking in [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) and circuit interpretability in [Lab L.11](#lab=superposition-sparse-autoencoders-mechanistic-interp); next, you take the controls.",
+      body: "Slides 1 through 3 studied causal transformers reading leftward across prompts. Real software editing, however, places your cursor inside an existing function with code both above and below. Standard left-to-right (**L2R**) causal masking blinds the model to trailing lines (`48%` context accuracy, `36%` single-shot pass rate), forcing blind guesses of variable names and return signatures.\n\n**Fill-in-the-Middle (FIM)** resolves this architectural blindness with zero mask changes via **Prefix-Suffix-Middle (PSM)** ordering: `<PRE> p <SUF> s <MID> m`. On the left blocks, placing the green suffix (`return y`) ahead of the purple middle (`y = x * 2`) lets ordinary causal attention read both sides (`91%` accuracy, `62%` single-shot pass). On the right, pairing FIM with sandboxed unit-test **Execution Retries** cuts total failure exponentially as $\\text{Pass@}R = 1 - (1 - p_{\\text{base}})^R$, jumping to `97.9%` in `4` tries versus `83.2%` for dashed amber L2R. This unites causal masking in [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) and circuits in [Lab L.11](#lab=superposition-sparse-autoencoders-mechanistic-interp); next, you take the controls.",
       callout: "Prefix-Suffix-Middle token ordering unlocks bidirectional code context under exact causal masking, and test retries compound pass rates.",
       presetPatch: {
         view: "fim",
@@ -371,8 +371,8 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
     {
       id: "step-1",
       title: "Two-Layer Induction Head Composition",
-      body: "Let us watch Key-Composition lock into place inside the **Induction Circuit** view. On the left panel, both 5x5 causal attention grids on `[A, B, C, D, A]` start soft and blurry because Head Sharpness begins at `1.0`. Weight smears across every earlier token, leaving high attention entropy (`1.58`) and only `30.3%` probability on the orange-bordered target `B` cell in Layer 2.\n\nUse the sharpness slider or canvas handle to focus the coupled two-layer circuit until Layer 1 highlights a crisp off-diagonal previous-token lane and Layer 2 predicts target `B` with at least `99%` confidence. Notice how Layer 1 must shift each predecessor forward before Layer 2 can perform its associative lookup.",
-      tryPrompt: "Sharpen the coupled two-layer circuit in Induction Circuit view until Layer 2 locks onto target B with at least 99% probability.",
+      body: "We begin in the **Induction Circuit** view on `[A, B, C, D, A]` at low sharpness (`1.0`). Because attention weights smear across earlier tokens in both 5x5 grids, Layer-2 entropy starts high (`1.58` nats) and the orange-bordered target `B` cell holds only `30.3%` probability.\n\nA student inspects this `30.3%` readout and argues that a two-layer causal transformer cannot reliably complete `[A, B, C, D, A] -> B` unless we add a third attention layer or remove the upper-triangular causal mask. Test that claim directly: keeping the exact same two-layer causal circuit, find a regime where Layer 2 locks onto target `B` with at least `99%` confidence.",
+      tryPrompt: "Falsify the student's claim by bringing the two-layer causal induction circuit into a regime where Layer 2 predicts target `B` with at least `99%` probability.",
       presetPatch: {
         view: "induction",
         headSharpness: 1.0,
@@ -384,10 +384,10 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
       visibleLayers: ["circuit"],
       focusHandles: ["sharpness-handle"],
       takeaway: "Layer-1 key shifting paired with Layer-2 query matching solves unseen pattern copying [A][B]...[A] -> [B] where any 1-layer model fails.",
-      whyExplanation: "You just brought a two-layer **K-composition** circuit online. Without a preceding attention layer, position `1` carries only `B`'s embedding, so query `A` at position `4` can find `A` at position `0` but has no way to point one step forward to `B`. Sharpening Layer 1 writes predecessor `A` cleanly into position `1`'s residual stream, allowing Layer 2's query `A` to match position `1` directly and output `B` at `99.0%` probability.",
+      whyExplanation: "You just refuted the three-layer claim by bringing two-layer **K-composition** online. A 1-layer model stalls below `20%` because position `1` holds only `B`'s embedding, whereas two causal layers are both necessary and sufficient: focusing Layer 1 copies predecessor `A` cleanly into position `1`'s residual stream, enabling Layer 2's query `A` to match position `1` directly and emit `B` at `99.0%+` confidence (`sharpness >= 6.0`). The honest tradeoff is generalization versus verbatim precision: hyper-sharp induction heads copy exact repeats cleanly, whereas real-world few-shot analogy often requires moderately softer **fuzzy induction heads** that match semantically similar tokens.",
       goal: {
-        prompt: "Focus the two-layer induction circuit so Layer 2 predicts target `B` with at least `99%` confidence.",
-        hint: "Raise Head Sharpness while watching the orange-bordered B cell in Layer 2 darken and the P(B | A,B,C,D,A) readout climb past 99%.",
+        prompt: "Bring the coupled two-layer causal circuit into a regime where Layer 2 predicts target `B` with at least `99%` confidence.",
+        hint: "In $\\operatorname{softmax}(\\beta\\, q^\\top k)$, how does changing head focus $\\beta$ sharpen Layer 1's off-diagonal predecessor shift and concentrate Layer 2's match onto the shifted `B` key?",
         check: (sim: LabL13Sim) => sim.view === "induction" && sim.headSharpness >= 6.0,
         progressText: (sim: LabL13Sim) => {
           const res = computeInContextInductionAndFim({ headSharpness: sim.headSharpness });
@@ -399,7 +399,7 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
           id: "bridge-1",
           kicker: "Key Composition",
           title: "K-Composition Across Residual Streams",
-          body: "Before adjusting the circuit, let us name the exact wiring pattern connecting Layer 1 to Layer 2. Because every transformer layer reads from and writes to a shared **residual stream** (a running vector sum at each token position), one attention head can pass a private message downstream to a later head. When Layer 1's output feeds into Layer 2's *key* projection matrix, mechanistic interpretability calls it **Key-Composition (K-composition)**.\n\nSpecifically, Layer 1 (the Previous-Token Head) copies token $t - 1$ into an unused subspace at position $t$ without overwriting token $t$'s own identity. Layer 2 reads that copied subspace as its search key, turning the final query `A` into a general associative memory lookup that fetches whatever arbitrary unseen token followed `A` earlier in the prompt.",
+          body: "Before testing the circuit, let us name the exact wiring pattern connecting Layer 1 to Layer 2. Because every transformer layer reads from and writes to a shared **residual stream** (a running vector sum at each token position), one attention head can pass a private message downstream to a later head. When Layer 1's output feeds into Layer 2's *key* projection matrix, mechanistic interpretability calls it **Key-Composition (K-composition)**.\n\nSpecifically, Layer 1 (the Previous-Token Head) copies token $t - 1$ into an unused subspace at position $t$ without overwriting token $t$'s own identity. Layer 2 reads that copied subspace as its search key, turning the final query `A` into a general associative memory lookup that fetches whatever arbitrary unseen token followed `A` earlier in the prompt. Next, you will test whether two causal layers suffice for `99%+` copying.",
           callout: "K-composition uses the residual stream as a shared message bus to turn two simple heads into a general pattern copier."
         }
       ],
@@ -409,23 +409,23 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
         citations: ["olsson2022induction"]
       },
       microCheck: {
-        question: "Why is a single-layer causal transformer fundamentally unable to reliably predict B from unseen random tokens [A, B, C, D, A]?",
+        question: "Why does any 1-layer causal transformer fail to reliably copy unseen random pairs `[A, B, C, D, A] -> B` even if you make its single attention layer infinitely sharp ($\\beta \\to \\infty$)?",
         options: [
-          "Single-layer attention blocks have no value projection matrix V.",
-          "Query A at position 4 can only match keys containing A, whereas the successor B sits one index later holding only B's embedding unless a prior layer shifts A's identity onto B.",
-          "Causal masking forbids position 4 from attending leftward to position 0.",
-          "Rotary position embeddings force every odd token to attend solely to token 0."
+          "Because softmax splits probability equally across all five tokens whenever depth equals one.",
+          "Because before any prior attention layer runs, position `1` stores only `B`'s embedding (not `A`), so query `A` at position `4` can match `A` at position `0` but cannot identify `B` as `A`'s successor.",
+          "Because causal masking prevents position `4` from attending leftward to positions `0` and `1`.",
+          "Because a 1-layer transformer lacks the output-value (OV) projection needed to write tokens to the residual stream."
         ],
         correctIndex: 1,
-        hint: "Trace which token embedding lives at position 1 before any attention layer runs.",
-        explanation: "Before Layer 1 runs, position `1` stores only `B`'s embedding and knows nothing about its predecessor `A`. A first attention layer is strictly required to copy `A`'s identity into position `1`'s key slot so Layer 2 can match query `A` onto `B`."
+        hint: "Before Layer 1 runs, what information lives inside the key vector at position `1` (`B`), and can it tell query `A` at position `4` that `A` immediately preceded it?",
+        explanation: "Without a preceding Previous-Token Head, position `1` carries only `B`'s own embedding and position, sharing no statistical cue with an arbitrary unseen token `A`. Increasing sharpness $\\beta$ in Layer 1 only locks query `A` onto position `0` (`A` itself), never onto its successor `B`."
       }
     },
     {
       id: "step-2",
       title: "Pretraining Phase Transition Knee",
-      body: "Step 1 showed how sharp Layer-1 and Layer-2 heads work together; now look closely at the right panel plotting **Induction Score** (solid blue) and normalized **ICL Loss** (dashed orange) across sharpness. Starting partway up the ramp (`60.0%` target probability, entropy `1.22`), the circuit still hedges noticeably across earlier distractors.\n\nNotice the steep S-shaped knee on the right plot: this captures the exact pretraining **phase transition** where language models abruptly unlock in-context learning. Drive the circuit completely past the knee until the purple operating dot sits flat on the `100%` induction score ceiling and attention entropy collapses to `0.00`, sending dashed orange ICL loss all the way down to zero.",
-      tryPrompt: "Drive the coupled circuit completely past the phase-transition knee until induction copy probability locks at 100% and attention entropy collapses to 0.00.",
+      body: "Step 1 verified that two causal layers suffice for `99%` copying; now inspect the right panel plotting **Induction Score** (solid blue) and normalized **ICL Loss** (dashed orange) across circuit sharpness. Starting partway up the ramp (`60.0%` target probability, entropy `1.22` nats), the purple operating dot sits mid-transition while the circuit still hedges noticeably across earlier distractors.\n\nAn analyst inspects this `60.0%` baseline and claims that because softmax assigns strictly positive weight to every unmasked token, attention entropy on `[A, B, C, D, A]` can never drop below `0.50` nats. Falsify that claim by crossing the S-shaped phase-transition knee into the saturation plateau where induction score reaches `100%` and attention entropy collapses to `0.00`.",
+      tryPrompt: "Falsify the hedging claim by locating the post-transition regime where induction copy probability locks at `100%` and attention entropy collapses to `0.00`.",
       presetPatch: {
         view: "induction",
         headSharpness: 2.2,
@@ -437,10 +437,10 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
       visibleLayers: ["transition"],
       focusHandles: ["sharpness-handle"],
       takeaway: "In-context learning switches on abruptly at a pretraining phase transition when Previous-Token and Induction Heads co-align.",
-      whyExplanation: "You just traversed the coupled bilinear feedback loop behind induction emergence. Because Layer 2's key match quality multiplies directly against Layer 1's previous-token routing quality, weak alignment in either head starves the other of strong gradient signal. Once both heads sharpen past the transition threshold together, softmax concentrates `100.0%` probability onto the shifted successor with `0.00` entropy, triggering an abrupt plunge in late-sequence ICL loss.",
+      whyExplanation: "You just traversed the coupled bilinear feedback loop behind induction emergence. Because Layer 2's match quality multiplies directly against Layer 1's previous-token shift quality ($s_1 s_2$), weak alignment in either head starves the other of gradient signal near the origin, creating a saddle plateau followed by an abrupt S-shaped cliff once symmetry breaks. Past the knee (`sharpness >= 9.0`), softmax concentrates `100.0%` weight onto position `1` (`H = 0.00` nats) and drives ICL loss to zero. The honest tradeoff: once softmax saturates completely ($\\alpha_j \\to 1$), its local gradient $\\alpha_j(1 - \\alpha_j)$ vanishes, making an over-saturated head rigid and slow to rewire during downstream fine-tuning.",
       goal: {
-        prompt: "Cross the phase-transition knee completely so induction copy score reaches `100%` and attention entropy drops to `0.00`.",
-        hint: "Keep increasing Head Sharpness past the steep bend in the blue curve until the HUD reads 100% Target B Prob and 0.00 Attn Entropy.",
+        prompt: "Cross the phase-transition knee completely so induction copy probability locks at `100%` and attention entropy collapses to `0.00`.",
+        hint: "Along the S-shaped blue transition curve, in which region does softmax concentrate virtually all probability onto a single key so $-\\sum_j \\alpha_j \\ln \\alpha_j \\to 0$?",
         check: (sim: LabL13Sim) => sim.view === "induction" && sim.headSharpness >= 9.0,
         progressText: (sim: LabL13Sim) => {
           const res = computeInContextInductionAndFim({ headSharpness: sim.headSharpness });
@@ -452,7 +452,7 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
           id: "bridge-2",
           kicker: "Circuit Emergence",
           title: "Coupled Circuit Emergence in Pretraining",
-          body: "Step 1 showed how K-composition works once both heads are sharp, yet pretraining starts from random weights. How does gradient descent discover a two-layer circuit where neither head is useful alone? Monitoring pretraining runs reveals a striking phenomenon: instead of rising steadily from step zero, the **in-context learning score** (loss late in a long document minus loss near the start) stays flat for millions of tokens, then plunges abruptly in a narrow training window.\n\nThat sudden capability jump is not magic: it marks the exact moment Layer-1 Previous-Token Heads and Layer-2 Induction Heads reinforce each other through their coupled bilinear gradients and lock into alignment inside the residual stream. Once crystallized, the same copying circuit generalizes instantaneously to arbitrary novel symbols.",
+          body: "Step 1 showed how K-composition works once both heads are sharp, yet pretraining starts from random weights. How does gradient descent discover a two-layer circuit where neither head is useful alone? Monitoring pretraining runs reveals a striking phenomenon: instead of rising steadily from step zero, the **in-context learning score** (loss late in a long document minus loss near the start) stays flat for millions of tokens, then plunges abruptly in a narrow training window.\n\nThat sudden capability jump is not magic: it marks the exact moment Layer-1 Previous-Token Heads and Layer-2 Induction Heads reinforce each other through their coupled bilinear gradients and lock into alignment inside the residual stream. Once crystallized, the same copying circuit generalizes instantaneously to arbitrary novel symbols. Next, you will explore the post-transition saturation plateau.",
           callout: "Sudden capability jumps during pretraining often mark coupled multi-layer circuits locking together."
         }
       ],
@@ -462,23 +462,23 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
         citations: ["olsson2022induction"]
       },
       microCheck: {
-        question: "During LLM pretraining, researchers track token loss at position 500 minus token loss at position 50 (the ICL score) and observe a sudden downward cliff. What internal circuit event drives that cliff?",
+        question: "During pretraining, researchers measure the **ICL score** as $\\mathcal{L}_{\\text{tok } 500} - \\mathcal{L}_{\\text{tok } 50}$ and observe a sharp downward cliff in a narrow window of steps. Why does loss at token `500` plunge so much faster than loss at token `50` when induction heads form?",
         options: [
-          "The tokenizer automatically doubles its BPE vocabulary mid-training.",
-          "All MLP neurons permanently saturate to zero across every layer.",
-          "Layer-1 Previous-Token Heads and Layer-2 Induction Heads co-crystallize, abruptly enabling pattern copying across late context positions.",
-          "The KV cache shrinks to constant O(1) memory regardless of sequence length."
+          "Because learning-rate warmup always terminates at that exact step, lowering all losses equally at tokens `50` and `500`.",
+          "Because rotary position embeddings disable attention before token `50` until the phase transition completes.",
+          "Because token `500` has `10x` more preceding context to match repeated patterns against, so once Layer-1 Previous-Token and Layer-2 Induction Heads co-crystallize, late-context prediction improves abruptly.",
+          "Because loss at token `50` rises sharply while loss at token `500` stays constant."
         ],
         correctIndex: 2,
-        hint: "Compare why predicting token 500 benefits far more from an induction head than predicting token 50.",
-        explanation: "Tokens late in a document have far more prior context to match repeated patterns against. When two-layer induction circuits lock in during pretraining, late-token loss plunges sharply relative to early-token loss."
+        hint: "Why has a repeated pattern `[A][B]...[A]` occurred far more often earlier in a document by token `500` than by token `50`?",
+        explanation: "Early tokens like position `50` have little prior context to copy from and rely mostly on static bigram/n-gram statistics. Late tokens like position `500` have rich prior context, so the moment coupled Layer-1/Layer-2 induction circuits crystallize, late-token loss plunges sharply relative to early-token loss."
       }
     },
     {
       id: "step-3",
       title: "Few-Shot ICL Loss vs Demonstrations, Noise & Order",
-      body: "Steps 1 and 2 explained discrete symbol copying; now switch to **ICL Regression** to test continuous in-context optimization across `k = 1` to `16` prompt demonstrations $(x_i, y_i)$. On the left curve and right horizontal bars, blue shows exact **Ridge** regression MSE, orange shows attention's **Implicit GD** MSE, and dashed red shows the **Noisy-Label Floor** (`+0.28`).\n\nStarting with only `2` demonstrations, estimation variance is huge (`2.000` Ridge MSE and `1.978` Implicit GD MSE) because two data points leave the underlying linear function under-constrained. Supply enough clean prompt demonstrations so the implicit covariance estimate stabilizes and exact Ridge MSE collapses cleanly to `0.006` or below while Implicit GD tracks right beside it. Notice that even with plenty of examples, the red noisy-label bar never drops below its irreducible noise floor.",
-      tryPrompt: "In ICL Regression view, supply enough clean few-shot demonstrations that exact Ridge MSE collapses to 0.006 or below while Implicit GD tracks closely.",
+      body: "Steps 1 and 2 explained discrete symbol copying; now switch to **ICL Regression**, where the left curves and right bars track blue exact **Ridge** MSE, orange **Implicit GD** MSE, and dashed red **Noisy-Label Floor** (`+0.28`) across `k = 1..16` prompt pairs $(x_i, y_i)$. Starting at `k = 2`, both blue Ridge (`2.000`) and orange Implicit GD (`1.978`) suffer huge estimation error.\n\nA skeptic argues two things: first, because a frozen transformer never runs backpropagation, no number of prompt demonstrations can push test MSE down near zero (`<= 0.006`); second, if extra demonstrations *do* lower error, they should erase the red noisy-label curve to zero too. Test both claims on the live curves by finding a demonstration regime where exact Ridge MSE collapses to `0.006` or below while inspecting the red floor.",
+      tryPrompt: "Test both skeptic claims in ICL Regression view: locate a demonstration regime where exact Ridge MSE collapses to `0.006` or below and check whether the red noisy floor vanishes.",
       presetPatch: {
         view: "icl",
         headSharpness: 5.0,
@@ -490,10 +490,10 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
       visibleLayers: ["icl"],
       focusHandles: ["shots-handle"],
       takeaway: "Adding clean in-context demonstrations acts like extra training steps inside forward attention, driving test error down toward Ridge optimality.",
-      whyExplanation: "You just watched frozen self-attention behave like an inner-loop regression solver. Inside linearized attention, inner products between test query $x_{\\text{test}}$ and prompt keys $x_i$ weight target values $y_i$ into the exact algebraic form of gradient updates on a quadratic loss. Providing `10` or more clean pairs conditions the implicit covariance matrix $X_k^T X_k$, collapsing Ridge MSE from `2.000` down to `0.006`, while noisy targets inject permanent irreducible label variance.",
+      whyExplanation: "You just refuted the frozen-weights claim while validating the irreducible noise floor. Inside linearized attention, dot products between test query $x_{\\text{test}}$ and prompt keys $x_i$ weight target values $y_i$ into exact forward-pass gradient steps on squared error. Providing `k >= 10` clean pairs conditions the implicit covariance $X_k^\\top X_k$ and drops Ridge MSE from `2.000` down to `0.006` (with Implicit GD tracking closely), whereas corrupted labels inject permanent real data variance (`+0.28`) that extra shots cannot erase. The honest engineering tradeoff: unlike offline fine-tuning, few-shot prompt examples consume context window and quadratic $O(L^2)$ attention FLOPs on every single query.",
       goal: {
-        prompt: "Supply enough clean prompt demonstrations in ICL Regression view that exact Ridge MSE collapses to `0.006` or lower.",
-        hint: "Increase Few-Shot Demos so the orange Implicit GD dot slides down into the flat low-error tail of the blue Ridge curve.",
+        prompt: "Locate a clean few-shot demonstration regime in ICL Regression view where exact Ridge MSE collapses to `0.006` or below.",
+        hint: "When demonstration count $k$ is smaller than the task's effective dimension, $X_k^\\top X_k$ is under-determined; how does changing the number of clean $(x_i, y_i)$ pairs condition that implicit covariance matrix?",
         check: (sim: LabL13Sim) => sim.view === "icl" && sim.iclShotsK >= 10,
         progressText: (sim: LabL13Sim) => {
           const res = computeInContextInductionAndFim({ iclShotsK: sim.iclShotsK });
@@ -505,7 +505,7 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
           id: "bridge-3",
           kicker: "Prompt Sensitivity",
           title: "Sensitivity to Label Noise and Example Order",
-          body: "Step 2 unlocked discrete copying; now we ask why prompt engineering quality matters so much when using few-shot demonstrations. In the closed-form **Bayesian Ridge** estimator $(X_k^T X_k + \\lambda I)^{-1} X_k^T y_k$, adding $\\lambda I$ keeps the sample **covariance matrix** invertible and numerically stable when demonstration count $k$ is tiny.\n\nUnlike shuffled gradient descent over thousands of batches, in-context implicit optimization runs inside a handful of layers over a short ordered prompt. Mislabeled examples inject a permanent variance floor (red dashed curve) that extra clean examples cannot fully erase, and poorly chosen examples placed at the end of a prompt can pull the final implicit attention update off target.",
+          body: "Step 2 unlocked discrete copying; now we ask why prompt curation matters so much for few-shot demonstrations. In the closed-form **Bayesian Ridge** estimator $(X_k^\\top X_k + \\lambda I)^{-1} X_k^\\top y_k$, adding $\\lambda I$ keeps the sample **covariance matrix** invertible and numerically stable when demonstration count $k$ is small.\n\nUnlike shuffled gradient descent over thousands of epochs, in-context implicit optimization runs inside a handful of layers over a short ordered prompt. Mislabeled examples inject a permanent real noise floor (red dashed curve) that extra clean examples cannot fully erase, and poorly chosen examples placed near the end of a prompt can pull the final implicit attention update off target. Next, you will test how clean demonstration count conditions test MSE.",
           callout: "Clean, well-ordered demonstrations directly condition the transformer's implicit forward-pass optimizer."
         }
       ],
@@ -515,23 +515,23 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
         citations: ["kaplan2020scaling", "olsson2022induction"]
       },
       microCheck: {
-        question: "A frozen transformer performs few-shot linear regression from k clean (x, y) pairs in its prompt. Why does test MSE drop rapidly toward the Ridge optimum as k increases, even though model weights never change?",
+        question: "A frozen transformer is prompted with $k$ clean linear regression pairs $(x_i, y_i)$ and a test query $x_{\\text{test}}$. Why does its forward-pass test MSE track Bayesian Ridge closely as $k$ grows even though zero weight updates occur?",
         options: [
-          "Attention dot products combine prompt keys and values to execute implicit gradient descent steps inside forward activations, stabilizing as more clean pairs condition the covariance estimate.",
-          "Increasing k secretly triggers AdamW backpropagation inside GPU HBM between tokens.",
-          "Larger prompts delete all negative weights from the transformer's MLP layers.",
-          "More demonstrations force the model to ignore the test query vector completely."
+          "Because attention dot products $(x_{\\text{test}}^\\top x_i) y_i$ execute implicit preconditioned gradient steps over the prompt pairs inside forward activations, stabilizing as more clean pairs condition $X_k^\\top X_k$.",
+          "Because softmax uniformly averages all prompt labels $y_i$ regardless of $x_{\\text{test}}$, reducing variance by $1/k$.",
+          "Because the transformer already memorized every possible linear slope $w^*$ during pretraining and ignores $x_i$.",
+          "Because increasing $k$ automatically lowers the model's weight decay penalty $\\lambda$ to zero."
         ],
         correctIndex: 0,
-        hint: "Think of each clean demonstration pair as an extra data point feeding an implicit forward-pass regression step.",
-        explanation: "Linearized attention implements implicit gradient steps over the prompt pairs $(x_i, y_i)$ using fixed weights. Adding clean pairs improves the conditioning of the implicit covariance $X_k^T X_k$ and drives MSE down toward Bayesian Ridge."
+        hint: "In linearized attention, what algebraic operation does $\\Delta \\hat{y} = \\frac{\\eta}{k} \\sum_{i=1}^k y_i (x_i^\\top x_{\\text{test}})$ match from classical optimization?",
+        explanation: "Packing $(x_i, y_i)$ into prompt tokens turns linearized self-attention into exact implicit gradient descent steps over the prompt's quadratic loss. Stacked layers act as multi-step preconditioned gradient descent, converging toward Bayesian Ridge as $k$ conditions $X_k^\\top X_k$."
       }
     },
     {
       id: "step-4",
       title: "Fill-in-the-Middle (FIM) Code & Execution Retries",
-      body: "Step 3 showed how prompt structure steers a frozen forward pass; now switch to **FIM Code** to apply that exact insight to real-world software infilling. Right now, the model runs in `L2R Only` mode with a single attempt (`1` retry). On the left block diagram, notice the red `BLIND` box: causal masking blocks the middle span from reading trailing lines (`return y`), capping context accuracy at `48%` and single-shot pass rate at `36%`.\n\nOn the right chart, the dashed amber curve tracks L2R pass rate across retries, while the solid curve tracks your active setup. Make two coordinated improvements: rearrange the token stream so standard causal attention can inspect the trailing suffix without architectural changes, and add enough sandboxed execution retries to push overall `Pass@R` above `97.5%`.",
-      tryPrompt: "In FIM Code view, expose the trailing code suffix under causal masking and add enough execution retries to push overall Pass@R past 97.5%.",
+      body: "Step 3 showed how prompt structure steers a frozen forward pass; now enter **FIM Code**, starting in `L2R Only` mode with `1` retry. On the left diagram, the red `BLIND` box shows causal masking hiding trailing lines (`return y`), capping context accuracy at `48%` and single-shot pass rate at `36%`. On the right, dashed amber tracks L2R pass rate across retries alongside the solid active curve.\n\nAn IDE engineer tries to hit `Pass@R > 97.5%` under `L2R Only` (`p = 0.36`) within `4` unit-test retries, assuming retries alone can overcome missing suffix context. Notice that `1 - (1 - 0.36)^4` reaches only `83.2%`: test what combination of token ordering and sandboxed execution retries breaks `97.5%` overall pass probability while keeping exact causal masking intact.",
+      tryPrompt: "Falsify the retries-alone assumption by finding an ordering and execution-retry configuration that clears `97.5%` overall `Pass@R` under exact causal masking.",
       presetPatch: {
         view: "fim",
         headSharpness: 5.0,
@@ -543,10 +543,10 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
       visibleLayers: ["fim"],
       focusHandles: ["retries-handle"],
       takeaway: "Prefix-Suffix-Middle ordering gives strictly causal decoders full suffix visibility, and unit-test retries compound pass rates exponentially.",
-      whyExplanation: "You just combined structural prompt rearrangement with test-time verification. An upper-triangular causal mask forbids any token at index $t$ from reading tokens to its right, blinding left-to-right coders to trailing variable names and return signatures. Moving suffix `s` ahead of `<MID>` (`<PRE> p <SUF> s <MID> m`) restores bidirectional visibility with zero architecture edits, lifting single-shot pass probability from `36%` to `62%`; independent unit-test retries then drive total failure probability $(1 - 0.62)^R$ down to `2.1%` (`97.9%` pass rate) by `4` retries.",
+      whyExplanation: "You just combined prompt rearrangement with test-time verification to beat the `L2R` ceiling. Under an upper-triangular causal mask, moving suffix `s` ahead of `<MID>` (`<PRE> p <SUF> s <MID> m`) exposes trailing variable names and return signatures with zero architecture changes, lifting single-shot pass probability from `36%` to `62%`. Independent unit-test retries then cut failure probability exponentially as $(1 - 0.62)^4 = 2.1\\%$ (`97.9%` `Pass@4`, `8x` lower failure than `L2R`'s `16.8%`). The honest systems tradeoff: real retries can share correlated blind spots at low sampling temperature unless compiler tracebacks are fed back into the next attempt.",
       goal: {
-        prompt: "Expose the code suffix under causal masking and reach over `97.5%` overall pass probability via execution retries.",
-        hint: "Enable PSM FIM Ordering so the green suffix block moves left of <MID>, then raise Execution Retries until the green Pass@R curve clears 97.5%.",
+        prompt: "Achieve over `97.5%` overall pass probability while exposing the trailing code suffix under exact causal masking.",
+        hint: "Since causal attention only reads tokens at smaller sequence indices, how can token ordering expose suffix `s` before `<MID>` is generated, and how many retries $R$ satisfy $1 - (1 - p_{\\text{base}})^R > 0.975$?",
         check: (sim: LabL13Sim) =>
           sim.view === "fim" && sim.fimEnabled && sim.execRetries >= 4,
         progressText: (sim: LabL13Sim) => {
@@ -559,7 +559,7 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
           id: "bridge-4",
           kicker: "Causal Infilling",
           title: "Causal Autoregression Without Architectural Hacks",
-          body: "Step 3 showed that a fixed causal transformer can adapt purely through prompt arrangement. Code editors face a similar challenge: a developer types inside the middle of an existing file, yet causal decoder models only look leftward. Switching to bidirectional encoder masks during infilling breaks KV-cache reuse and hurts standard left-to-right fluency.\n\n**Fill-in-the-Middle (FIM)** avoids every architectural hack by randomly shuffling a fraction of training files into `<PRE> p <SUF> s <MID> m` using three sentinel tokens. Because suffix `s` now appears *earlier* in the sequence than middle `m`, ordinary causal attention reads both sides for free, lifting single-shot pass rates from `36%` to `62%`. Pairing that stronger base model with sandboxed unit-test retries compounds reliability as $1 - (1 - p)^R$.",
+          body: "Step 3 showed that a fixed causal transformer can adapt purely through prompt arrangement. Code editors face a similar challenge: a developer types inside the middle of an existing file, yet causal decoder models only look leftward. Switching to bidirectional encoder masks during infilling breaks KV-cache reuse and hurts standard left-to-right fluency.\n\n**Fill-in-the-Middle (FIM)** avoids every architectural hack by randomly shuffling a fraction of training files into `<PRE> p <SUF> s <MID> m` using three sentinel tokens. Because suffix `s` now appears *earlier* in the sequence than middle `m`, ordinary causal attention reads both sides for free, lifting single-shot pass rates from `36%` to `62%`. Pairing that stronger base model with sandboxed unit-test retries compounds reliability as $1 - (1 - p)^R$. Next, you will test whether retries alone can substitute for suffix visibility.",
           callout: "Sentinel token rearrangement plus sandboxed unit-test verification delivers reliable code infilling without changing the causal mask."
         }
       ],
@@ -569,16 +569,16 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
         citations: ["bavarian2022fim"]
       },
       microCheck: {
-        question: "How does Prefix-Suffix-Middle (PSM) Fill-in-the-Middle allow a strictly causal decoder transformer to use code lines written below the cursor?",
+        question: "How does Prefix-Suffix-Middle (PSM) Fill-in-the-Middle let a strictly causal decoder attend to trailing lines below the cursor without modifying its attention mask or breaking KV-cache reuse?",
         options: [
-          "By deleting the upper-triangular causal attention mask during code editing.",
-          "By running the transformer layers in reverse order from top to bottom.",
-          "By splitting all suffix lines into unmerged raw UTF-8 bytes.",
-          "By placing the suffix tokens before the <MID> sentinel so causal attention can read both prefix and suffix leftward while generating the middle."
+          "By temporarily disabling the upper-triangular causal mask inside the `<MID>` span only.",
+          "By encoding the suffix with a separate bidirectional encoder and cross-attending into it.",
+          "By reversing rotary position indices on the suffix so causal queries look forward in time.",
+          "By moving the suffix tokens ahead of `<MID>` (`<PRE> p <SUF> s <MID> m`) so both prefix and suffix sit at smaller sequence indices readable leftward."
         ],
         correctIndex: 3,
-        hint: "Remember the single rule of causal attention: a generated token can read anything placed to its left.",
-        explanation: "Ordering the stream as `<PRE> p <SUF> s <MID> m` puts both prefix `p` and suffix `s` at smaller sequence indices than the generated middle tokens `m`, keeping exact causal masking intact."
+        hint: "Under an upper-triangular causal mask, which token positions can a newly generated middle token $m_t$ legally attend to?",
+        explanation: "Causal attention allows token $t$ to attend only to indices $\\le t$. Placing `<PRE> p <SUF> s` before `<MID>` puts both surrounding context blocks strictly to the left of every generated middle token, preserving standard causal decoding and KV caching identically."
       }
     }
   ],
@@ -586,73 +586,73 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
   masteryQuiz: [
     {
       id: "quiz-1",
-      title: "Minimum Depth for Induction",
-      question: "A 1-layer causal transformer sees random unseen tokens [A, B, C, D, A] and tries to predict the next token. Why does reliable pattern completion require at least two stacked attention layers?",
+      title: "QK vs OV Circuit Roles in Induction",
+      question: "Inside a two-layer induction head circuit completing `[A, B, C, D, A] -> B`, what distinct jobs do Layer 1's Previous-Token Head and Layer 2's QK and OV circuits perform?",
       options: [
-        "Layer 1 (Previous-Token Head) must copy A's identity into B's residual key slot so Layer 2 (Induction Head) can match query A onto B and retrieve B's value.",
-        "Single-layer transformers cannot apply softmax normalization over attention logits.",
-        "Two layers are required purely to double the BPE vocabulary embedding size.",
-        "Causal masking blocks token 0 from ever serving as a key in layer one."
+        "Layer 1 copies `A`'s identity into position `1`'s residual stream; Layer 2's QK circuit matches query `A` at position `4` against that shifted key at position `1`, and Layer 2's OV circuit copies `B`'s token value to the output.",
+        "Layer 1 matches query `A` against position `0` and outputs `B` directly, while Layer 2 merely sharpens softmax temperature.",
+        "Layer 1 erases `B`'s embedding from position `1` so Layer 2's OV circuit can retrieve `A` instead.",
+        "Layer 1 runs bidirectional attention over the suffix while Layer 2 applies causal masking."
       ],
       correctIndex: 0,
-      hint: "Separate finding where A occurred from retrieving the successor sitting one index to its right.",
-      explanation: "In Layer 1, position `1` carries only `B`'s embedding, so query `A` cannot match it. K-composition copies predecessor `A` onto position `1` in Layer 1, allowing Layer 2 to match query `A` directly onto position `1` and emit `B`."
+      hint: "Which circuit decides *where* Layer 2 attends (matching shifted key `A`) versus *what* Layer 2 copies out of position `1` (`B`)?",
+      explanation: "K-composition splits routing and copying cleanly: Layer 1 stamps position `1` (`B`) with predecessor `A`'s identity; Layer 2's QK circuit matches final query `A` onto position `1`, and Layer 2's OV circuit copies position `1`'s native token `B` into the output logits."
     },
     {
       id: "quiz-2",
-      title: "Phase Transition & ICL",
-      question: "Why does in-context learning performance often jump abruptly during a narrow pretraining phase transition rather than improving linearly from step zero?",
+      title: "Bilinear Dynamics of the Phase Transition",
+      question: "Why does the induction head phase transition look like a flat plateau followed by a sudden cliff in ICL loss rather than smooth steady progress from training step `0`?",
       options: [
-        "Model weights automatically freeze permanently once the transition begins.",
-        "Previous-Token and Induction Heads depend on each other through coupled bilinear gradients, so ICL loss plunges suddenly once both heads lock into alignment.",
-        "The context window shrinks back to the first four tokens at the transition.",
-        "BPE subwords split back into single bytes once head sharpness increases."
+        "Because gradient descent freezes Layer 2 completely until Layer 1 reaches `100%` accuracy.",
+        "Because Layer-1 routing $s_1$ and Layer-2 matching $s_2$ multiply bilinearly ($s_1 s_2$), creating a saddle near $(0, 0)$ where $\\dot{s}_1 \\propto s_2$ and $\\dot{s}_2 \\propto s_1$ stay tiny until co-alignment triggers exponential escape.",
+        "Because the training loss function switches from cross-entropy to Ridge MSE midway through pretraining.",
+        "Because attention entropy cannot decrease below `1.0` nat until context length exceeds `4,096` tokens."
       ],
       correctIndex: 1,
-      hint: "Think about how Layer-2's gradient signal depends on whether Layer-1 is already routing predecessors cleanly.",
-      explanation: "Because K-composition multiplies Layer-1 routing against Layer-2 matching, neither head gets full reward until both begin sharpening together; once aligned past the knee, late-context copying turns on abruptly and drops ICL loss."
+      hint: "If Layer 1 has not yet shifted predecessors ($s_1 \\approx 0$), how strong is the gradient reward pushing Layer 2 to become an induction head ($\\dot{s}_2 \\propto s_1$)?",
+      explanation: "Neither head alone solves induction: when $s_1 \\approx 0$ and $s_2 \\approx 0$, their coupled bilinear gradients $\\dot{s}_1 \\propto s_2$ and $\\dot{s}_2 \\propto s_1$ stall near a saddle point. Once random alignment nudges both positive, mutual feedback drives rapid exponential crystallization."
     },
     {
       id: "quiz-3",
-      title: "Implicit ICL Optimization",
-      question: "You prompt a frozen LLM with k input-output regression examples, but 20% of the prompt labels contain measurement errors. How does test MSE behave as k grows compared to clean prompts?",
+      title: "Task Learning vs Noisy Prompt Demonstrations",
+      question: "You prompt a frozen LLM with $k = 16$ regression demonstrations $(x_i, y_i)$ where additive label noise has variance $\\sigma_\\varepsilon^2 = 0.28$. A teammate insists doubling the prompt to $k = 32$ equally noisy examples will drive test MSE below `0.05`. What is wrong with their prediction?",
       options: [
-        "Clean prompts raise MSE above the zero-shot baseline because weights are frozen.",
-        "Noisy labels have zero impact because self-attention ignores prompt target values y_i.",
-        "Clean prompts drive MSE smoothly down toward the Bayesian Ridge optimum, whereas corrupted prompt labels leave an elevated irreducible error floor.",
-        "Implicit gradient descent automatically runs AdamW backpropagation to overwrite model weights."
+        "Doubling $k$ breaks linearized attention and forces test MSE back up to `2.00`.",
+        "Adding more examples raises the Ridge regularization penalty $\\lambda$ proportionally with $k$.",
+        "While more examples shrink parameter-estimation variance $\\sigma_\\varepsilon^2 d_{\\text{eff}}/k$, test MSE can never drop below the Bayes irreducible label-noise floor $\\sigma_\\varepsilon^2 = 0.28$.",
+        "Frozen transformers ignore all prompt demonstrations beyond $k = 10$."
       ],
       correctIndex: 2,
-      hint: "Compare the blue Ridge and orange Implicit GD bars against the red Noisy-Label Floor bar.",
-      explanation: "Clean few-shot examples condition the implicit covariance matrix $X_k^T X_k$ and drive test MSE toward Ridge optimality, whereas corrupted labels inject permanent target variance into the forward-pass estimator."
+      hint: "In $\\text{MSE}_{\\text{noisy}}(k) = \\text{MSE}_{\\text{clean}}(k) + \\sigma_\\varepsilon^2(1 + d_{\\text{eff}}/k)$, what limit remains as $k \\to \\infty$?",
+      explanation: "More noisy examples reduce estimation variance ($\\propto 1/k$), yet irreducible target noise $\\sigma_\\varepsilon^2 = 0.28$ sets an absolute lower bound that no amount of extra noisy shots (or even exact Bayes-optimal regression) can beat."
     },
     {
       id: "quiz-4",
-      title: "PSM Token Ordering",
-      question: "In Fill-in-the-Middle code generation formatted as `<PRE> p <SUF> s <MID> m`, why must the middle tokens `m` be positioned last in the sequence?",
+      title: "Character-Level FIM Splitting & Token Healing",
+      question: "During Fill-in-the-Middle training, why do production code models split documents into `(prefix, middle, suffix)` at the *character* level before running BPE tokenization on each piece, rather than splitting pre-tokenized token arrays?",
       options: [
-        "So the compiler ignores the suffix block when executing unit tests.",
-        "So BPE tokenization merges only the prefix while leaving the suffix as raw bytes.",
-        "So the GPU KV cache can discard the prefix before decoding begins.",
-        "So strictly causal self-attention generating `m` can attend leftward to both prefix `p` and suffix `s`."
+        "Because BPE cannot encode special sentinel tokens like `<PRE>`, `<SUF>`, and `<MID>`.",
+        "Because character-level splitting halves total sequence length compared to BPE tokenization.",
+        "Because pre-tokenized splits violate upper-triangular causal masking during training.",
+        "Because real IDE cursors often land mid-identifier (splitting a multi-character BPE token); character-level splitting trains the model to heal partial subword fragments at `<PRE>` and `<SUF>` boundaries."
       ],
       correctIndex: 3,
-      hint: "Ask which tokens lie to the left of `<MID>` under an upper-triangular causal attention mask.",
-      explanation: "Causal decoders only attend to earlier indices. Placing `<PRE> p` and `<SUF> s` ahead of `<MID>` exposes both upstream definitions and trailing return statements to every generated middle token."
+      hint: "What happens in an IDE when a developer pauses halfway through typing a long variable name that BPE would normally merge into one token?",
+      explanation: "Splitting strictly on pre-tokenized boundaries never exposes the model to partial subword tokens at the cursor. Character-level splitting before BPE tokenization teaches the model to stitch fragmented identifiers smoothly across `<PRE>`, `<SUF>`, and `<MID>`."
     },
     {
       id: "quiz-5",
-      title: "FIM + Execution Retry Compounding",
-      question: "Switching a coding assistant from L2R (36% single-shot pass) to PSM FIM (62% single-shot pass) and allowing 4 independent unit-test retries lifts Pass@4 from 83.2% to 97.9%. Why is the gain so dramatic?",
+      title: "FIM Compounding & Correlated Retries",
+      question: "Under independent retries, lifting single-shot pass rate from L2R (`p = 0.36`) to PSM FIM (`p = 0.62`) slashes 4-try failure probability `8x` (`16.8%` down to `2.1%`). Why can real-world `Pass@4` at very low sampling temperature still underperform $1 - (1 - 0.62)^4 = 97.9\\%$?",
       options: [
-        "Execution retries permanently fine-tune the model's weights after each failed test.",
-        "FIM raises single-shot pass probability p via suffix visibility, and independent retries shrink overall failure probability exponentially as (1 - p)^R.",
-        "Unit tests switch the transformer from causal masking to bidirectional masking on retry two.",
-        "Retries shorten context length by deleting the prefix and suffix."
+        "Because unit-test verification changes the base probability from `0.62` back to `0.36` after retry one.",
+        "Because low-temperature samples are positively correlated (repeating the same mistake across attempts), and by Jensen's inequality correlated failures exceed the i.i.d. bound $(1 - p)^R$ unless error tracebacks break correlation.",
+        "Because `Pass@R` only holds when the model uses left-to-right ordering without FIM sentinels.",
+        "Because raising $R$ from `1` to `4` shrinks the KV cache and drops suffix visibility."
       ],
       correctIndex: 1,
-      hint: "Compare $(1 - 0.36)^4 = 0.168$ against $(1 - 0.62)^4 = 0.021$.",
-      explanation: "Because independent retry failure decays exponentially as $(1 - p_{\\text{base}})^R$, lifting single-shot accuracy from `36%` to `62%` cuts 4-try failure probability by `8x` (from `16.8%` down to `2.1%`)."
+      hint: "What happens to `Pass@4` if temperature is `0` (greedy decoding) so all `4` retries generate the exact same failing completion?",
+      explanation: "The formula $1 - (1 - p)^R$ assumes statistically independent attempts. At low temperature, repeated draws share correlated blind spots (at $T = 0$, `Pass@4` equals `Pass@1` = `62%`!), so feeding compiler/test tracebacks back into subsequent retries is vital to break sample correlation."
     }
   ],
 
@@ -660,9 +660,9 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
     {
       id: "dd-intro-1",
       slideId: "intro-1",
-      title: "Transformer Circuits and the Residual Stream View",
+      title: "Transformer Circuits, QK/OV Factoring, and Residual Bandwidth",
       category: "architecture",
-      markdown: "Olsson et al. [@olsson2022induction] analyze transformers [@vaswani2017attention] through the **residual stream** view: every attention head $h$ reads from a low-rank projection of the shared residual vector $x^{(l)}$ via $W_Q, W_K, W_V$ and writes back additively via $W_O$. Separating the query-key (**QK**) circuit $W_Q^\\top W_K$ (which decides *where* to attend) from the output-value (**OV**) circuit $W_O W_V$ (which decides *what* to copy) makes multi-layer composition algebraically transparent.",
+      markdown: "Olsson et al. [@olsson2022induction] analyze transformers [@vaswani2017attention] through the **residual stream** view: every attention head $h$ reads a low-rank projection ($d_h \\ll d_{\\text{model}}$) from shared residual vector $x^{(l)}$ via $W_Q, W_K, W_V$ and writes back additively via $W_O$. Factoring each head into its query-key (**QK**) circuit $W_Q^\\top W_K$ (which decides *where* to attend) and output-value (**OV**) circuit $W_O W_V$ (which decides *what* to copy) exposes why heads communicate through nearly orthogonal residual subspaces without colliding.",
       formula: "x^{(l+1)} = x^{(l)} + \\sum_{h} \\underbrace{W_O^h W_V^h}_{\\text{OV circuit}} X^{(l)} \\operatorname{softmax}\\!\\left(\\frac{(W_Q^h x^{(l)})^\\top W_K^h X^{(l)}}{\\sqrt{d_h}}\\right)",
       citations: ["olsson2022induction", "vaswani2017attention"]
     },
@@ -680,7 +680,7 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
       slideId: "intro-3",
       title: "Linear Attention as One-Step Implicit Gradient Descent",
       category: "theory",
-      markdown: "Pack $k$ prompt demonstrations $(x_i, y_i)$ and test query $(x_{\\text{test}}, 0)$ into token columns $Z_0 = [x_1, \\dots, x_k, x_{\\text{test}};\\; y_1, \\dots, y_k, 0]$. A single linear self-attention layer with block-sparse $W_K^\\top W_Q$ matching the $x$-rows and $W_O W_V$ reading the $y$-rows updates the bottom-right query slot by $\\Delta \\hat{y} = \\frac{\\eta}{k} \\sum_{i=1}^k y_i (x_i^\\top x_{\\text{test}})$, which equals the exact prediction shift after one step of gradient descent from $w_0 = 0$ on squared error $\\frac{1}{2k}\\sum_i (w^\\top x_i - y_i)^2$ [@olsson2022induction; @kaplan2020scaling].",
+      markdown: "Pack $k$ prompt demonstrations $(x_i, y_i)$ and test query $(x_{\\text{test}}, 0)$ into token columns $Z_0 = [x_1, \\dots, x_k, x_{\\text{test}};\\; y_1, \\dots, y_k, 0]$. A single linear self-attention layer with block-sparse $W_K^\\top W_Q$ matching the $x$-rows and $W_O W_V$ reading the $y$-rows updates the bottom-right query slot by $\\Delta \\hat{y} = \\frac{\\eta}{k} \\sum_{i=1}^k y_i (x_i^\\top x_{\\text{test}})$, matching one step of gradient descent from $w_0 = 0$ on squared error $\\frac{1}{2k}\\sum_i (w^\\top x_i - y_i)^2$ [@olsson2022induction; @kaplan2020scaling]. With softmax attention, the same construction acts as kernel-weighted Nadaraya-Watson or locally preconditioned GD across layers.",
       formula: "\\hat{y}_{\\text{test}}^{(t+1)} = \\hat{y}_{\\text{test}}^{(t)} - \\frac{\\eta}{k} \\sum_{i=1}^{k} \\left(w^{(t)\\top} x_i - y_i\\right) x_i^\\top x_{\\text{test}}",
       citations: ["olsson2022induction", "kaplan2020scaling"]
     },
@@ -759,10 +759,10 @@ export const labL13InContextInductionFimCode: LabDefinition<LabL13Sim> = {
     {
       id: "dd-step-4",
       slideId: "step-4",
-      title: "Execution-Guided Test-Time Compute and Correlated Retry Limits",
+      title: "Execution-Guided Test-Time Compute and Jensen's Retry Bound",
       category: "systems",
-      markdown: "When a sandboxed compiler or unit-test suite provides an exact binary verifier, drawing $R$ independent completions turns test-time compute into exponential error suppression: $\\text{Pass@}R = 1 - (1 - p_{\\text{base}})^R$ [@bavarian2022fim; @snell2024ttc]. In practice, however, repeated samples from the same model share correlated blind spots when temperature is too low; combining FIM context visibility (raising $p_{\\text{base}}$ from `0.36` to `0.62`) with execution-error feedback (feeding tracebacks back into the next retry prompt) breaks sample correlation and approaches `100%` reliability faster than blind resampling.",
-      formula: "P(\\text{Fail all } R) = (1 - p_{\\text{base}})^R \\quad (\\text{independent}) \\;\\le\\; \\mathbb{E}_{\\theta}[(1 - p_\\theta)^R] \\quad (\\text{correlated})",
+      markdown: "When a sandboxed compiler or unit-test suite provides an exact binary verifier, drawing $R$ independent completions yields exponential error suppression $\\text{Pass@}R = 1 - (1 - p_{\\text{base}})^R$ [@bavarian2022fim; @snell2024ttc]. In practice, repeated draws at low temperature share correlated blind spots: by Jensen's inequality on the convex map $u \\mapsto u^R$, latent problem difficulty or shared model bias makes $\\mathbb{E}[(1 - p_\\theta)^R] \\ge (1 - \\mathbb{E}[p_\\theta])^R$, strictly inflating failure rates above the i.i.d. curve unless execution tracebacks are fed back into the next retry prompt.",
+      formula: "P(\\text{Fail all } R) = (1 - \\bar{p})^R \\quad (\\text{i.i.d.}) \\;\\le\\; \\mathbb{E}_{\\theta}[(1 - p_\\theta)^R] \\quad (\\text{Jensen / correlated})",
       citations: ["bavarian2022fim", "snell2024ttc"]
     }
   ],

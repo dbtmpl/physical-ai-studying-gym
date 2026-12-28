@@ -343,7 +343,7 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       id: "intro-1",
       kicker: "Hidden Interactions",
       title: "Discovering Invisible Springs From Motion Alone",
-      body: "Imagine watching four pucks glide across an air hockey table while invisible elastic bands link only a few pairs. Even without seeing the bands, their pulls show up whenever two pucks accelerate toward each other. Here four blue particles (`P0` to `P3`) obey real **Hookean springs** along the hidden chain `(0,1)`, `(1,2)`, and `(2,3)`, where force scales with stretch from rest length $r_0$. **Neural Relational Inference (NRI)** discovers that graph using a **graph-latent VAE** ([Lab D.2](#lab=vae-hierarchical-iwae-flow-priors)): an encoder infers edge probabilities from motion, and a decoder predicts future trails.\n\nLook at both panels right now. Left (top on mobile) plots slate true paths, dashed orange predictions, dashed green true springs, and solid blue sampled edges above a blue temperature handle. Right (bottom on mobile) scores all $\\binom{4}{2} = 6$ pairs (true links marked `*`) above a purple KL sparsity handle. Next, we sample discrete switches without killing gradients.",
+      body: "Imagine watching four pucks glide across an air hockey table while invisible elastic bands link only a few pairs. Here four blue particles (`P0` to `P3`) obey real **Hookean springs** along the hidden chain `(0,1)`, `(1,2)`, and `(2,3)`, with acceleration $\\mathbf{a}_i = \\sum_{j \\neq i} A_{ij}\\, k(\\|\\mathbf{x}_j - \\mathbf{x}_i\\| - r_0)\\hat{\\mathbf{u}}_{ij}$, where $A_{ij} \\in \\{0, 1\\}$ is the hidden binary adjacency, $k$ is stiffness, $r_0$ is rest length, and $\\hat{\\mathbf{u}}_{ij}$ points from $i$ to $j$. **Neural Relational Inference (NRI)** discovers $A$ using a **graph-latent VAE** ([Lab D.2](#lab=vae-hierarchical-iwae-flow-priors)): an encoder infers edge probabilities from observed motion, and a decoder predicts future trails.\n\nLook at both panels right now. The left plot shows slate true paths, dashed orange predictions, dashed green true springs, and solid blue sampled edges above a blue temperature handle. The right chart scores all $\\binom{4}{2} = 6$ pairs (true links marked `*`) above a purple KL sparsity handle. Next, we sample discrete edge switches without killing gradients.",
       callout: "Correlated pairwise accelerations allow an unsupervised encoder to uncover hidden physical spring links from motion alone.",
       presetPatch: { view: "trajectories", temperature: 0.5, klSparsityWeight: 0.15, numRolloutSteps: 30, noiseLevel: 0.05 }
     },
@@ -351,7 +351,7 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       id: "intro-2",
       kicker: "Concrete Edges",
       title: "Sampling Discrete Adjacency With Gumbel-Softmax",
-      body: "Slide 1 introduced an encoder that assigns every pair $(i, j)$ an unnormalized score called an **edge logit**, written $\\ell_{ij}$. Turning $\\ell_{ij}$ into a hard `0` (no spring) or `1` (active spring) with a step threshold kills backpropagation, just like `argmax` in [Lab D.5](#lab=gumbel-softmax-subset-graph-sampling). To keep graph discovery trainable end to end, NRI samples every edge switch from the **Binary Concrete distribution**, $z_{ij} = \\sigma((\\ell_{ij} + g_1 - g_0)/\\tau) \\in (0, 1)$, where $\\sigma$ is the smooth logistic sigmoid, $g_0, g_1$ are independent Gumbel noise draws, and $\\tau > 0$ is temperature.\n\nLook at the switched tradeoff view on screen right now at hot temperature $\\tau = 2.20$. The orange **Discretization Gap** curve measures how far sampled switches sit from crisp `0` or `1` binary values. At warm $\\tau$, fractional non-edges near `0.5` leak phantom spring pulls into the physics rollout, creating a solver relaxation artifact that widens trajectory drift. Cooling $\\tau$ snaps edges tightly toward binary values while raising the dashed purple $1/\\tau$ gradient slope. Next, we see what breaks when real sensors add measurement noise.",
+      body: "Slide 1 introduced an encoder that assigns every pair $(i, j)$ an unnormalized **edge logit** $\\ell_{ij}$. Thresholding $\\ell_{ij}$ into a hard `0` (no spring) or `1` (active spring) has zero slope almost everywhere and kills backpropagation, just like `argmax` in [Lab D.5](#lab=gumbel-softmax-subset-graph-sampling). To keep graph discovery trainable end to end, NRI samples every edge switch from the **Binary Concrete distribution**, $z_{ij} = \\sigma((\\ell_{ij} + g_1 - g_0)/\\tau) \\in (0, 1)$, where $\\sigma$ is the logistic sigmoid, $g_0, g_1$ are independent Gumbel draws, and $\\tau > 0$ is temperature.\n\nLook at the tradeoff view on screen right now at hot $\\tau = 2.20$. The orange **Discretization Gap** curve measures the average distance of sampled switches from binary `0` or `1`. At warm $\\tau$, fractional non-edges near `0.5` leak phantom spring pulls into the rollout, a neural relaxation artifact that widens trajectory drift; cooling $\\tau$ snaps edges tightly toward binary values while raising the dashed purple $1/\\tau$ gradient slope. Next, we see what fails when real sensors add measurement noise.",
       callout: "Temperature $\\tau$ trades crisp binary spring switches against smooth $1/\\tau$ pathwise gradients into the graph encoder.",
       presetPatch: { view: "tradeoff", temperature: 2.2, klSparsityWeight: 0.15, numRolloutSteps: 30, noiseLevel: 0.05 }
     },
@@ -359,7 +359,7 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       id: "intro-3",
       kicker: "Sparse Latent Graphs",
       title: "Pruning Phantom Springs With a KL Prior",
-      body: "Slide 2 showed how cooling temperature $\\tau$ sharpens sampled switches, yet real laboratory cameras and motion trackers never measure clean positions. When sensor noise corrupts observed coordinates and velocities, two completely uncoupled particles can exhibit accidental short-term correlations. Without regularization, an eager encoder hallucinates a false-positive **phantom spring**, visible right now as the thick red dashed link `(0,2)` crossing the left panel and surpassing the `0.50` dashed decision line on the right.\n\nTo judge graph recovery accurately, we compute **Edge F1**, the harmonic mean of precision and recall against the true three-edge green chain, where `1.00` means exact structure recovery. Because physical interaction networks are usually sparse, NRI adds a **KL sparsity penalty** (using KL divergence from [Lab M.1](#lab=bayes-decision-kl-divergence)) pulling edge posteriors toward a sparse **Bernoulli prior** with low edge probability $p_0 = 0.15$. That gentle pressure pushes weak noise-driven phantom springs back below `0.50` while genuine physical forces overcome it. Next, we measure how much an accurate sparse graph improves long-horizon physics predictions.",
+      body: "Slide 2 showed how cooling $\\tau$ sharpens sampled switches, yet real cameras and motion trackers always inject measurement noise into positions and velocities. That sensor noise creates accidental short-term correlations between uncoupled particles; without regularization, the encoder overfits those wiggles and hallucinates a false-positive **phantom spring**, visible right now as the thick red dashed link `(0,2)` crossing the left panel and surpassing the `0.50` decision line on the right.\n\nWe score recovered topology via **Edge F1** $= 2\\mathrm{TP}/(2\\mathrm{TP} + \\mathrm{FP} + \\mathrm{FN})$ against the true three-edge chain (`1.00` means exact recovery). Because physical interaction graphs are sparse, NRI adds a **KL sparsity penalty** $\\beta \\sum_{i<j} \\mathrm{KL}(q_\\phi(z_{ij} \\mid x) \\parallel p_0)$ ([Lab M.1](#lab=bayes-decision-kl-divergence)) pulling edge posteriors toward a sparse Bernoulli prior $p_0 = 0.15$, suppressing weak noise hallucinations while genuine spring forces survive. Next, we measure how sparse topology protects long-horizon physics predictions.",
       callout: "A sparse Bernoulli KL prior trims sensor-noise phantom edges while leaving genuine physical springs intact.",
       presetPatch: { view: "trajectories", temperature: 0.35, klSparsityWeight: 0.0, numRolloutSteps: 30, noiseLevel: 0.2 }
     },
@@ -367,7 +367,7 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       id: "intro-4",
       kicker: "Physical Rollouts",
       title: "Sparse Message Passing vs Dense Baselines",
-      body: "Slides 1 through 3 walked through inferring a crisp, sparse interaction graph from noisy motion. Now ask why discovering the discrete topology matters at all instead of simply connecting every particle to every other particle. Once a latent graph is sampled, the NRI decoder simulates future trajectories using **message passing**, summing spring force messages strictly along active edges.\n\nCompare that discovered three-edge sparse graph against a naive **dense all-to-all baseline** that forces all six pairs to interact. On the right panel right now, the red `Dense Graph MSE` bar dwarfs the green `NRI Sparse MSE` bar across a 50-step rollout. Spurious forces between uncoupled bodies like `(0,3)` inject systematic acceleration errors at every single step, snowballing into runaway drift and causing the spectral mixing and oversmoothing pathologies studied in [Lab G.2](#lab=message-passing-gnn-spectral-oversmoothing). Next, you will explore all four levers directly across trajectories, noise, temperature, and rollout error.",
+      body: "Slides 1 through 3 inferred a crisp, sparse interaction graph from noisy motion. Now ask why discovering discrete topology matters instead of connecting every particle to every other particle. Given a sampled graph, the NRI decoder simulates future trajectories by **message passing**, summing pairwise force messages strictly along active edges and tracking multi-step error via $\\mathrm{MSE}_{\\text{rollout}} = \\frac{1}{2NT}\\sum_{t,i} \\|\\hat{\\mathbf{x}}_i(t) - \\mathbf{x}_i^*(t)\\|_2^2$.\n\nCompare that sparse three-edge chain against a naive **dense all-to-all baseline** coupling all six pairs. On the right panel right now, the red `Dense Graph MSE` bar dwarfs green `NRI Sparse MSE` across 50 steps: spurious pulls between uncoupled bodies like `(0,3)` inject systematic acceleration errors $\\delta \\mathbf{a}$ that integrate quadratically ($\\sim \\frac{1}{2}\\delta\\mathbf{a}\\,t^2$) into runaway drift, echoing oversmoothing in [Lab G.2](#lab=message-passing-gnn-spectral-oversmoothing). Next, you will put horizon length, temperature, and sparsity to the test.",
       callout: "Discovering true sparse topology cuts long-horizon rollout MSE more than tenfold below dense all-to-all message passing.",
       presetPatch: { view: "tradeoff", temperature: 0.3, klSparsityWeight: 0.45, numRolloutSteps: 50, noiseLevel: 0.2 }
     }
@@ -376,18 +376,18 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
   steps: [
     {
       id: "step-1",
-      title: "Observe Coupled Motion & Hidden Chain Edges",
-      body: "Begin by examining how real spring physics reveals hidden structure over time. On the left panel, particles `P0`, `P1`, `P2`, and `P3` interact solely along the hidden three-edge chain `(0,1)`, `(1,2)`, and `(2,3)` marked in dashed green. At this short starting rollout window, every particle travels in an almost straight line, making it hard to see sustained spring forces bending trajectories or to appreciate how badly a dense all-to-all model drifts.\n\nExtend the rollout window far enough into the future that sustained Hookean forces clearly curve the paths around one another. Compare the slate ground-truth trails, the dashed orange NRI predictions, and the widening accuracy gap between `NRI MSE` and the dense baseline on the right summary readout.",
-      tryPrompt: "Extend the trajectory rollout window far enough into the future that sustained spring forces curve the paths and expose the accuracy gap over the dense baseline.",
+      title: "Why Short Rollouts Hide Dense-Graph Errors",
+      body: "Slide 4 argued that discovering a sparse graph matters dramatically for physical dynamics. Yet look closely at the short `15`-step rollout on screen right now (`Observation Noise = 0.05`): all four particles travel along nearly straight segments, and both `NRI MSE` and `Dense Graph MSE` look deceptively small.\n\nAn engineer inspects this `15`-step window and claims that inferring a sparse graph is unnecessary overhead because a dense all-to-all baseline already tracks trajectories almost as accurately as the true 3-edge chain. Falsify their claim by testing the models in a long-horizon regime where sustained Hookean spring pulls bend the trajectories and expose whether dense-graph error stays small.",
+      tryPrompt: "Falsify the claim that a dense all-to-all graph matches sparse NRI accuracy by pushing the simulation into a long-horizon regime where sustained spring curvature separates the two errors.",
       presetPatch: { view: "trajectories", temperature: 0.5, klSparsityWeight: 0.15, numRolloutSteps: 15, noiseLevel: 0.05 },
       visibleControls: ["numRolloutSteps", "noiseLevel"],
       visibleLayers: ["trajectories", "graph"],
       focusHandles: ["temp-handle"],
-      whyExplanation: "You just demonstrated why long-horizon rollouts magnify structural graph errors. Over dozens of time steps, repeated Hookean accelerations unmistakably bend linked particle paths, allowing the discovered sparse chain to stay closely aligned with ground truth while spurious cross-forces in the dense baseline integrate into large position drift.",
-      takeaway: "Longer rollout horizons expose genuine pairwise spring forces while amplifying drift in structurally wrong dense graphs.",
+      whyExplanation: "Your experiment refutes the short-horizon illusion. Over `15` steps particles barely depart from straight-line inertia, masking wrong edges; over `45+` steps, repeated Hookean forces bend the true paths while spurious cross-forces in the dense baseline integrate quadratically ($\\|\\delta\\mathbf{x}(t)\\| \\approx \\frac{1}{2}\\|\\delta\\mathbf{a}\\|t^2$) and feed back into wrong spring stretches, blowing up `Dense Graph MSE` far past sparse NRI (with the training tradeoff that multi-step autoregressive unrolling is slower than 1-step teacher forcing, yet essential for graph identifiability).",
+      takeaway: "Short rollouts hide structural graph mistakes under linear inertia, whereas long horizons integrate spurious cross-forces quadratically into severe dense-graph drift.",
       goal: {
-        prompt: "Simulate a long-horizon rollout where sustained spring curvature reveals the hidden chain and sharply separates NRI accuracy from the dense baseline.",
-        hint: "Raise the Rollout Horizon slider past the middle of its range and watch the trajectories bend while Dense Graph MSE climbs far past NRI MSE.",
+        prompt: "Reach a long-horizon rollout regime where sustained spring curvature bends the paths and sharply separates NRI accuracy from the dense baseline.",
+        hint: "If wrong edges inject a small acceleration bias $\\delta\\mathbf{a}$ on every step, how does position error $\\|\\delta\\mathbf{x}(t)\\| \\approx \\frac{1}{2}\\|\\delta\\mathbf{a}\\|t^2$ grow as you extend the prediction horizon?",
         check: (sim: LabD7Sim) => sim.numRolloutSteps >= 45,
         progressText: (sim: LabD7Sim) => {
           const res = computeNriDiscreteGraphSampling({
@@ -406,41 +406,41 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
         citations: ["kipf2018nri"]
       },
       microCheck: {
-        question: "How does an unsupervised NRI encoder tell whether two particles share a hidden spring without ever receiving ground-truth edge labels?",
+        question: "A team trains an NRI decoder strictly on 1-step teacher-forced predictions ($\\Delta t = 0.05$) instead of multi-step rollouts, and discovers the encoder fails to recover the true spring chain. Why does 1-step training hide the latent graph?",
         options: [
-          "It connects every pair of particles whose initial positions fall inside a fixed radius.",
-          "It checks which candidate pairwise force laws explain the observed particle accelerations across the trajectory.",
-          "It assigns springs strictly in alphabetical order of particle indices.",
-          "It forces every particle to maintain exactly three active neighbors."
+          "Hookean spring forces are identically zero during the first time step.",
+          "1-step training disables Gumbel-Softmax sampling inside the encoder.",
+          "Over one tiny $\\Delta t$, the decoder achieves tiny MSE by extrapolating current position and velocity linearly ($\\mathbf{x} + \\Delta t\\,\\mathbf{v}$) while largely ignoring spring messages from $\\mathbf{z}$.",
+          "Teacher forcing replaces the sparse chain with a fully connected matrix."
         ],
-        correctIndex: 1,
-        hint: "Think about what physical signature a Hookean spring leaves in a particle's motion.",
-        explanation: "A real spring applies restoring acceleration along the vector connecting the two particles. Pairs whose mutual force basis explains observed accelerations earn high encoder logits, while uncoupled pairs contribute zero force."
+        correctIndex: 2,
+        hint: "Over one tiny step $\\Delta t = 0.05$, how does inertial displacement $\\Delta t\\,\\mathbf{v}$ compare in magnitude with spring acceleration displacement $\\frac{1}{2}\\Delta t^2\\,\\mathbf{a}$?",
+        explanation: "Because spring acceleration shifts position by only $O(\\Delta t^2)$ in one step, a 1-step decoder can predict next positions accurately from velocity alone and ignore the latent graph $\\mathbf{z}$. Multi-step unrolling forces the decoder to rely on true spring edges."
       }
     },
     {
       id: "step-2",
-      title: "Cool Gumbel-Softmax Edge Temperature",
-      body: "Step 1 showed a healthy sparse chain at moderate temperature. Now examine the relaxation tradeoff view while starting in a hot, blurred Concrete regime. Look at the left chart: the orange marker rides high up the **Discretization Gap** curve because fractional edge weights hover near `0.5` instead of snapping to `0` or `1`. Those half-on non-edges leak phantom spring forces at every simulation step and visibly inflate `NRI Sparse MSE` on the right.\n\nUse the blue temperature handle on the left track (or the temperature slider) to cool the Binary Concrete sampler into a sharp near-binary regime. Watch the orange marker slide down toward the bottom of the gap curve, observe the blue rollout MSE shrink dramatically, and notice the dashed purple $1/\\tau$ gradient slope rising in return.",
-      tryPrompt: "Cool the Concrete edge sampler until sampled switches snap close to binary values, collapsing the Discretization Gap marker and shrinking rollout error.",
+      title: "Eliminating Fractional Force Leakage",
+      body: "Step 1 confirmed that accurate sparse topology protects long-horizon rollouts. Now inspect the relaxation tradeoff view starting at hot temperature $\\tau = 2.20$ with low sensor noise (`0.05`): the orange marker rides high up the **Discretization Gap** curve while `NRI Sparse MSE` is visibly inflated even though the encoder ranked the true springs correctly.\n\nA colleague sees smooth weights in $(0, 1)$ and hypothesizes that hot Concrete temperatures actually improve physical rollouts by averaging out Gumbel sampling fluctuations. Falsify their hot-averaging hypothesis on the live diagnostic curves by finding the regime where the orange Discretization Gap collapses toward zero and `NRI Sparse MSE` drops sharply, noting what happens to the dashed purple $1/\\tau$ slope in return.",
+      tryPrompt: "Falsify the hot-averaging hypothesis by finding the Concrete sampling regime where the orange Discretization Gap collapses near zero and `NRI Sparse MSE` drops sharply.",
       presetPatch: { view: "tradeoff", temperature: 2.2, klSparsityWeight: 0.15, numRolloutSteps: 30, noiseLevel: 0.05 },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Concrete Relaxation",
           title: "Trading Discretization Gap Against Gradient Slope",
-          body: "In Step 1, you watched trajectories unfold under a nearly discrete graph. Now switch to the relaxation diagnostics to see how the Binary Concrete formula $z_{ij} = \\sigma((\\ell_{ij} + g_1 - g_0)/\\tau)$ behaves as temperature changes. At warm $\\tau$, the sigmoid curve flattens so both true edges and non-edges drift toward `0.5`.\n\nThat fractional leakage is a neural relaxation artifact: uncoupled pairs apply partial phantom forces that corrupt physics predictions across every rollout step. Cooling $\\tau$ drives sampled weights sharply onto `0` or `1`, yet just like [Lab D.5](#lab=gumbel-softmax-subset-graph-sampling) it steepens the dashed purple $1/\\tau$ derivative slope. Next, cool the sampler and watch the orange gap marker fall as rollout accuracy sharpens.",
-          callout: "Watch the orange Discretization Gap marker drop while the dashed purple $1/\\tau$ gradient slope climbs leftward."
+          body: "In Step 1, trajectories rolled out under a moderate temperature. Now switch to the relaxation diagnostics to inspect $z_{ij} = \\sigma((\\ell_{ij} + g_1 - g_0)/\\tau)$ across temperatures. At warm $\\tau$, dividing negative non-edge logits by a large denominator flattens the sigmoid so both true edges and non-edges drift toward `0.5`.\n\nThat fractional leakage is a neural relaxation artifact: uncoupled pairs exert partial phantom pulls that distort the symplectic rollout potential energy on every step. Conversely, sharpening switches steepens the dashed purple $1/\\tau$ derivative slope just like [Lab D.5](#lab=gumbel-softmax-subset-graph-sampling). Next, you will test whether hot temperatures help or hurt rollout physics.",
+          callout: "Binary Concrete temperature trades fractional edge leakage against the dashed purple $1/\\tau$ gradient sensitivity."
         }
       ],
       visibleControls: ["view", "temperature"],
       visibleLayers: ["tradeoff"],
       focusHandles: ["temp-handle"],
-      whyExplanation: "You just eliminated fractional force leakage in the Concrete graph sampler. Cooling temperature steepens the logistic sigmoid so true spring logits saturate near `1` and uncoupled logits collapse near `0`, dropping the orange Discretization Gap marker, slashing multi-step NRI rollout MSE by more than an order of magnitude, and elevating the $1/\\tau$ sensitivity curve.",
-      takeaway: "Cooling Binary Concrete temperature eliminates fractional phantom forces at the cost of steeper $1/\\tau$ gradient sensitivity.",
+      whyExplanation: "Your test refutes the hot-averaging hypothesis. Dividing strongly negative non-edge logits by large $\\tau$ pulls $\\sigma((\\ell_{ij} + g_1 - g_0)/\\tau)$ toward `0.5`, injecting fractional phantom forces into the wrong potential energy $U_z(\\mathbf{x})$ at every symplectic step. Cooling into the crisp regime ($\\tau \\le 0.35$) snaps true links near `1` and non-edges near `0`, collapsing the orange Discretization Gap and slashing rollout MSE by over an order of magnitude (at the optimization tradeoff of steeper $1/(4\\tau)$ gradient sensitivity).",
+      takeaway: "Cooling Binary Concrete temperature eliminates fractional phantom forces in the physics rollout at the price of steeper $1/\\tau$ gradient sensitivity.",
       goal: {
-        prompt: "Snap the Concrete edge weights close to binary switches so the Discretization Gap collapses and rollout MSE drops near zero.",
-        hint: "Drag the blue temperature handle leftward (or reduce Gumbel Temp tau) in Temp & Rollout MSE view until the orange dot reaches the low-gap corner.",
+        prompt: "Collapse the orange Discretization Gap toward zero so sampled switches snap near-binary and `NRI Sparse MSE` drops sharply.",
+        hint: "In $z_{ij} = \\sigma((\\ell_{ij} + g_1 - g_0)/\\tau)$, what happens to uncoupled edges with negative logits $\\ell_{ij} < 0$ when $\\tau$ shrinks versus stays large, and how do fractional weights near `0.5` distort rollout forces?",
         check: (sim: LabD7Sim) => sim.view === "tradeoff" && sim.temperature <= 0.35,
         progressText: (sim: LabD7Sim) => {
           const res = computeNriDiscreteGraphSampling({
@@ -459,41 +459,41 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
         citations: ["kipf2018nri", "jang2017gumbel"]
       },
       microCheck: {
-        question: "Why does NRI replace a hard `0`/`1` edge threshold with Binary Concrete sampling during encoder-decoder training?",
+        question: "At an ambiguous edge where $z_{ij} = 0.5$, the Binary Concrete slope $\\partial z_{ij} / \\partial \\ell_{ij} = z_{ij}(1 - z_{ij})/\\tau$ reaches its peak $1/(4\\tau)$. If you cut $\\tau$ from `2.0` down to `0.25`, how do both the peak logit slope and fractional leakage on a strongly negative non-edge ($\\ell_{ij} = -3$) respond?",
         options: [
-          "To route smooth pathwise gradients from trajectory reconstruction loss back into the encoder's edge logits.",
-          "To eliminate the need for a graph neural network decoder altogether.",
-          "To guarantee that all six pairwise edges remain active simultaneously.",
-          "To filter measurement noise directly out of raw sensor positions."
+          "Peak slope drops `8x`, while the negative non-edge rises toward `0.5`.",
+          "Peak slope increases `8x` (from `0.125` to `1.0`), while the negative non-edge collapses sharply toward `0`, silencing fractional phantom pulls.",
+          "Peak slope stays fixed at `0.25`, while all six edges converge to `0.5`.",
+          "Peak slope increases `2x`, while Gumbel noise vanishes identically."
         ],
-        correctIndex: 0,
-        hint: "Ask what happens to the derivative of a step threshold when backpropagating decoder error into the encoder.",
-        explanation: "A hard binary threshold has zero derivative almost everywhere, trapping encoder weights. Binary Concrete sampling injects Gumbel noise into a smooth temperature-scaled sigmoid so gradients flow cleanly through discrete graph choices."
+        correctIndex: 1,
+        hint: "What values do $1/(4\\tau)$ and $\\sigma(-3/\\tau)$ take at $\\tau = 2.0$ compared with $\\tau = 0.25$?",
+        explanation: "Cutting $\\tau$ by `8x` multiplies the peak sigmoid slope $1/(4\\tau)$ by `8x` (from `0.125` to `1.0`). Simultaneously, $\\sigma(-3/\\tau)$ drops from $\\sigma(-1.5) \\approx 0.18$ down to $\\sigma(-12) \\approx 6 \\times 10^{-6}$, eliminating fractional force leakage."
       }
     },
     {
       id: "step-3",
-      title: "Prune Phantom Springs With Sparsity KL",
-      body: "Step 2 cleaned up fractional leakage on almost noiseless motion. Now introduce a realistic sensor hazard: observation noise has been turned up while the sparsity KL penalty starts completely off. Look closely at pair `(0,2)` on both panels. Accidental noisy correlations fooled the unregularized encoder into drawing a thick red dashed **phantom spring** well past the `0.50` threshold line, knocking **Edge F1** down from perfection.\n\nUse the purple KL handle on the right track (or the sparsity slider) to apply variational pressure toward a sparse Bernoulli prior. Tune it carefully until the red false-positive bar shrinks below `0.50` and turns orange, restoring exact `Edge F1 = 1.00`, while stopping short of over-pruning genuine blue chain springs.",
-      tryPrompt: "Apply balanced sparsity KL pressure to prune the noise-induced red phantom spring below 0.50 and restore perfect Edge F1 without erasing true links.",
+      title: "Resolving Noise-Induced Phantom Springs",
+      body: "Step 2 silenced fractional leakage on clean motion. Now confront a realistic sensor hazard: observation noise is fixed at `0.20` while the sparsity KL penalty starts at `0.00`. Finite-difference noise projects onto uncoupled pair `(0,2)`, tricking the unregularized encoder into drawing a thick red dashed **phantom spring** above the `0.50` line and knocking **Edge F1** below `1.00`.\n\nKeeping sensor noise fixed at `0.20`, a student claims that monotonicity holds: either zero regularization or maximum sparsity regularization (`1.50`) must be best because stronger sparsity can only make the recovered graph cleaner. Falsify both extremes on the live edge posteriors and find the balanced variational regime that drops phantom spring `(0,2)` below `0.50` while keeping all three true chain links active (`Edge F1 = 1.00`).",
+      tryPrompt: "Keeping sensor noise fixed at `0.20`, falsify both extremes (zero and maximum regularization) by finding a balanced regime that prunes phantom edge `(0,2)` below `0.50` and restores `Edge F1 = 1.00`.",
       presetPatch: { view: "trajectories", temperature: 0.35, klSparsityWeight: 0.0, numRolloutSteps: 30, noiseLevel: 0.2 },
       bridgePages: [
         {
           id: "bridge-3",
           kicker: "Variational Prior",
           title: "ELBO Sparsity Against Noisy Correlations",
-          body: "In Step 2, clean trajectories separated true springs from non-edges effortlessly. When real cameras or IMUs add measurement noise, least-squares or neural encoders can overfit random wiggles by inventing false springs between unrelated bodies. NRI counters this inside its variational **Evidence Lower Bound (ELBO)** objective.\n\nThe ELBO balances trajectory reconstruction error against $\\beta$ times the KL divergence from each edge posterior $q_\\phi(z_{ij} \\mid x)$ to a sparse Bernoulli prior ($p_0 = 0.15$). Zero KL weight lets phantom edges survive above `0.50` as red false positives, whereas cranking KL far too high swings to the opposite failure and crushes genuine physical springs down toward zero. Next, find the sweet spot where only true springs remain active.",
-          callout: "Watch red phantom edge `(0,2)` retreat below the `0.50` line and turn orange as KL sparsity rises."
+          body: "In Step 2, clean trajectories separated true springs from non-edges effortlessly. When cameras or IMUs add measurement noise, finite-difference acceleration errors scale as $2\\sigma_v^2/\\Delta t^2$ and can fool an unregularized encoder into inventing phantom links between uncoupled bodies. NRI counters this inside its variational **Evidence Lower Bound (ELBO)**.\n\nThe ELBO trades trajectory reconstruction error against $\\beta$ times the KL divergence from each edge posterior $q_\\phi(z_{ij} \\mid x)$ to a sparse Bernoulli prior ($p_0 = 0.15$). Too little KL weight admits noisy false positives, while excessive KL pressure overwhelms physical evidence and erases genuine springs. Next, you will test both extremes on noisy data.",
+          callout: "In the ELBO, $\\beta$ sets the tradeoff between admitting noisy false positives and over-pruning genuine physical links."
         }
       ],
       visibleControls: ["klSparsityWeight", "noiseLevel", "view"],
       visibleLayers: ["trajectories", "graph"],
       focusHandles: ["kl-handle"],
-      whyExplanation: "You just calibrated a variational sparsity prior against sensor-noise hallucinations. Adding KL pressure toward the sparse Bernoulli prior shifts every edge logit downward uniformly, knocking the weak noise-driven `(0,2)` correlation below the `0.50` threshold while stronger genuine spring evidence holds all three true chain links active for `Edge F1 = 1.00`.",
-      takeaway: "A well-calibrated sparse KL prior suppresses noise-induced phantom edges while preserving genuine physical couplings.",
+      whyExplanation: "You just falsified both monotonic extremes and calibrated the rate-distortion sweet spot. At zero KL, noise-amplified acceleration residuals push weak pair `(0,2)` above `0.50` (false positive), whereas extreme KL triggers **posterior collapse** toward $p_0 = 0.15$ and deletes real chain springs (false negatives). Moderate sparse KL pressure ($\\beta \\ge 0.35$) shifts every logit downward enough to drop weak noise edge `(0,2)` below `0.50` while strong Hookean evidence preserves all three true springs for exact `Edge F1 = 1.00`.",
+      takeaway: "A calibrated sparse Bernoulli KL prior suppresses noise-induced phantom edges while stopping short of posterior collapse that deletes genuine springs.",
       goal: {
-        prompt: "Prune the noise-induced phantom spring `(0,2)` below the `0.50` decision line while keeping all three true chain springs active for perfect Edge F1.",
-        hint: "Drag the purple KL handle rightward (or raise Sparsity KL Weight) until `(0,2)` turns orange under `0.50` and Edge F1 reads `1.00`, avoiding extreme values that delete true springs.",
+        prompt: "At fixed noisy observations, prune phantom spring `(0,2)` below `0.50` while keeping all three true chain springs active (`Edge F1 = 1.00`).",
+        hint: "In the ELBO, how does shifting edge logits downward toward the sparse prior ($p_0 = 0.15$) affect weak noise-driven pair `(0,2)` differently from strong physical springs, and what breaks if that penalty outweighs true trajectory evidence?",
         check: (sim: LabD7Sim) => {
           const res = computeNriDiscreteGraphSampling({
             temperature: sim.temperature,
@@ -521,41 +521,41 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
         citations: ["kipf2018nri", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "What happens if an engineer sets the sparsity KL weight $\\beta$ excessively high while trying to clean up noisy particle data?",
+        question: "With observation noise fixed at `0.20`, an engineer pushes sparsity KL weight $\\beta$ all the way to `1.50` to guarantee zero phantom edges, and watches `Edge F1` plummet even though `(0,2)` vanished. What mechanism caused `Edge F1` to collapse?",
         options: [
-          "Sensor observation noise rises automatically to compensate.",
-          "The sampled graph becomes fully connected with all six edges active.",
-          "Temperature $\\tau$ collapses to zero.",
-          "Posterior collapse over-prunes genuine physical springs along with phantom edges, hurting both Edge F1 and rollout MSE."
+          "High $\\beta$ increases sensor observation noise inside the trajectories.",
+          "High $\\beta$ forces the sampled adjacency matrix to become fully connected.",
+          "High $\\beta$ raises Concrete temperature $\\tau$ until every edge equals `0.50`.",
+          "Posterior collapse: the sparse prior penalty outweighs reconstruction likelihood, pulling genuine physical springs below `0.50` and causing false negatives."
         ],
         correctIndex: 3,
-        hint: "Think about what dominates the ELBO when the sparse prior penalty outweighs trajectory reconstruction error.",
-        explanation: "Excessive KL pressure drives every edge posterior toward the sparse prior $p_0 = 0.15$, erasing real springs like `(0,1)` and causing both Edge F1 and physical prediction accuracy to degrade."
+        hint: "What happens to recall inside $\\text{F1} = 2\\mathrm{TP}/(2\\mathrm{TP}+\\mathrm{FP}+\\mathrm{FN})$ when $\\beta$ drags true spring posteriors toward $p_0 = 0.15$?",
+        explanation: "When $\\beta$ is too large, minimizing KL to $p_0 = 0.15$ dominates the ELBO and collapses real spring posteriors below `0.50`. Those false negatives slash recall, degrading both Edge F1 and physical rollout accuracy."
       }
     },
     {
       id: "step-4",
       title: "Sparse NRI vs Dense Graph Rollout MSE",
-      body: "Finally, combine both lessons from Steps 2 and 3 on a demanding 50-step rollout under noisy observations. Starting hot with zero sparsity regularization, the model suffers from both failure modes at once: fractional edges leak partial forces and noisy phantom springs pull uncoupled particles together, driving `NRI Sparse MSE` high up toward the red `Dense Graph MSE` bar.\n\nUse both handles (or the temperature and sparsity sliders) together to achieve crisp binary sampling and clean sparse topology recovery. Drive the sparse NRI error bar into the green accurate regime until it beats the dense all-to-all baseline by more than a factor of ten.",
-      tryPrompt: "Combine crisp Binary Concrete sampling with balanced sparsity pruning so the sparse NRI bar turns green and outperforms the dense baseline by over tenfold.",
+      body: "Finally, combine both lessons from Steps 2 and 3 on a demanding `50`-step rollout under noisy observations (`Observation Noise = 0.20`). Starting hot ($\\tau = 2.00$) with zero sparsity penalty, `NRI Sparse MSE` sits high beside the red `Dense Graph MSE` bar and the stepwise trajectory drift curve climbs steeply.\n\nA colleague claims that fixing *only* one failure mode (either sharpening Concrete switches OR pruning phantom links, without addressing both) suffices to push `NRI Sparse MSE` into the green accurate regime (`< 0.04`) and beat the dense baseline by more than tenfold. Test their single-lever claim directly, then discover the joint operating regime that unlocks the >10x accuracy advantage.",
+      tryPrompt: "Test whether fixing only one failure mode is enough on a noisy 50-step rollout, then discover the joint operating regime where `NRI Sparse MSE` turns green and beats the dense baseline by more than tenfold.",
       presetPatch: { view: "tradeoff", temperature: 2.0, klSparsityWeight: 0.0, numRolloutSteps: 50, noiseLevel: 0.2 },
       bridgePages: [
         {
           id: "bridge-4",
           kicker: "Structural Generalization",
           title: "Why Sparse Topology Beats All-to-All Coupling",
-          body: "You might wonder why a dense six-edge graph neural network cannot simply learn to ignore uncoupled pairs under noisy observations. In an all-to-all baseline, even tiny spurious force errors between non-interacting bodies like `(0,3)` and `(1,3)` perturb particle accelerations on every time step.\n\nBecause position is the double time integral of acceleration, constant acceleration mistakes snowball quadratically across 50 rollout steps into severe trajectory divergence. Pairing cold Binary Concrete sampling with calibrated KL sparsity strips away fake interactions cleanly before the decoder unrolls, keeping predicted trajectories locked onto ground truth and preventing the over-mixing pathologies seen in [Lab G.2](#lab=message-passing-gnn-spectral-oversmoothing). Next, tune both levers to unlock the tenfold accuracy gain.",
-          callout: "Watch the `NRI Sparse MSE` bar turn green and shrink to less than one tenth of the red `Dense Graph MSE` bar."
+          body: "You might wonder why a dense six-edge graph neural network cannot simply learn to ignore uncoupled pairs under noisy data. In an all-to-all baseline, even small spurious force messages between uncoupled bodies like `(0,3)` and `(1,3)` perturb particle accelerations at every integration step.\n\nBecause position integrates acceleration twice, systematic acceleration bias compounds quadratically across 50 steps and feeds back into stretched spring lengths, mirroring the spectral over-mixing seen in [Lab G.2](#lab=message-passing-gnn-spectral-oversmoothing). Next, you will test on a noisy 50-step rollout whether fixing either temperature or sparsity alone can beat the dense baseline tenfold.",
+          callout: "Long-horizon accuracy requires isolating the true sparse topology cleanly before the symplectic decoder unrolls."
         }
       ],
       visibleControls: ["view", "temperature", "klSparsityWeight", "numRolloutSteps"],
       visibleLayers: ["tradeoff"],
       focusHandles: ["temp-handle", "kl-handle"],
-      whyExplanation: "You just paired crisp discrete edge sampling with variational sparsity to unlock long-horizon physical accuracy. Cooling Concrete temperature silenced fractional force leakage while raising KL sparsity removed noise-driven phantom springs, isolating the exact three-edge chain and cutting 50-step rollout MSE more than tenfold below the dense all-to-all baseline.",
-      takeaway: "Accurate discrete graph discovery requires both sharp Concrete edge sampling and calibrated sparsity pruning to prevent compounding rollout drift.",
+      whyExplanation: "Your test refutes the single-lever claim on a noisy 50-step rollout. Sharpening $\\tau$ without sparsity locks noisy phantom spring `(0,2)` hard ON near `1.0`, while adding KL sparsity at hot $\\tau = 2.0$ still leaves pruned non-edges smeared near `0.5`. Pairing crisp Binary Concrete sampling ($\\tau \\le 0.35$) with balanced sparse KL regularization ($\\beta \\ge 0.40$) isolates the exact 3-edge chain and slashes 50-step rollout MSE more than tenfold below the dense baseline (trading steeper training gradients and hyperparameter tuning for long-horizon structural accuracy).",
+      takeaway: "Long-horizon physical accuracy under sensor noise requires both sharp Concrete switches and calibrated sparse KL pruning; fixing either failure alone leaves compounding drift.",
       goal: {
-        prompt: "Configure sharp, sparse graph sampling so NRI rollout MSE turns green and beats the dense all-to-all baseline by more than 10x.",
-        hint: "Cool Gumbel Temp tau leftward to remove fractional leakage, and raise Sparsity KL Weight rightward to prune phantom springs without deleting real chain edges.",
+        prompt: "Reach a sharp, sparse operating regime where `NRI Sparse MSE` turns green (`< 0.04`) and outperforms `Dense Graph MSE` by more than 10x.",
+        hint: "If you remove fractional leakage while phantom spring `(0,2)` stays active, what force still corrupts the 50-step rollout, and if you prune `(0,2)` while staying hot, why do non-edges near `0.5` still cause drift?",
         check: (sim: LabD7Sim) => {
           const res = computeNriDiscreteGraphSampling({
             temperature: sim.temperature,
@@ -588,16 +588,16 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
         citations: ["kipf2018nri", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "Why does the fully-connected all-to-all graph baseline accumulate dramatically higher 50-step rollout MSE than the discovered sparse NRI graph?",
+        question: "On a noisy 50-step rollout, Engineer A sets $\\tau = 0.25$ with $\\beta = 0$, whereas Engineer B sets $\\beta = 0.45$ with $\\tau = 2.0$. Why do BOTH models suffer severe trajectory drift compared to tuning both levers together?",
         options: [
-          "The dense baseline simulates fewer integration steps than ground truth.",
-          "The dense baseline injects spurious spring forces between uncoupled particle pairs at every step, compounding velocity and position drift.",
-          "The dense baseline uses a colder Concrete temperature than the NRI encoder.",
-          "The dense baseline discards initial particle velocities at step zero."
+          "Engineer A locks noise-induced phantom spring `(0,2)` hard ON near `1.0`, while Engineer B lets hot $\\tau$ smear pruned non-edges back toward `0.5`; both inject systematic acceleration biases across 50 steps.",
+          "Both engineers violate Newton's third law by making the adjacency matrix asymmetric.",
+          "Both configurations drop the rollout horizon from `50` steps down to `10` steps.",
+          "Engineer A suffers posterior collapse while Engineer B suffers $1/\\tau$ gradient blowup."
         ],
-        correctIndex: 1,
-        hint: "Trace what happens when non-edges like `(0,3)` exert spring pulls on every integration step.",
-        explanation: "Forcing non-interacting pairs to exchange spring forces introduces systematic acceleration error on every step, which integrates over time into massive trajectory divergence compared to the true sparse chain."
+        correctIndex: 0,
+        hint: "What happens to the sampled weight of phantom edge `(0,2)` under Engineer A, and what happens to all non-edge weights under Engineer B?",
+        explanation: "Crisp temperature without sparsity turns false-positive `(0,2)` into a full-strength phantom spring, whereas sparsity without crisp temperature allows warm sigmoid compression to leak fractional forces on all non-edges. Both corrupt accelerations at every step."
       }
     }
   ],
@@ -605,78 +605,78 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
   masteryQuiz: [
     {
       id: "quiz-1",
-      title: "NRI Encoder-Decoder Split",
-      kicker: "Architecture",
-      question: "Neural Relational Inference is formulated as a variational autoencoder over interacting physical bodies. What hidden latent variable does the NRI encoder infer from observed trajectories?",
+      title: "Trajectory Length & Force Identifiability",
+      kicker: "Inverse Problems",
+      question: "Why does observing only `4` consecutive time steps of a 4-particle spring system often fail to separate true chain springs from uncoupled pairs even when sensor noise is very small?",
       options: [
-        "The numerical integration step size $\\Delta t$.",
-        "The constant center-of-mass drift velocity of the system.",
-        "The discrete edge-type adjacency graph specifying which pairs physically interact.",
-        "The total number of particles present in the simulation."
+        "Hookean springs exert zero force during the first four steps of simulation.",
+        "The Binary Concrete distribution is undefined for fewer than 10 time steps.",
+        "Over a tiny window, pairwise force basis vectors stay nearly collinear, leaving the normal-equation Gram matrix $G = \\sum_t \\Phi_t^\\top \\Phi_t$ ill-conditioned until longer motion diversifies relative geometry.",
+        "Short windows force the encoder to drop the diagonal entries of the adjacency matrix."
       ],
       correctIndex: 2,
-      hint: "NRI uncovers discrete interaction structure before rolling out future motion.",
-      explanation: "The NRI encoder outputs posterior probabilities over discrete edge types for every pair of objects, and the decoder performs message passing strictly over that sampled graph to predict future states."
+      hint: "When particle positions barely rotate over `4` frames, what happens to the columns of the force basis matrix $\\Phi$ and the conditioning of $G = \\sum_t \\Phi_t^\\top \\Phi_t$?",
+      explanation: "Recovering edge weights from accelerations solves normal equations with Gram matrix $G = \\sum_t \\Phi_t^\\top \\Phi_t$. Over a few frames, pairwise direction vectors barely rotate, keeping $G$ nearly singular until longer trajectories raise its smallest singular value."
     },
     {
       id: "quiz-2",
-      title: "Concrete Relaxation Purpose",
+      title: "Binary Concrete & Logistic Noise Limit",
       kicker: "Differentiability",
-      question: "Why does NRI sample latent graph edges using the Binary Concrete (Gumbel-Softmax) distribution during training rather than hard thresholding edge probabilities at `0.5`?",
+      question: "In Binary Concrete edge sampling $z_{ij} = \\sigma((\\ell_{ij} + g_1 - g_0)/\\tau)$, why does the Gumbel difference $g_1 - g_0$ simplify to $\\ln(u/(1 - u))$ for $u \\sim \\mathrm{Uniform}(0, 1)$, and what distribution does $z_{ij}$ approach as $\\tau \\to 0^+$?",
       options: [
-        "To propagate low-variance pathwise gradients from trajectory reconstruction error back into the encoder's edge logits.",
-        "To lock every edge weight permanently at `0.5` during evaluation.",
-        "To bypass message passing inside the decoder network.",
-        "To guarantee zero rollout error at arbitrarily long horizons."
+        "The difference of two i.i.d. $\\mathrm{Gumbel}(0, 1)$ variables is a standard logistic variable, so as $\\tau \\to 0^+$ the sign of $\\ell_{ij} + \\ln(u/(1 - u))$ yields exact $\\mathrm{Bernoulli}(\\sigma(\\ell_{ij}))$ draws.",
+        "$g_1 - g_0$ is standard Gaussian, so $z_{ij}$ converges to a deterministic constant `0.5` as $\\tau \\to 0^+$.",
+        "$g_1 - g_0$ is always positive, forcing every edge probability toward `1.0` as $\\tau \\to 0^+$.",
+        "The two Gumbel draws cancel identically to zero, removing all randomness from the latent graph."
       ],
       correctIndex: 0,
-      hint: "Consider what happens to backpropagation when a step function has zero slope almost everywhere.",
-      explanation: "Hard thresholding breaks gradient flow into the encoder. Concrete sampling uses Gumbel noise and a temperature-scaled sigmoid so derivatives pass smoothly through discrete edge choices."
+      hint: "When you solve $\\ell_{ij} + \\ln(u/(1 - u)) > 0$ for $u \\sim \\mathrm{Uniform}(0, 1)$, what exact probability do you obtain in terms of $\\sigma(\\ell_{ij})$?",
+      explanation: "The inequality $\\ell_{ij} + \\ln(u/(1-u)) > 0$ rearranges to $u > 1/(1 + e^{\\ell_{ij}}) = 1 - \\sigma(\\ell_{ij})$, which occurs with probability exactly $\\sigma(\\ell_{ij})$. Thus Binary Concrete converges in distribution to exact Bernoulli edge sampling as $\\tau \\to 0^+$."
     },
     {
       id: "quiz-3",
-      title: "Temperature Effects",
-      kicker: "Bias vs Variance",
-      question: "During rollout evaluation on a 4-particle spring chain, an engineer accidentally leaves the Concrete edge temperature very hot ($\\tau = 2.5$). What failure immediately appears in the predicted trajectories?",
+      title: "Finite-Difference Noise Amplification",
+      kicker: "Sensors",
+      question: "An NRI pipeline cuts its camera sampling step $\\Delta t$ in half (from `0.05` to `0.025`) while velocity measurement variance $\\sigma_v^2$ stays constant, estimating accelerations via $(\\tilde{\\mathbf{v}}_{t+1} - \\tilde{\\mathbf{v}}_t)/\\Delta t$. How does acceleration noise variance respond, and what risk follows?",
       options: [
-        "Every non-edge snaps cleanly to exact `0` so rollout error drops to zero.",
-        "Pathwise gradient variance diverges to infinity because $1/\\tau$ blows up.",
-        "The sparse Bernoulli KL prior weight doubles automatically.",
-        "Sampled edges stay fractional near `0.5`, leaking phantom spring forces across uncoupled pairs and increasing rollout MSE."
+        "Acceleration noise variance halves (`0.5x`), automatically eliminating phantom springs.",
+        "Acceleration noise variance stays unchanged because $\\sigma_v^2$ did not change.",
+        "Acceleration noise variance doubles (`2x`), improving Edge F1 at zero KL weight.",
+        "Acceleration noise variance quadruples (`4x`) because $\\mathrm{Var}(\\tilde{\\mathbf{a}}) = 2\\sigma_v^2 / \\Delta t^2$, increasing false-positive projections onto phantom springs unless regularized."
       ],
       correctIndex: 3,
-      hint: "Check what dividing edge logits by a large $\\tau$ does to sigmoid outputs.",
-      explanation: "At high temperature, $\\sigma((\\ell_{ij} + g_1 - g_0)/\\tau)$ compresses toward `0.5`. Those soft non-edges apply partial phantom pulls along missing links, widening trajectory drift."
+      hint: "If you replace $\\Delta t$ with $\\Delta t / 2$ inside $\\mathrm{Var}((\\tilde{\\mathbf{v}}_{t+1} - \\tilde{\\mathbf{v}}_t)/\\Delta t) = 2\\sigma_v^2 / \\Delta t^2$, by what factor does the acceleration variance scale?",
+      explanation: "Dividing noisy velocity differences by $\\Delta t$ scales variance by $1/\\Delta t^2$. Halving $\\Delta t$ quadruples acceleration noise variance, making unregularized force regression much more prone to hallucinating phantom edges."
     },
     {
       id: "quiz-4",
-      title: "Sparsity KL Tradeoff",
+      title: "Why Prior p0 = 0.50 Fails to Prune",
       kicker: "Regularization",
-      question: "When camera tracking adds measurement noise to particle positions and velocities, what is the primary role of the sparse Bernoulli KL penalty in NRI's ELBO loss?",
+      question: "A student wants to prune noise-induced phantom springs and argues that setting the Bernoulli prior to $p_0 = 0.50$ instead of $p_0 = 0.15$ will work just as well as long as the KL weight $\\beta$ is large. What is the flaw in their claim?",
       options: [
-        "It injects extra position noise to augment the training trajectories.",
-        "It penalizes weak noise-induced edge probability mass to prune phantom springs while genuine interactions survive.",
-        "It pushes the adjacency matrix toward a fully-connected dense graph.",
-        "It replaces the trajectory reconstruction MSE term completely."
+        "Bernoulli KL divergence is mathematically undefined at $p_0 = 0.50$.",
+        "A prior at $p_0 = 0.50$ pulls edge posteriors toward the `0.50` decision boundary rather than below it, applying zero sparsity bias to suppress weak false-positive edges.",
+        "Setting $p_0 = 0.50$ forces Concrete temperature $\\tau$ to diverge to infinity.",
+        "A prior of $p_0 = 0.50$ deletes all three true springs immediately even at $\\beta = 0$."
       ],
       correctIndex: 1,
-      hint: "Remember how the KL term compares inferred edge posteriors against a low-probability prior $p_0 = 0.15$.",
-      explanation: "The sparse KL penalty charges a cost for turning edges on, suppressing accidental correlations caused by sensor noise while strong physical spring forces easily pay the penalty to stay active."
+      hint: "Where does $\\mathrm{KL}(q_{ij} \\parallel p_0)$ reach its zero minimum when $p_0 = 0.50$ versus $p_0 = 0.15$, and which side of the `0.50` threshold does it pull weak edges toward?",
+      explanation: "Minimizing $\\mathrm{KL}(q_{ij} \\parallel p_0)$ shrinks $q_{ij}$ toward $p_0$. When $p_0 = 0.50$, the prior treats edges and non-edges symmetrically and pulls weak edges toward `0.50` instead of pushing phantom links firmly below threshold."
     },
     {
       id: "quiz-5",
-      title: "Sparse vs Dense Graphs",
+      title: "Quadratic Drift & O(N) Scaling",
       kicker: "Dynamics",
-      question: "Why does message passing on the discovered 3-edge sparse chain achieve much lower 50-step rollout MSE than a dense 6-edge all-to-all graph?",
+      question: "Why does a single unpruned phantom spring degrade 50-step rollout MSE far more than `5x` its 10-step MSE, and what secondary systems advantage does sparse topology provide on $N$-body simulations?",
       options: [
-        "All-to-all graphs cannot represent symmetric Newton third-law forces.",
-        "Sparse graphs remove all observation noise from initial positions.",
-        "Sparse graphs exclude uncoupled pairs so spurious cross-forces cannot compound acceleration drift over time.",
-        "All-to-all graphs skip velocity integration at every second step."
+        "Rollout error grows linearly with $t$, while sparse graphs require $O(N^3)$ message passing.",
+        "Symplectic Euler becomes unstable on sparse graphs unless all edges are active.",
+        "A persistent acceleration error $\\delta\\mathbf{a}$ integrates as $\\sim \\frac{1}{2}\\delta\\mathbf{a}\\,t^2$ (multiplying position drift by $\\sim 25\\times$ and MSE even further across `5x` horizon, amplified by nonlinear spring feedback), while sparse graphs cut per-step message passing from $O(N^2)$ to $O(N)$.",
+        "Dense graphs ignore initial velocities at $t = 0$, creating a constant offset independent of horizon."
       ],
       correctIndex: 2,
-      hint: "Ask what happens to acceleration error when uncoupled pairs like `(0,3)` exchange force messages.",
-      explanation: "Omitting non-interacting edges prevents phantom forces from corrupting particle accelerations at each step, stopping small errors from integrating into runaway multi-step trajectory drift."
+      hint: "How does a constant acceleration bias $\\delta\\mathbf{a}$ scale after integrating twice over time $t$, and how many active edges exist in a chain versus a complete graph on $N$ nodes?",
+      explanation: "Double integration turns constant force error into $O(t^2)$ position drift (and $O(t^4)$ squared error before nonlinear coupling saturates it). Meanwhile, sparse physical graphs pass $O(N)$ edge messages per step rather than $O(N^2)$, cutting both drift and GPU compute."
     }
   ],
 
@@ -686,7 +686,7 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       slideId: "intro-1",
       title: "Neural Relational Inference as a Graph-Latent VAE",
       category: "architecture",
-      markdown: "Kipf et al. (2018) [@kipf2018nri] cast unsupervised interaction discovery as a variational autoencoder whose latent variable $\\mathbf{z}$ is a discrete edge-typed graph over $N$ bodies. The encoder alternates node-to-edge ($v \\to e$) and edge-to-node ($e \\to v$) message passing across observed trajectories to produce edge posteriors $q_\\phi(\\mathbf{z}_{ij} \\mid \\mathbf{x})$, while the decoder predicts future accelerations by passing type-specific force messages exclusively along sampled edges.",
+      markdown: "Kipf et al. (2018) [@kipf2018nri] cast unsupervised interaction discovery as a permutation-equivariant variational autoencoder whose latent variable $\\mathbf{z}$ is a discrete edge-typed graph over $N$ bodies. The encoder alternates node-to-edge ($v \\to e$) and edge-to-node ($e \\to v$) message passing across observed trajectories to emit edge posteriors $q_\\phi(\\mathbf{z}_{ij} \\mid \\mathbf{x})$, while the decoder predicts future accelerations strictly along sampled edges. A key systems bottleneck is that evaluating all candidate pairs scales as $O(N^2)$ in the encoder, motivating spatial k-NN pruning or hierarchical pooling on large physical scenes.",
       formula: "q_\\phi(\\mathbf{z}_{ij} \\mid \\mathbf{x}) = \\mathrm{softmax}\\!\\left(f_{\\text{enc}}(\\mathbf{x})_{(i,j)}\\right)",
       citations: ["kipf2018nri", "kingma2014vae"]
     },
@@ -695,7 +695,7 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       slideId: "intro-2",
       title: "Binary Concrete (BinConcrete) Edge Reparameterization",
       category: "theory",
-      markdown: "For binary edge existence (no-edge vs spring), the $K = 2$ Gumbel-Softmax simplifies to the **Binary Concrete** distribution [@jang2017gumbel; @kipf2018nri]. Using the difference of two independent standard Gumbel variables, $g_1 - g_0 = \\ln(u / (1 - u))$ (a standard logistic random variable), yields $z_{ij} = \\sigma((\\ell_{ij} + L)/\\tau)$. As $\\tau \\to 0^+$, $z_{ij}$ converges in distribution to $\\mathrm{Bernoulli}(\\sigma(\\ell_{ij}))$, while staying smoothly differentiable for every $\\tau > 0$.",
+      markdown: "For binary edge existence (no-edge vs spring), the $K = 2$ Gumbel-Softmax simplifies to the **Binary Concrete** distribution [@jang2017gumbel; @kipf2018nri]. Using the exact identity that the difference of two i.i.d. $\\mathrm{Gumbel}(0, 1)$ draws equals a standard logistic variable $L = g_1 - g_0 = \\ln(u / (1 - u))$ yields $z_{ij} = \\sigma((\\ell_{ij} + L)/\\tau)$. Because $\\mathbb{P}(\\ell_{ij} + L > 0) = \\sigma(\\ell_{ij})$, $z_{ij}$ converges in distribution to $\\mathrm{Bernoulli}(\\sigma(\\ell_{ij}))$ as $\\tau \\to 0^+$ while staying smoothly differentiable for every $\\tau > 0$ (clamping $u$ away from `0` and `1` to prevent log overflow).",
       formula: "z_{ij} = \\sigma\\!\\left(\\frac{\\ell_{ij} + \\ln u - \\ln(1-u)}{\\tau}\\right), \\quad u \\sim \\mathrm{Uniform}(0, 1)",
       citations: ["jang2017gumbel", "kipf2018nri"]
     },
@@ -704,7 +704,7 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       slideId: "intro-3",
       title: "Closed-Form Bernoulli KL Divergence and Precision-Recall F1",
       category: "theory",
-      markdown: "When every candidate pair $(i, j)$ has independent Bernoulli posterior probability $q_{ij}$ and sparse prior probability $p_0 = 0.15$, the KL regularizer evaluates in exact closed form without Monte Carlo noise: $\\mathrm{KL}(q_{ij} \\parallel p_0) = q_{ij} \\ln(q_{ij}/p_0) + (1 - q_{ij}) \\ln((1 - q_{ij})/(1 - p_0))$ [@kipf2018nri; @bishop2006prml]. Because sparse graphs have far more non-edges than true springs, **Edge F1** $= 2\\mathrm{TP}/(2\\mathrm{TP}+\\mathrm{FP}+\\mathrm{FN})$ catches both false phantom links and missed true springs better than raw accuracy.",
+      markdown: "With independent Bernoulli edge posteriors $q_{ij}$ and sparse prior $p_0 = 0.15$, the KL regularizer evaluates in exact zero-variance closed form: $\\mathrm{KL}(q_{ij} \\parallel p_0) = q_{ij} \\ln(q_{ij}/p_0) + (1 - q_{ij}) \\ln((1 - q_{ij})/(1 - p_0))$ [@kipf2018nri; @bishop2006prml]. Notice the edge-case subtlety: choosing $p_0 = 0.5$ removes all sparsity push because the minimum sits right on the threshold, whereas $p_0 \\ll 0.5$ asymmetrically penalizes weak noise-induced false positives. Because sparse graphs are class-imbalanced, **Edge F1** $= 2\\mathrm{TP}/(2\\mathrm{TP}+\\mathrm{FP}+\\mathrm{FN})$ evaluates structure far more faithfully than raw accuracy.",
       formula: "\\mathrm{KL}(q_{ij} \\parallel p_0) = q_{ij}\\ln\\frac{q_{ij}}{p_0} + (1 - q_{ij})\\ln\\frac{1 - q_{ij}}{1 - p_0}",
       citations: ["kipf2018nri", "bishop2006prml"]
     },
@@ -713,7 +713,7 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       slideId: "intro-4",
       title: "Why Sparse Topology Prevents Message-Passing Over-Mixing",
       category: "systems",
-      markdown: "In graph simulators such as GNS [@sanchez2020gns] and MeshGraphNets [@pfaff2021], aggregating messages over irrelevant neighbors injects high-frequency noise and blurs localized physics. On $N$ particles, a dense graph sends $O(N^2)$ edge messages per step whereas a sparse physical graph sends $O(N)$, simultaneously reducing GPU compute and eliminating unphysical cross-forces that compound over long rollouts [@kipf2018nri; @lippe2025uvadlc].",
+      markdown: "In learned physics simulators such as GNS [@sanchez2020gns] and MeshGraphNets [@pfaff2021], aggregating messages over non-interacting neighbors injects spurious force bias and accelerates spectral oversmoothing across layers. On $N$ particles, a dense all-to-all graph processes $O(N^2)$ edge messages per rollout step whereas a sparse physical graph processes $O(N)$, simultaneously slashing GPU compute/memory traffic and preventing unphysical cross-forces from compounding across long autoregressive rollouts [@kipf2018nri; @lippe2025uvadlc].",
       formula: "\\mathbf{m}_{i \\leftarrow j}^{(t)} = z_{ij}\\,\\psi_\\theta\\!\\left(\\mathbf{x}_i^{(t)}, \\mathbf{x}_j^{(t)}, \\mathbf{v}_i^{(t)}, \\mathbf{v}_j^{(t)}\\right)",
       citations: ["kipf2018nri", "sanchez2020gns", "pfaff2021"]
     },
@@ -722,7 +722,7 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       slideId: "step-1",
       title: "Identifiability of Pairwise Force Laws From Trajectory Windows",
       category: "theory",
-      markdown: "Recovering edge weights $A_{ij}$ from observed positions and velocities is an inverse linear-in-forces problem: each particle's acceleration $\\mathbf{a}_i(t)$ is a weighted sum of known pairwise basis forces $\\phi_{ij}(t)$. Short observation windows can leave different pair vectors nearly collinear, producing an ill-conditioned Gram matrix $G = \\sum_t \\Phi(t)^\\top \\Phi(t)$ [@kipf2018nri; @lippe2025uvadlc]. Extending the trajectory horizon diversifies pairwise geometry over time, raising the smallest singular value of $G$ and separating real springs from uncoupled pairs cleanly.",
+      markdown: "Recovering edge weights $A_{ij}$ from observed positions and velocities is an inverse linear-in-forces problem: each particle's acceleration $\\mathbf{a}_i(t)$ is a weighted sum of pairwise basis forces $\\phi_{ij}(t)$. Over short observation windows, relative displacement vectors barely rotate, making columns of $\\Phi$ nearly collinear and leaving the Gram matrix $G = \\sum_t \\Phi_t^\\top \\Phi_t$ ill-conditioned with tiny minimum singular value [@kipf2018nri; @lippe2025uvadlc]. Extending the trajectory horizon diversifies pairwise geometry over time, improving the condition number $\\kappa(G)$ and uniquely separating true springs from uncoupled pairs.",
       formula: "\\hat{\\mathbf{w}} = \\left(\\sum_{t=1}^{T_{\\text{obs}}} \\Phi_t^\\top \\Phi_t + \\lambda I\\right)^{-1} \\sum_{t=1}^{T_{\\text{obs}}} \\Phi_t^\\top \\mathbf{a}_t",
       citations: ["kipf2018nri", "lippe2025uvadlc"]
     },
@@ -731,7 +731,7 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       slideId: "bridge-2",
       title: "Discretization Gap vs 1/tau Gradient Sensitivity",
       category: "theory",
-      markdown: "Define the **discretization gap** as the mean distance of sampled Concrete weights from their rounded binary values, $\\frac{1}{|E|}\\sum_e |z_e - \\mathbf{1}_{z_e \\ge 0.5}|$. At hot $\\tau$, $z_e$ clusters near `0.5` so the gap peaks near `0.5` and fractional springs bias rollouts; meanwhile the sigmoid derivative $\\partial z_e / \\partial \\ell_e = z_e(1 - z_e)/\\tau$ stays small and smooth [@jang2017gumbel]. Cooling $\\tau$ drives the gap to zero while pushing the peak slope up as $1/(4\\tau)$.",
+      markdown: "Define the **discretization gap** as the mean distance of sampled Concrete weights from rounded binary values, $\\frac{1}{|E|}\\sum_e |z_e - \\mathbf{1}_{z_e \\ge 0.5}|$. At hot $\\tau$, $z_e$ clusters near `0.5` so the gap peaks near `0.5` and fractional springs bias rollouts; meanwhile the sigmoid derivative $\\partial z_e / \\partial \\ell_e = z_e(1 - z_e)/\\tau$ stays small and smooth [@jang2017gumbel]. Cooling $\\tau$ drives the gap to zero while pushing the peak slope at $z_e = 0.5$ up as $1/(4\\tau)$, so NRI training typically anneals $\\tau$ from warm (`1.0` to `0.5`) down toward crisp evaluation.",
       formula: "\\frac{\\partial z_{ij}}{\\partial \\ell_{ij}} = \\frac{z_{ij}(1 - z_{ij})}{\\tau} \\le \\frac{1}{4\\tau}",
       citations: ["jang2017gumbel", "kipf2018nri"]
     },
@@ -740,7 +740,7 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       slideId: "step-2",
       title: "Symplectic Euler Rollouts and Stability Under Fractional Edges",
       category: "systems",
-      markdown: "The NRI physics decoder integrates particle states with semi-implicit (symplectic) Euler updates, updating velocities from spring forces before advancing positions. Unlike explicit Euler, symplectic stepping conserves a shadow Hamiltonian and avoids artificial energy blowup on clean springs. However, when hot Concrete edges leave fractional weights $z_{ij} \\approx 0.4$ on non-edges, the rollout integrates the wrong potential energy landscape $U_z(\\mathbf{x}) = \\frac{1}{2}\\sum_{i<j} z_{ij} k (\\|\\mathbf{x}_j - \\mathbf{x}_i\\| - r_0)^2$, causing systematic phase drift even with a stable integrator [@kipf2018nri; @lippe2025uvadlc].",
+      markdown: "The NRI physics decoder integrates particle states with semi-implicit (symplectic) Euler updates, advancing velocities from spring forces before updating positions. Unlike explicit Euler, symplectic stepping preserves phase-space volume and conserves a shadow Hamiltonian on clean springs. However, when hot Concrete edges leave fractional weights $z_{ij} \\approx 0.4$ on non-edges, even a perfectly symplectic integrator evolves the wrong potential energy landscape $U_z(\\mathbf{x}) = \\frac{1}{2}\\sum_{i<j} z_{ij} k (\\|\\mathbf{x}_j - \\mathbf{x}_i\\| - r_0)^2$, proving that numerical stability cannot rescue structural model bias [@kipf2018nri; @lippe2025uvadlc].",
       formula: "\\mathbf{v}_i^{(t+1)} = \\mathbf{v}_i^{(t)} + \\Delta t\\,\\mathbf{a}_i^{(t)}, \\quad \\mathbf{x}_i^{(t+1)} = \\mathbf{x}_i^{(t)} + \\Delta t\\,\\mathbf{v}_i^{(t+1)}",
       citations: ["kipf2018nri", "lippe2025uvadlc"]
     },
@@ -749,7 +749,7 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       slideId: "bridge-3",
       title: "Beta-VAE ELBO Tradeoff and Posterior Collapse on Graphs",
       category: "theory",
-      markdown: "Weighting the KL term by $\\beta$ in $\\mathcal{L}_{\\text{ELBO}} = \\mathcal{L}_{\\text{recon}} + \\beta \\sum_{i<j} \\mathrm{KL}(q_\\phi(z_{ij}|x) \\parallel p_0)$ controls the rate-distortion operating point of latent graph discovery [@kipf2018nri; @kingma2014vae]. For small $\\beta$, reconstruction noise variance dominates and admits false-positive phantom springs. For overly large $\\beta$, the prior dominates and triggers **posterior collapse**, driving all edge posteriors to $p_0 = 0.15$ regardless of trajectory evidence.",
+      markdown: "Weighting the KL term by $\\beta$ in $\\mathcal{L}_{\\beta} = \\mathcal{L}_{\\text{recon}} + \\beta \\sum_{i<j} \\mathrm{KL}(q_\\phi(z_{ij}|x) \\parallel p_0)$ traces the rate-distortion frontier of latent graph discovery [@kipf2018nri; @kingma2014vae]. For small $\\beta$, reconstruction noise variance dominates and admits false-positive phantom springs. For overly large $\\beta$, the prior dominates and triggers **posterior collapse**, driving all edge posteriors to $p_0 = 0.15$ regardless of trajectory evidence; practical systems schedule $\\beta$ warm-up (KL annealing) so the encoder first locks onto physical forces before pruning noise.",
       formula: "\\mathcal{L}_\\beta = \\frac{1}{2\\sigma^2} \\sum_{t,i} \\|\\hat{\\mathbf{x}}_i^{(t)} - \\mathbf{x}_i^{(t)}\\|_2^2 + \\beta \\sum_{i<j} \\mathrm{KL}\\!\\left(q_\\phi(z_{ij}|\\mathbf{x}) \\,\\|\\, p_0\\right)",
       citations: ["kipf2018nri", "kingma2014vae"]
     },
@@ -758,7 +758,7 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       slideId: "step-3",
       title: "How Observation Noise Amplifies Finite-Difference Acceleration Error",
       category: "systems",
-      markdown: "Estimating accelerations from noisy velocities via finite differences $(\\tilde{\\mathbf{v}}_{t+1} - \\tilde{\\mathbf{v}}_t)/\\Delta t$ amplifies measurement noise variance by $2/\\Delta t^2$. Because $\\Delta t = 0.05$ here, even modest sensor noise creates noisy acceleration residuals that project onto uncoupled force basis vectors and inflate spurious logits [@lippe2025uvadlc]. Ridge regularization in the encoder plus sparse Bernoulli KL pruning prevents those noise projections from crossing the `0.50` active-edge threshold.",
+      markdown: "Estimating accelerations from noisy velocities via finite differences $(\\tilde{\\mathbf{v}}_{t+1} - \\tilde{\\mathbf{v}}_t)/\\Delta t$ amplifies measurement noise variance by $2/\\Delta t^2$ (and second-order position differences amplify position noise by $6/\\Delta t^4$). Because $\\Delta t = 0.05$ here, variance jumps `800x`, projecting random residuals onto uncoupled force basis vectors and inflating spurious logits [@lippe2025uvadlc]. Ridge regularization in the encoder, integral/weak-form formulations, and sparse Bernoulli KL pruning prevent those noise projections from crossing the `0.50` active-edge threshold.",
       formula: "\\mathrm{Var}\\!\\left(\\frac{\\tilde{\\mathbf{v}}_{t+1} - \\tilde{\\mathbf{v}}_t}{\\Delta t}\\right) = \\frac{2\\sigma_v^2}{\\Delta t^2}",
       citations: ["lippe2025uvadlc", "kipf2018nri"]
     },
@@ -767,7 +767,7 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       slideId: "bridge-4",
       title: "Quadratic Growth of Position Error Under Spurious Accelerations",
       category: "theory",
-      markdown: "If a wrong edge injects a small systematic acceleration bias $\\delta \\mathbf{a}$ between two uncoupled particles, integrating twice in time produces a position discrepancy growing initially as $\\frac{1}{2} \\delta \\mathbf{a}\\, t^2$, and in coupled nonlinear spring chains that error feeds back into altered spring lengths on every subsequent step [@kipf2018nri; @lippe2025uvadlc]. Consequently, even a single unpruned phantom spring or dense all-to-all baseline can degrade 50-step rollout MSE by more than an order of magnitude.",
+      markdown: "If a wrong edge injects a small systematic acceleration bias $\\delta \\mathbf{a}$ between two uncoupled particles, integrating twice in time produces a position discrepancy growing initially as $\\frac{1}{2} \\delta \\mathbf{a}\\, t^2$ (so squared position error grows as $O(t^4)$ before nonlinear coupling bounds it), and in coupled nonlinear spring chains that displacement immediately alters neighbor spring lengths on every subsequent step [@kipf2018nri; @lippe2025uvadlc]. Consequently, even one unpruned phantom spring or dense all-to-all baseline can degrade 50-step rollout MSE by more than an order of magnitude.",
       formula: "\\|\\delta \\mathbf{x}(t)\\| \\approx \\frac{1}{2}\\|\\delta \\mathbf{a}\\|\\, t^2 + O(t^3)",
       citations: ["kipf2018nri", "lippe2025uvadlc"]
     },
@@ -776,7 +776,7 @@ export const labD7DiscreteGraphSamplingNri: LabDefinition<LabD7Sim> = {
       slideId: "step-4",
       title: "Multi-Step Teacher Forcing vs Autoregressive Unrolling in NRI",
       category: "architecture",
-      markdown: "A classic failure mode in latent graph VAEs is training the decoder only on 1-step teacher-forced predictions: over one tiny step $\\Delta t$, the decoder can simply copy current position and velocity while ignoring the latent graph $\\mathbf{z}$ altogether [@kipf2018nri]. Unrolling the decoder autoregressively for $M = 10$ to $50$ steps without ground-truth resets forces the decoder to rely heavily on the sampled sparse edges to match curved trajectories, locking encoder and decoder together cleanly [@kipf2018nri; @lippe2025uvadlc].",
+      markdown: "A classic failure mode in latent graph VAEs is training the decoder exclusively on 1-step teacher-forced predictions: over one tiny step $\\Delta t$, inertial motion $\\Delta t\\,\\mathbf{v}$ dwarfs spring acceleration $\\frac{1}{2}\\Delta t^2\\,\\mathbf{a}$, letting the decoder copy kinematics and ignore the latent graph $\\mathbf{z}$ altogether [@kipf2018nri]. Autoregressively unrolling the decoder for $M = 10$ to $50$ steps without ground-truth resets forces reliance on sampled sparse edges, though systems implementations must balance unroll length against $O(M)$ backpropagation-through-time memory and gradient clipping [@kipf2018nri; @lippe2025uvadlc].",
       formula: "\\mathcal{L}_{\\text{unroll}} = \\sum_{t=1}^{T} \\sum_{i=1}^{N} \\left\\|\\mathbf{x}_i^{(t)} - f_{\\text{dec}}^{(t)}\\!\\left(\\mathbf{x}^{(0)}, \\mathbf{z}\\right)_i\\right\\|_2^2",
       citations: ["kipf2018nri", "lippe2025uvadlc"]
     }

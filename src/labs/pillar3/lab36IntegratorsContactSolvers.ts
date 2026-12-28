@@ -1513,9 +1513,9 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
     {
       id: "wave-cfl-explicit",
       title: "Explicit CFL Limit on a 10-Mass Elastic Chain",
-      body: "We begin our solver benchmark on the ten-mass elastic chain from Slide 1, where vertical bow amplifies horizontal wave displacement visually. **Explicit Central Difference** (top chain) avoids solving linear matrix equations at each tick, making every step blazingly fast.\n\nThat speed comes with a strict spectral stability ceiling: $\\Delta t$ must stay below $2 / \\omega_{\\max}$, determined by the chain's fastest alternating checkerboard mode. Remember that real springs never gain energy on their own; crossing this boundary triggers a **purely numerical explosion**. Increase the wave step ratio beyond the explicit stability limit and watch the top chain turn red and diverge violently while both implicit chains stay calm.",
+      body: "On screen right now at `0.80x` of the discrete spectral limit $2 / \\omega_{\\max}$ and step `56`, all three 10-mass elastic spring chains (orange **Central Difference**, blue **Backward Euler**, and green **Newmark-beta**) carry the wave pulse calmly and stay bounded.\n\nA developer sees explicit **Central Difference** running cleanly without linear matrix solves at `0.80x` and argues that stepping slightly above `1.00x` will merely blur the wave pulse a bit while staying safely bounded. Falsify that claim in the supercritical regime ($\\Delta t / (2/\\omega_{\\max}) > 1.05$) and contrast how the explicit chain reacts against both implicit chains.",
       tryPrompt:
-        "Push the wave timestep past the explicit CFL stability ceiling until the top Central Difference chain turns red and blows up.",
+        "Falsify the gentle-blurring claim by testing the 10-mass chain beyond `1.05x` of the explicit spectral threshold and contrasting explicit versus implicit stability.",
       presetPatch: {
         mode: "wave",
         cflFactor: 0.8,
@@ -1532,8 +1532,8 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Exceed the explicit Central Difference spectral stability limit so the fastest checkerboard mode diverges.",
-        hint: "Drag the bottom CFL handle (or Wave Step slider) past the critical 1.00x mark until Central Difference switches from orange to red BLOW-UP.",
+        prompt: "Enter the supercritical regime (`> 1.05x`) to expose checkerboard divergence in Explicit Central Difference while implicit chains stay bounded.",
+        hint: "Why does the fastest alternating eigenmode $\\omega_{\\max}$ govern Central Difference stability, and what happens to its amplification magnitude $|\\zeta|$ once $\\omega_{\\max}\\Delta t > 2$?",
         check: (_sim, params) => Number(params.cflFactor ?? 0.8) > 1.05,
         progressText: (_sim, params) => {
           const w = evalWave(params);
@@ -1545,7 +1545,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       takeaway:
         "Explicit Central Difference is strictly stable only below $\\Delta t \\le 2 / \\omega_{\\max}$, exploding exponentially once the fastest mesh mode is crossed.",
       whyExplanation:
-        "You just triggered the discrete spectral CFL instability on an elastic chain. Once $\\omega_{\\max}\\Delta t > 2$, Central Difference's amplification factor leaves the unit circle and multiplies the alternating checkerboard mode every step. Next, we compare how the two stable implicit schemes treat mechanical energy.",
+        "You just refuted the gentle-blurring claim by triggering the discrete spectral CFL blowup. Real springs never create energy spontaneously; once $\\omega_{\\max}\\Delta t > 2$, Central Difference's characteristic root leaves the unit circle ($|\\zeta| > 1$) and amplifies the alternating checkerboard mode exponentially every step. The engineering tradeoff is cheap matrix-free explicit steps below `2/ω_max` versus coupled linear solves for unconditionally stable implicit steppers. Next, we compare how the two stable implicit schemes treat mechanical energy.",
       camera: { scale: 1.12, nx: 0.5, ny: 0.5 },
       formalization: {
         label: "Formalize Explicit CFL Spectral Limit",
@@ -1563,7 +1563,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
           id: "bridge-wave-to-energy",
           kicker: "Concept Bridge",
           title: "Opening the Total Mechanical Energy Plot",
-          body: "Step 1 showed when explicit Central Difference explodes. Next we return safely below the CFL ceiling (`0.75x`) and open the **Total Mechanical Energy** $E(t) / E_0$ plot on the right across `80` timesteps.\n\nNotice how differently the two implicit integrators behave even though both are unconditionally stable! Green **Newmark-beta** ($\\beta = 1/4, \\gamma = 1/2$) averages start and end accelerations symmetrically so $|\\zeta| = 1$ holds energy flat at `1.000`. Blue **Backward Euler** uses one-sided end-of-step velocities so $|\\zeta| < 1$, steadily bleeding genuine vibrations away. Next, scrub forward in time to measure that numerical damping gap.",
+          body: "Step 1 showed when explicit Central Difference explodes. Next we return safely below the CFL ceiling (`0.75x`) and open the **Total Mechanical Energy** $E(t) / E_0$ plot on the right across `80` timesteps.\n\nNotice how differently the two implicit integrators behave even though both are unconditionally stable! Green **Newmark-beta** ($\\beta = 1/4, \\gamma = 1/2$) averages start and end accelerations symmetrically so $|\\zeta| = 1$ holds energy flat at `1.000`. Blue **Backward Euler** uses one-sided end-of-step velocities so $|\\zeta| < 1$, steadily bleeding genuine vibrations away. Next, test how wide that energy gap grows over a longer horizon.",
           callout: "Watch blue Backward Euler bleed real vibration energy downward while green Newmark-beta holds flat at `1.000`.",
           presetPatch: { mode: "wave", cflFactor: 0.75, stepCursor: 48, linkageDtMs: 16, solverIters: 6, topMassRatio: 6 },
           visibleLayers: ["waveChain", "energyPlot"],
@@ -1573,9 +1573,9 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Implicit integrators never blow up above the CFL limit, yet stability alone does not guarantee physically truthful motion. **Numerical damping** is artificial energy dissipation caused whenever an asymmetric time-stepping rule shrinks oscillation amplitudes ($|\\zeta| < 1$) on every tick.\n\nAdvance the **Time Step Cursor** well into the second half of the rollout on the energy plot. Watch blue **Backward Euler** drain a large share of the chain's real elastic energy while green **Newmark-beta** holds flat on the exact `1.0` reference line, then answer the Concept Check.",
+      body: "On screen right now at early step `20` and `0.75x` CFL, all three chains stay stable and blue **Backward Euler** still retains a substantial share of initial elastic energy $E_0$.\n\nAn engineer inspects this early window and claims that because both **Backward Euler** and **Newmark-beta** ($\\beta = 1/4, \\gamma = 1/2$) are unconditionally A-stable, they conserve the mechanical energy of an undamped elastic wave equally well over long horizons. Test that claim deep into the rollout (at or beyond step `60`) on the energy plot, then answer the Concept Check.",
       tryPrompt:
-        "Advance the **Time Step Cursor** deep into the rollout to contrast Backward Euler's artificial energy loss against flat Newmark conservation, then answer the Concept Check.",
+        "Test the equal-conservation claim by inspecting the wave rollout deep into the horizon (step `60` or later) on the energy plot, then answer the Concept Check.",
       presetPatch: {
         mode: "wave",
         cflFactor: 0.75,
@@ -1592,8 +1592,8 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Inspect late-horizon elastic wave energy so Backward Euler's numerical damping clearly separates from exact Newmark conservation.",
-        hint: "Drag the step cursor handle (or Time Step Cursor slider) far to the right past three-quarters of the plot and compare the blue and green energy readouts.",
+        prompt: "Inspect late-horizon elastic wave energy (step `>= 60`) to compare Backward Euler's numerical damping against Newmark-beta conservation.",
+        hint: "How do the per-step amplification magnitudes $|\\zeta_{\\text{BE}}| = (1 + \\omega^2\\Delta t^2)^{-1/2}$ and $|\\zeta_{\\text{Newmark}(1/4,1/2)}| = 1$ compound after `60` or more steps?",
         check: (_sim, params) => Number(params.stepCursor ?? 20) >= 60,
         progressText: (_sim, params) => {
           const w = evalWave(params);
@@ -1606,22 +1606,22 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       },
       microCheck: {
         question:
-          "A structural dynamics team wants an integrator for an undamped vibrating satellite boom that stays unconditionally stable at large timesteps WITHOUT artificially draining vibration energy. Which scheme achieves both?",
+          "An aerospace engineer simulates an undamped vibrating satellite boom with implicit **Backward Euler** at $\\omega\\Delta t = 0.5$ so the solver stays unconditionally stable. A colleague warns that even without physical friction, mode amplitude will decay every tick. By what factor does Backward Euler shrink amplitude per step, and which implicit scheme preserves $|\\zeta| = 1$?",
         options: [
-          "Explicit Central Difference stepped above $2 / \\omega_{\\max}$.",
-          "Implicit Backward Euler.",
-          "Implicit Newmark-beta with $\\beta = 1/4$ and $\\gamma = 1/2$.",
-          "First-order explicit Forward Euler."
+          "Amplitude stays at `1.000` per step; Backward Euler and Newmark-beta conserve identical mechanical energy.",
+          "Amplitude grows by $\\sqrt{1 + 0.25} \\approx 1.118$ per step; Explicit Central Difference is required for A-stability.",
+          "Amplitude shrinks by $(1 + 0.25)^{-1/2} \\approx 0.894$ per step (draining real energy artificially); symmetric Newmark-beta ($\\beta = 1/4, \\gamma = 1/2$) holds $|\\zeta| = 1$ with unconditional stability.",
+          "Amplitude drops by `25%` per step; explicit Forward Euler holds $|\\zeta| = 1$ at all timesteps."
         ],
         correctIndex: 2,
-        hint: "Check which curve stays flat along $E / E_0 = 1.000$ without blowing up at large $\\Delta t$.",
+        hint: "Substitute $\\omega\\Delta t = 0.5$ into Backward Euler's amplification factor $|\\zeta_{\\text{BE}}| = (1 + \\omega^2\\Delta t^2)^{-1/2}$, and which Newmark parameters eliminate algorithmic damping?",
         explanation:
-          "Newmark-beta with $\\beta = 1/4, \\gamma = 1/2$ coincides with the symmetric trapezoidal rule on linear elastodynamics: it is unconditionally A-stable for all $\\Delta t > 0$ while maintaining $|\\zeta| = 1$ (zero artificial damping)."
+          "At $\\omega\\Delta t = 0.5$, Backward Euler shrinks oscillation amplitude by $(1 + 0.5^2)^{-1/2} = 1/\\sqrt{1.25} \\approx 0.894$ every step (`20%` energy lost per step!). Symmetric Newmark-beta ($\\beta = 1/4, \\gamma = 1/2$) coincides with the trapezoidal rule on linear elastodynamics: unconditionally A-stable with $|\\zeta| = 1$."
       },
       takeaway:
         "Newmark-beta ($\\frac{1}{4}, \\frac{1}{2}$) achieves unconditional stability with exact energy conservation, avoiding Backward Euler's artificial dissipation.",
       whyExplanation:
-        "You just uncovered the hidden tradeoff inside implicit time integration. Backward Euler buys unconditional stability by shrinking high-frequency modes every step ($|\\zeta| < 1$), which acts like unwanted molasses on elastic waves. Symmetric Newmark-beta preserves energy exactly while remaining unconditionally stable. Next, we enforce nonlinear pin-joint constraints on a closed 4-bar linkage.",
+        "You just uncovered the hidden energy tradeoff inside implicit integrators. Backward Euler guarantees A-stability by shrinking high-frequency modes ($|\\zeta| = (1 + \\omega^2\\Delta t^2)^{-1/2} < 1$), which acts like artificial numerical molasses over `60+` steps; symmetric Newmark-beta preserves quadratic energy identically at `1.000`. Real-time cloth engines sometimes welcome Backward Euler damping to kill visual jitter, whereas acoustics and crash energy audits require conservative schemes. Next, we move to nonlinear pin-joint constraints on a closed 4-bar linkage.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
         label: "Formalize Newmark-beta Trapezoidal Conservation",
@@ -1639,7 +1639,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
           id: "bridge-wave-to-linkage",
           kicker: "Concept Bridge",
           title: "From Linear Elastic Waves to Closed Rigid-Body Loops",
-          body: "Steps 1 and 2 stepped unconstrained elastic waves forward in time. Real mechanisms and robot limbs also contain closed kinematic loops like the **4-bar linkage** (`Ground A-D`, `Crank`, `Coupler`, and `Rocker`), whose pins must remain locked on curved circular paths $\\mathbf{g}(\\mathbf{q}) = \\mathbf{0}$.\n\nEnforcing only the linearized velocity rule $\\mathbf{J}\\mathbf{v} = \\mathbf{0}$ pushes joints along straight tangent lines, so finite steps wander outward off the circle and visibly pull pins apart. Purple **Baumgarte** adds tuned spring-damper feedback, while green **Primal-Dual P-ADMM** iterates positions $\\mathbf{q}$ and constraint forces $\\boldsymbol{\\lambda}$ directly onto the exact nonlinear manifold. Next, stretch the timestep to test all three.",
+          body: "Steps 1 and 2 stepped unconstrained elastic waves forward in time. Real mechanisms and robot limbs also contain closed kinematic loops like the **4-bar linkage** (`Ground A-D`, `Crank`, `Coupler`, and `Rocker`), whose pins must remain locked on curved circular paths $\\mathbf{g}(\\mathbf{q}) = \\mathbf{0}$.\n\nEnforcing only the linearized velocity rule $\\mathbf{J}\\mathbf{v} = \\mathbf{0}$ pushes joints along straight tangent lines, so finite steps wander outward off the circle and visibly pull pins apart. Purple **Baumgarte** adds tuned spring-damper feedback, while green **Primal-Dual P-ADMM** iterates positions $\\mathbf{q}$ and constraint forces $\\boldsymbol{\\lambda}$ directly onto the exact nonlinear manifold. Next, test all three as timestep size grows.",
           callout: "Straight velocity tangents drift off curved circles; nonlinear manifold projection (`P-ADMM`) pins closed joints tightly together.",
           presetPatch: { mode: "linkage", cflFactor: 0.75, stepCursor: 48, linkageDtMs: 18, solverIters: 6, topMassRatio: 6 },
           visibleLayers: ["linkage", "driftPlot"],
@@ -1649,9 +1649,9 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Moving from unconstrained springs to closed rigid-body mechanisms, we now test how constraint solvers keep pin loops airtight as the timestep grows. At small steps, straight tangent moves barely stray from circular arcs, so all three chains look close.\n\nIncrease the **Linkage Step** $\\Delta t$ into the large-step regime and watch the red velocity-only linkage drift far off its circular manifold and tear its pins apart, while purple **Baumgarte** lags slightly and green **P-ADMM** holds joint drift virtually at zero.",
+      body: "At the starting fine timestep ($\\Delta t = 8\\text{ ms}$), all three 4-bar linkage solvers (red velocity-only, purple **Baumgarte**, and green **P-ADMM**) track closely together because short straight tangent moves barely stray from circular arcs.\n\nA robotics engineer inspects this tidy `8 ms` baseline and claims that enforcing the exact velocity constraint $\\mathbf{J}\\mathbf{v} = \\mathbf{0}$ at every step guarantees closed pin joints can never pull apart, even when stepping at larger real-time intervals ($\\Delta t \\ge 22\\text{ ms}$). Falsify that velocity-only claim in the large-step regime ($\\Delta t \\ge 22\\text{ ms}$) and compare joint drift across all three solvers.",
       tryPrompt:
-        "Increase the linkage timestep until the red velocity-only chain visibly pulls its pins apart while green **P-ADMM** holds joint drift near zero.",
+        "Falsify the velocity-only invariance claim by testing the 4-bar mechanism at large timesteps ($\\Delta t \\ge 22\\text{ ms}$) and comparing joint drift across all three solvers.",
       presetPatch: {
         mode: "linkage",
         cflFactor: 0.75,
@@ -1668,8 +1668,8 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Use a large linkage timestep to expose curved-manifold joint tearing in velocity-only stepping while P-ADMM holds drift near zero.",
-        hint: "Slide Linkage Step Δt (or drag the bottom handle) well toward the right end so red Uncorrected Drift climbs into tens of millimeters while green P-ADMM stays near zero.",
+        prompt: "Test the 4-bar linkage at large timesteps ($\\Delta t \\ge 22\\text{ ms}$) to expose curved-manifold tearing in velocity-only stepping versus `P-ADMM`.",
+        hint: "If a joint pin moves along a straight line tangent to a circle of radius $r$ for a finite step $\\Delta t$, how does its radial error outside the circle scale with $\\Delta t$?",
         check: (_sim, params) => Number(params.linkageDtMs ?? 8) >= 22,
         progressText: (_sim, params) => {
           const link = evalLinkage(params);
@@ -1682,7 +1682,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       takeaway:
         "Primal-dual nonlinear projection (`P-ADMM`) eliminates curved joint drift where velocity-only and Baumgarte steppers tear apart.",
       whyExplanation:
-        "You just demonstrated constraint drift on a curved mechanism. Stepping along a linear tangent $\\mathbf{J}\\mathbf{v} = \\mathbf{0}$ creates $O(\\Delta t^2)$ radial error away from a circle every tick, visibly tearing joints open at large timesteps. Iterating positions and multipliers jointly onto $\\mathbf{g}(\\mathbf{q}) = \\mathbf{0}$ via `P-ADMM` keeps closed robotic loops rock-solid. Next, we tackle one-sided stacked block contact.",
+        "You just refuted the velocity-only invariance claim on a curved index-3 DAE mechanism. Any finite step along a circle's tangent $\\mathbf{J}\\mathbf{v} = \\mathbf{0}$ lands radially outside the circle by $O(\\Delta t^2)$, visibly tearing pins apart at large timesteps; purple Baumgarte lags or risks spring-gain instability, whereas green `P-ADMM` iterates primal positions and dual multipliers onto $\\mathbf{g}(\\mathbf{q}_{n+1}) = \\mathbf{0}$ directly at the cost of extra inner iterations. Next, we tackle one-sided stacked block contact.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
         label: "Formalize Nonlinear Manifold Projection",
@@ -1700,7 +1700,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
           id: "bridge-linkage-to-tower",
           kicker: "Concept Bridge",
           title: "From Two-Sided Pin Joints to XPBD, MuJoCo & IPC Contact Stacks",
-          body: "Step 3 solved two-sided pin constraints that both push and pull. Stacked blocks obey **unilateral** non-penetration ($d \\ge 0$) and stress iterative solvers severely when a heavy block sits atop light blocks. Remember how each solver handles this stack: **Penalty** springs sag into overlap, and **PGS** sweeps slowly across high mass ratios.\n\n**XPBD** stabilizes position constraints using inverse-stiffness compliance $\\tilde{\\alpha} = 1 / (k\\,\\Delta t^2)$ so stiffness no longer changes with timestep size. **MuJoCo** solves a regularized convex dual over $\\mathbf{W} + \\mathbf{R}$, while **IPC** wraps surfaces in a smooth $C^2$ log-barrier inside cutoff $\\hat{d} = 16\\text{ mm}$ plus `CCD` line search so penetration is mathematically impossible. Next, crank up the top block's mass to stress-test all five.",
+          body: "Step 3 solved two-sided pin constraints that both push and pull. Stacked blocks obey **unilateral** non-penetration ($d \\ge 0$) and stress iterative solvers severely when a heavy block sits atop light blocks. Remember how each solver handles this stack: **Penalty** springs sag into overlap, and **PGS** sweeps slowly across high mass ratios.\n\n**XPBD** stabilizes position constraints using inverse-stiffness compliance $\\tilde{\\alpha} = 1 / (k\\,\\Delta t^2)$ so stiffness no longer changes with timestep size. **MuJoCo** solves a regularized convex dual over $\\mathbf{W} + \\mathbf{R}$, while **IPC** wraps surfaces in a smooth $C^2$ log-barrier inside cutoff $\\hat{d} = 16\\text{ mm}$ plus `CCD` line search so penetration is mathematically impossible. Next, stress-test all five solvers under extreme top mass.",
           callout: "On the gap chart, bars left of `0 mm` show overlap ($d < 0$); IPC's barrier plus `CCD` enforce strictly positive clearance ($d > 0$).",
           presetPatch: { mode: "contact", cflFactor: 0.75, stepCursor: 48, linkageDtMs: 16, solverIters: 4, topMassRatio: 6 },
           visibleLayers: ["tower", "gapChart"],
@@ -1710,9 +1710,9 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Having kept closed pin joints locked together, we finish Pillar 3 by stress-testing all five contact solvers (**Penalty**, **PGS**, **XPBD**, **MuJoCo**, and **IPC**) on a 4-block tower. Right now the top block is light, so most solvers hold the stack cleanly.\n\nMake the top block dramatically heavier than the blocks beneath it (using the mass ratio slider or top-mass handle) to create a harsh ill-conditioned mass ratio. Watch negative overlap bars grow leftward across the first four solvers while green **IPC** maintains strictly positive clearance ($d_{\\min} > 0$) through its $C^2$ log-barrier and `CCD` line search.",
+      body: "On screen right now, a mild `2:1` top-to-bottom block mass ratio with `6` solver iterations lets all five contact solvers (**Penalty**, **PGS**, **XPBD**, **MuJoCo**, and **IPC**) hold the 4-block stack with only modest gap differences.\n\nA physics-engine user sees this light `2:1` stack holding up and assumes that iterative solvers like **PGS** and **XPBD** will stay just as non-penetrating when a heavy industrial payload (`>= 7x` mass ratio) rests atop light base blocks. Stress-test all five solvers in the heavy-on-light regime ($m_{\\text{top}} \\ge 7\\times$) and observe which solver alone preserves strictly positive clearance ($d_{\\min} > 0$).",
       tryPrompt:
-        "Make the top block dramatically heavier than the lower blocks and compare negative overlap sag across Penalty, PGS, XPBD, and MuJoCo against green **IPC** clearance.",
+        "Falsify the mass-ratio-insensitivity claim by testing the 4-block stack in the heavy-on-light regime ($m_{\\text{top}} \\ge 7\\times$) and comparing gap sag across all five solvers.",
       presetPatch: {
         mode: "contact",
         cflFactor: 0.75,
@@ -1729,8 +1729,8 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       autoPlay: false,
       resetSimOnEnter: true,
       goal: {
-        prompt: "Create a severe heavy-on-light mass ratio to stress all five contact solvers and verify that IPC alone maintains strictly positive clearance.",
-        hint: "Raise the Top Block Mass Ratio slider (or drag the top-mass handle upward) toward its upper range and inspect the gap chart bars around 0 mm.",
+        prompt: "Enter the severe heavy-on-light mass-ratio regime ($m_{\\text{top}} \\ge 7\\times$) to contrast solver overlap sag against `IPC` strict clearance.",
+        hint: "How does placing a heavy block atop light blocks change the condition number $\\kappa(\\mathbf{W})$ of the Delassus matrix $\\mathbf{W} = \\mathbf{J}\\mathbf{M}^{-1}\\mathbf{J}^T$, and what two mechanisms stop `IPC` from ever crossing $d = 0$?",
         check: (_sim, params) => Number(params.topMassRatio ?? 2) >= 7,
         progressText: (_sim, params) => {
           const t = evalTower(params);
@@ -1742,7 +1742,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       takeaway:
         "IPC log-barrier potentials and `CCD` step filtering guarantee strict non-penetration $d > 0$ where Penalty, PGS, XPBD, and MuJoCo soften or sag.",
       whyExplanation:
-        "You just reproduced the classic heavy-on-light mass-ratio benchmark used across robotics and graphics engines. High mass ratios slow iterative PGS sweeps and compress soft penalty or regularized dual contacts into negative gaps, whereas IPC's diverging log-barrier and `CCD` line search guarantee intersection-free states at the cost of heavier Newton iterations. This completes our Pillar 3 foundation in solid mechanics and contact solvers.",
+        "You just reproduced the classic heavy-on-light mass-ratio benchmark across five solver families. High mass ratios blow up the Delassus condition number $\\kappa(\\mathbf{W}) \\propto m_{\\text{top}}/m_{\\text{bottom}}$, stalling few-iteration PGS sweeps while Penalty, XPBD, and MuJoCo compress into slight negative gaps; green `IPC` maintains strictly positive clearance ($d > 0$) via its $C^2$ log-barrier and `CCD` line search, at the honest engineering tradeoff of heavier projected Newton solves per step. This completes our Pillar 3 foundation in solid mechanics and contact solvers.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
         label: "Formalize XPBD Compliance, MuJoCo Dual & IPC Barrier",
@@ -1757,19 +1757,19 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
     {
       id: "lab36-q1",
       kicker: "Concept Check",
-      title: "Explicit Central Difference Stability Limit",
+      title: "Spring-Stiffness Scaling of the Explicit CFL Limit",
       question:
-        "On a 10-mass elastic spring chain whose fastest natural frequency is $\\omega_{\\max}$, what happens when Explicit Central Difference steps with $\\Delta t > 2 / \\omega_{\\max}$?",
+        "An engineer stiffens every spring in a 10-mass elastic chain by `4x` ($k \\to 4k$) while keeping masses $m$ unchanged. By what factor must they adjust $\\Delta t$ to keep Explicit Central Difference below its spectral stability limit $\\Delta t_{\\text{CFL}} = 2 / \\omega_{\\max}$?",
       options: [
-        "It injects gentle numerical damping that settles vibrations smoothly.",
-        "It preserves total mechanical energy at `1.000` indefinitely.",
-        "Its amplification factor leaves the unit circle, making the alternating checkerboard mode blow up exponentially.",
-        "It switches automatically to implicit Newmark-beta stepping."
+        "Shrink $\\Delta t$ by `4x`, because $\\omega_{\\max}$ scales linearly with spring stiffness $k$.",
+        "Keep $\\Delta t$ unchanged, because Central Difference is symplectic and bounded for all $k$.",
+        "Cut $\\Delta t$ in half (`2x` smaller), because $\\omega_{\\max} \\propto \\sqrt{k/m}$ doubles when $k$ quadruples.",
+        "Double $\\Delta t$, because stiffer springs carry waves with smaller oscillation amplitudes."
       ],
       correctIndex: 2,
-      hint: "Recall what happens to the spectral amplification factor $|\\zeta(\\omega\\Delta t)|$ past $\\omega_{\\max}\\Delta t = 2$.",
+      hint: "Inside $\\omega_{\\max} = 2\\sqrt{k/m}\\sin\\!\\left(\\frac{(2N-1)\\pi}{2(2N+1)}\\right)$, how does replacing $k$ with $4k$ scale $\\omega_{\\max}$ and thus $\\Delta t_{\\text{CFL}} = 2 / \\omega_{\\max}$?",
       explanation:
-        "Explicit Central Difference maintains $|\\zeta| \\le 1$ strictly for $\\omega_{\\max}\\Delta t \\le 2$. Crossing that threshold pushes one root outside the unit circle, triggering exponential checkerboard divergence.",
+        "Modal frequencies scale with $\\sqrt{k/m}$, so quadrupling $k$ doubles $\\omega_{\\max}$ and cuts $\\Delta t_{\\text{CFL}} = 2 / \\omega_{\\max}$ in half. Stepping above that halved ceiling pushes one root outside $|\\zeta| = 1$ and triggers checkerboard blowup.",
       presetPatch: { mode: "wave", cflFactor: 1.15, stepCursor: 56, linkageDtMs: 16, solverIters: 6, topMassRatio: 6 },
       visibleLayers: ["waveChain"],
       camera: { scale: 1.08, nx: 0.5, ny: 0.5 }
@@ -1777,19 +1777,19 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
     {
       id: "lab36-q2",
       kicker: "Concept Check",
-      title: "Hidden Drawback of Implicit Backward Euler",
+      title: "Why Tiny Timesteps Cannot Stabilize Forward Euler on Undamped Oscillators",
       question:
-        "Implicit Backward Euler remains stable at arbitrarily large timesteps $\\Delta t$. What numerical artifact does it introduce on an undamped elastic spring chain?",
+        "A student integrates an undamped spring chain with explicit **Forward Euler** at $\\omega_{\\max}\\Delta t = 0.05$ and claims it will remain stable because `0.05` is `40x` below Central Difference's CFL ceiling of `2.0`. What is the flaw in their claim?",
       options: [
-        "Artificial numerical damping ($|\\zeta| < 1$) that steadily drains genuine mechanical vibration energy.",
-        "Exponential energy growth that doubles oscillation amplitude every step.",
-        "Immediate interpenetration of neighboring point masses.",
-        "Loss of stability whenever $\\Delta t$ exceeds $2 / \\omega_{\\max}$."
+        "Forward Euler has spectral amplification $|\\zeta_{\\text{FE}}| = \\sqrt{1 + \\omega^2\\Delta t^2} > 1$ for every $\\Delta t > 0$, so it is unconditionally unstable on undamped oscillators and still spirals outward.",
+        "Forward Euler has $|\\zeta_{\\text{FE}}| < 1$ below `2.0`, so it artificially damps the wave to zero like Backward Euler.",
+        "Forward Euler is stable only when $\\omega_{\\max}\\Delta t > 2.0$, the exact opposite of Central Difference.",
+        "Forward Euler conserves energy identically below `1.0`, matching Newmark-beta."
       ],
       correctIndex: 0,
-      hint: "Watch the blue energy trace drop below $E / E_0 = 1.0$ as the rollout progresses.",
+      hint: "Compute the magnitude of Forward Euler's eigenvalues $\\zeta = 1 \\pm i\\omega\\Delta t$: is $\\sqrt{1 + (0.05)^2}$ less than, equal to, or strictly greater than `1`?",
       explanation:
-        "Backward Euler has spectral amplification $|\\zeta| = (1 + \\omega^2\\Delta t^2)^{-1/2} < 1$, which stabilizes stiff dynamics at the price of artificially dissipating real oscillatory energy.",
+        "For any nonzero $\\Delta t$, $|\\zeta_{\\text{FE}}| = \\sqrt{1 + \\omega^2\\Delta t^2} > 1$ strictly exceeds unity on undamped oscillators. Shrinking $\\Delta t$ only slows the exponential energy growth rather than making it stable, unlike symplectic Central Difference ($|\\zeta| = 1$ for $\\omega\\Delta t \\le 2$).",
       presetPatch: { mode: "wave", cflFactor: 0.75, stepCursor: 65, linkageDtMs: 16, solverIters: 6, topMassRatio: 6 },
       visibleLayers: ["waveChain", "energyPlot"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1797,19 +1797,19 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
     {
       id: "lab36-q3",
       kicker: "Concept Check",
-      title: "Why Velocity-Only 4-Bar Constraints Tear Apart",
+      title: "Why High-Gain Baumgarte Stabilization Fails at Large Steps",
       question:
-        "Why does enforcing only the linearized velocity constraint $\\mathbf{J}\\mathbf{v} = \\mathbf{0}$ allow a 4-bar linkage to pull its pin joints apart at large timesteps?",
+        "On a 4-bar linkage stepped at $\\Delta t = 24\\text{ ms}$, an engineer tries to eliminate joint drift by cranking Baumgarte's spring-damper feedback gains $(\\alpha, \\beta)$ up by `50x` instead of using `P-ADMM`. What failure mode does that introduce?",
       options: [
-        "Because velocity constraints force every joint angle to zero degrees.",
-        "Because Newmark-beta integration breaks circular pin geometry.",
-        "Because pins lose mass as angular velocity rises.",
-        "Because stepping along straight velocity tangents drifts off the curved circular manifold $\\mathbf{g}(\\mathbf{q}) = \\mathbf{0}$."
+        "High Baumgarte gains reduce the system to velocity-only $\\mathbf{J}\\mathbf{v} = \\mathbf{0}$ with zero position correction.",
+        "High gains convert the circular pin constraints into one-sided Signorini inequalities.",
+        "High gains force the coupler link to freeze at zero kinetic energy immediately.",
+        "Huge feedback gains inject stiff artificial spring forces ($\\beta^2\\mathbf{g} + 2\\alpha\\dot{\\mathbf{g}}$) whose high natural frequency destabilizes or over-damps large-step integration, unlike direct nonlinear projection in `P-ADMM`."
       ],
       correctIndex: 3,
-      hint: "Picture taking one big straight step along a tangent line to a circle: where do you land relative to the circle?",
+      hint: "In Baumgarte's stabilized equation $\\ddot{\\mathbf{g}} + 2\\alpha\\dot{\\mathbf{g}} + \\beta^2\\mathbf{g} = \\mathbf{0}$, what happens to the numerical stiffness of the differential equation when $\\beta\\Delta t \\gg 1$?",
       explanation:
-        "Any finite step along a circle's tangent line lands outside the circle by $O(\\Delta t^2)$. Without nonlinear position projection such as `P-ADMM`, radial joint error compounds every tick.",
+        "Baumgarte stabilization acts like an artificial PD spring pulling drifted pins back toward $\\mathbf{g} = \\mathbf{0}$. Raising $\\beta$ arbitrarily creates stiff high-frequency dynamics that overshoot or destabilize at large $\\Delta t$, whereas primal-dual `P-ADMM` projects directly onto $\\mathbf{g}(\\mathbf{q}_{n+1}) = \\mathbf{0}$ without fragile spring tuning.",
       presetPatch: { mode: "linkage", cflFactor: 0.75, stepCursor: 60, linkageDtMs: 24, solverIters: 6, topMassRatio: 6 },
       visibleLayers: ["linkage", "driftPlot"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1817,19 +1817,19 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
     {
       id: "lab36-q4",
       kicker: "Concept Check",
-      title: "Role of Compliance in XPBD",
+      title: "Timestep-Invariant Compliance Scaling in XPBD",
       question:
-        "In Extended Position-Based Dynamics (`XPBD`), how does inverse-stiffness compliance $\\tilde{\\alpha} = 1 / (k\\,\\Delta t^2)$ improve over classic `PBD`?",
+        "An animation engineer halves the simulation timestep ($\\Delta t \\to \\Delta t / 2$) in an **XPBD** soft-body simulation while keeping physical spring stiffness $k$ fixed. How does XPBD's effective compliance parameter $\\tilde{\\alpha} = 1 / (k\\,\\Delta t^2)$ adjust so the material feels identically soft?",
       options: [
-        "It decouples effective physical spring stiffness $k$ from timestep size $\\Delta t$ and solver iteration count.",
-        "It guarantees strictly positive clearance $d > 0$ without needing collision detection.",
-        "It cancels gravitational force on heavy top blocks in a stack.",
-        "It turns one-sided contact planes into two-sided bilateral pin joints."
+        "It quadruples (`4x`), compensating exactly for the `4x` stiffer $1/\\Delta t^2$ position-step scaling so physical stiffness $k$ stays timestep-invariant.",
+        "It halves (`2x` smaller), preventing XPBD from collapsing into classic PBD.",
+        "It stays constant regardless of $\\Delta t$, because physical stiffness $k$ is fixed.",
+        "It drops by `4x` so smaller timesteps automatically lock contacts into rigid IPC barriers."
       ],
       correctIndex: 0,
-      hint: "Ask what happens to effective stiffness in unregularized position constraints if you halve $\\Delta t$ or double iterations.",
+      hint: "Replace $\\Delta t$ with $\\Delta t / 2$ inside $\\tilde{\\alpha} = 1 / (k\\,\\Delta t^2)$: by what exact factor does $\\tilde{\\alpha}$ change?",
       explanation:
-        "Scaling compliance by $1 / (k\\,\\Delta t^2)$ ties constraint elasticity directly to physical stiffness $k$ instead of letting parts become artificially stiffer whenever $\\Delta t$ shrinks or iterations grow.",
+        "Because $\\Delta t^2$ sits in the denominator of $\\tilde{\\alpha} = 1 / (k\\,\\Delta t^2)$, halving $\\Delta t$ multiplies $\\tilde{\\alpha}$ by $1 / (1/2)^2 = 4$. That exact `4x` scaling matches implicit backward Euler on a spring of physical stiffness $k$, removing classic PBD's timestep-dependent stiffening.",
       presetPatch: { mode: "contact", cflFactor: 0.75, stepCursor: 48, linkageDtMs: 16, solverIters: 6, topMassRatio: 6 },
       visibleLayers: ["tower", "gapChart"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1837,19 +1837,19 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
     {
       id: "lab36-q5",
       kicker: "Concept Check",
-      title: "How IPC Guarantees Strict Non-Penetration",
+      title: "Why IPC Needs Both a Diverging Log-Barrier and CCD Line Search",
       question:
-        "Which two paired mechanisms allow Incremental Potential Contact (`IPC`) to guarantee strictly positive clearance $d > 0$ even under an `8:1` heavy-on-light block stack?",
+        "In **Incremental Potential Contact (`IPC`)**, the $C^2$ log-barrier $b(d) = -(d - \\hat{d})^2 \\ln(d / \\hat{d})$ already blows up to $+\\infty$ as separation $d \\to 0^+$. A developer argues that this infinite energy wall makes **Continuous Collision Detection (`CCD`)** line search redundant. What is the flaw in their argument?",
       options: [
-        "Enlarging the explicit CFL step size and disabling friction.",
-        "A smooth $C^2$ log-barrier potential diverging as $d \\to 0$ paired with continuous collision detection (`CCD`) line search.",
-        "Replacing the lighter bottom blocks with infinitely heavy rigid walls.",
-        "Adding Backward Euler damping until every block freezes in place."
+        "The log-barrier only activates when $d > \\hat{d}$, leaving $0 < d < \\hat{d}$ unprotected.",
+        "A discrete Newton update $\\mathbf{x} + \\Delta\\mathbf{x}$ can leap straight over $d = 0$ into negative overlap $d < 0$ where $\\ln(d / \\hat{d})$ is undefined, so `CCD` is required to cap step fraction $\\alpha \\le \\alpha_{\\max}$ strictly inside $d > 0$.",
+        "`CCD` is only used to compute Coulomb friction coefficients and does not affect penetration.",
+        "Without `CCD`, the log-barrier loses its $C^2$ smoothness at $d = \\hat{d}$."
       ],
       correctIndex: 1,
-      hint: "Look at both parts of IPC: the barrier energy $b(d)$ inside $\\hat{d}$ and the step-filtering guard during Newton line search.",
+      hint: "What happens if a full discrete Newton step jumps from $d = +1\\text{ mm}$ straight to $d = -3\\text{ mm}$ without checking whether the linear path crossed $d = 0$?",
       explanation:
-        "IPC makes overlap infinitely expensive via a smooth $C^2$ log-barrier activated inside cutoff $\\hat{d}$, while `CCD` caps every Newton line-search step so bodies can never tunnel past $d = 0$.",
+        "An infinite barrier at $d = 0^+$ only repels iterates that stay inside the feasible domain $d > 0$. Because a raw Newton step can tunnel straight across $d = 0$ into invalid negative gaps, `CCD` computes the earliest collision fraction $\\alpha_{\\max}$ along $\\Delta\\mathbf{x}$ and filters the line search to guarantee strictly intersection-free states.",
       presetPatch: { mode: "contact", cflFactor: 0.75, stepCursor: 48, linkageDtMs: 16, solverIters: 4, topMassRatio: 8 },
       visibleLayers: ["tower", "gapChart"],
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
@@ -1919,10 +1919,10 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
     {
       id: "dd-step-1-cfl",
       slideId: "wave-cfl-explicit",
-      title: "Computing Exact Maximum Frequency of a Discrete Spring Chain",
+      title: "Exact Discrete Spectrum and Element-Level Eigenvalue Bound",
       category: "theory",
       markdown:
-        "For an $N$-mass uniform chain with mass $m$ and spring stiffness $k$ fixed at one end and free at the other, the exact modal frequencies are $\\omega_j = 2\\sqrt{k/m}\\sin\\!\\left(\\frac{(2j-1)\\pi}{2(2N+1)}\\right)$ [@hughes2000fem]. As $N$ grows, the top frequency approaches $2\\sqrt{k/m}$, pinning the explicit Central Difference ceiling at $\\Delta t_{\\text{CFL}} = \\sqrt{m/k}$.",
+        "For an $N$-mass uniform chain with mass $m$ and spring stiffness $k$ fixed at one end and free at the other, the exact modal frequencies are $\\omega_j = 2\\sqrt{k/m}\\sin\\!\\left(\\frac{(2j-1)\\pi}{2(2N+1)}\\right)$, approaching $2\\sqrt{k/m}$ as $N \\to \\infty$ [@hughes2000fem]. On general unstructured FEM meshes, computing the global $\\omega_{\\max}$ is expensive, so explicit codes invoke the **element-eigenvalue theorem** $\\omega_{\\max}^{\\text{global}} \\le \\max_e \\omega_{\\max}^e$ to compute safe $O(N)$ local CFL bounds.",
       formula: "\\omega_{\\max} = 2\\sqrt{\\frac{k}{m}}\\sin\\!\\left(\\frac{(2N-1)\\pi}{2(2N+1)}\\right) < 2\\sqrt{\\frac{k}{m}}",
       citations: ["hughes2000fem"]
     },
@@ -1932,7 +1932,7 @@ export const lab36IntegratorsContactSolvers: LabDefinition<Lab36Sim> = {
       title: "Symplectic vs Energy-Conserving Integrators on Nonlinear Systems",
       category: "theory",
       markdown:
-        "On linear elastodynamics, Newmark ($\\frac{1}{4}, \\frac{1}{2}$) conserves exact mechanical energy $E = \\frac{1}{2}\\mathbf{v}^T\\mathbf{M}\\mathbf{v} + \\frac{1}{2}\\mathbf{u}^T\\mathbf{K}\\mathbf{u}$ identically [@hughes2000fem]. On strongly nonlinear finite-strain hyperelasticity, plain trapezoidal Newmark can drift slowly over long times, motivating specialized **energy-momentum conserving** schemes (Simo-Tarnow) or generalized-alpha high-frequency dampers.",
+        "On linear elastodynamics, Newmark ($\\frac{1}{4}, \\frac{1}{2}$) conserves exact quadratic energy $E = \\frac{1}{2}\\mathbf{v}^T\\mathbf{M}\\mathbf{v} + \\frac{1}{2}\\mathbf{u}^T\\mathbf{K}\\mathbf{u}$ identically [@hughes2000fem]. Subtlety: on strongly nonlinear finite-strain hyperelasticity, plain trapezoidal Newmark can actually lose stability and blow up over long horizons, motivating specialized **energy-momentum conserving** schemes (Simo-Tarnow) or generalized-alpha high-frequency dampers.",
       formula: "E_n = \\tfrac{1}{2}\\mathbf{v}_n^T\\mathbf{M}\\mathbf{v}_n + \\tfrac{1}{2}\\mathbf{u}_n^T\\mathbf{K}\\mathbf{u}_n = E_0 \\quad \\forall n \\ge 0",
       citations: ["hughes2000fem"]
     },

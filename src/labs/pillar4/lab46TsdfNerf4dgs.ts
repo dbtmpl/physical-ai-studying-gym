@@ -314,7 +314,7 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
       id: "intro-1-problem",
       kicker: "3D Scene Representations",
       title: "Mapping Both Solid Mugs and Thin Cables in 3D",
-      body: "Imagine a kitchen robot reaching across a counter to pick up a ceramic mug sitting inches from a thin orange power cable. If the robot's spatial map erases the cable, its gripper snags the wire and yanks the appliance off the table. If the map takes half a second to query, real-time collision avoidance stalls. Choosing how to store 3D geometry in computer memory is therefore one of the core architectural choices in robotics.\n\nOn screen right now is our first spatial format: a 2D slice of a **voxel grid** (uniform square cells) fused from virtual depth camera rays labeled **Depth Cam**. The blue dashed circle marks the true solid mug cross-section, the thin orange bar marks the sub-decimeter cable, and the solid blue contour shows the surface our robot actually perceives. Over the next slides, we will examine how this discrete grid works, why it misses thin geometry, and how continuous neural rays and deformable splats close the gap.",
+      body: "Reach across a kitchen counter for a ceramic mug sitting beside a thin power cord, and missing the wire snags the whole appliance. A **3D scene representation** is the mathematical data structure that stores geometry and appearance so a robot can check collisions, render novel views, and track moving surfaces. Every format trades off spatial resolution $\\Delta x$ (whether thin objects survive), query speed (microsecond clearance vs. ray marching), and update cost when soft objects deform.\n\nOn screen right now is our first format: a 2D slice of a uniform **voxel grid** fused from depth camera rays emitted by **Depth Cam**. The blue dashed circle marks the true solid mug cross-section, the thin orange bar marks the sub-decimeter cable, and the solid blue contour shows the collision boundary the robot actually perceives. Next, we unpack the signed-distance fusion equation that turns raw depth rays into that blue contour.",
       callout: "Blue dashed outlines show true solid mug geometry; the thin orange bar marks the sub-decimeter cable that coarse maps risk erasing.",
       presetPatch: { tsdfRes: 36, nerfSamples: 32, peLevels: 4, beamStiffness: 1.0 },
       visibleLayers: ["tsdf"],
@@ -327,7 +327,7 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
       id: "intro-2-tsdf-zero",
       kicker: "Voxel Grids",
       title: "TSDF Signed-Distance Cells and Zero-Crossings",
-      body: "Slide 1 showed a discrete voxel map reconstructing both the mug and the cable. How does a robot build that map from noisy depth frames? It uses a **Truncated Signed Distance Function** (TSDF), which divides space into uniform cells and stores each cell's signed distance to the nearest object surface. Cells inside solid material receive negative values (shaded blue), while cells in open air receive positive values (shaded orange). Because empty air far from any surface does not help localize edges, distances are clipped or **truncated** to $[-1, 1]$ near the surface band, saving memory and filtering distant sensor outliers.\n\nWhenever one cell is negative and its immediate neighbor is positive, the true surface must cross zero somewhere along the edge between them. **Marching Squares** (or Marching Cubes in 3D) interpolates those **zero-crossings** into the crisp solid blue collision outline on screen. That makes collision queries nearly instantaneous, since a motion planner only looks up one cell to read clearance. Next, we see what breaks when those grid cells become too coarse.",
+      body: "Slide 1 showed a discrete voxel map reconstructing both the mug and the thin cable. Robots build that map incrementally from noisy depth frames using a **Truncated Signed Distance Function** (TSDF), which stores each cell's signed distance $D$ to the nearest surface (negative inside solid objects in blue, positive in open air in orange) clipped to $[-1, 1]$ near the surface band. Each new clipped depth residual $d$ with confidence weight $w$ updates the running average $D_{\\text{new}} = (W D_{\\text{old}} + w d)/(W + w)$ so sensor noise cancels out without carving through distant walls.\n\nWhenever one cell is negative and its neighbor is positive, the surface crosses zero along the edge between them. **Marching Squares** (or Marching Cubes in 3D) interpolates those **zero-crossings** into the solid blue collision contour on screen, enabling $O(1)$ clearance lookups for motion planners. Next, we see what fails when memory budgets force those grid cells to grow too coarse.",
       callout: "Solid blue Marching Squares contours connect every sign flip between negative interior voxels and positive free-air voxels.",
       presetPatch: { tsdfRes: 28, nerfSamples: 32, peLevels: 4, beamStiffness: 1.0 },
       visibleLayers: ["tsdf"],
@@ -353,7 +353,7 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
       id: "intro-4-nerf-rays",
       kicker: "Continuous Radiance",
       title: "NeRF Ray Quadrature and Surviving Transmittance",
-      body: "Slide 3 showed uniform voxel grids dropping thin wires whenever cell spacing $\\Delta x$ is too wide. To escape rigid grid cells altogether, a **Neural Radiance Field** (NeRF) stores the scene inside a continuous neural network that can be queried at any exact $(x, y)$ coordinate. To render one pixel along the purple viewing ray, the renderer evaluates fog density $\\sigma_i$ and color $\\mathbf{c}_i$ at $N$ sample points spaced $\\delta_i$ apart from near bound $t_{\\text{near}}$ to far bound $t_{\\text{far}}$.\n\nEach short segment blocks fraction $\\alpha_i = 1 - \\exp(-\\sigma_i \\delta_i)$ of the light passing through it. Meanwhile, **transmittance** $T_i$ tracks the fraction of light that survived every earlier segment before reaching sample $i$, just like stacking sheets of tinted glass. Multiplying $w_i = T_i \\alpha_i$ gives each dot's visual weight along the ray, drawn as dot radius on screen, and summing $w_i \\mathbf{c}_i$ produces the rendered pixel swatch in the top-right corner. Next, we discover a surprising neural artifact that still blurs thin wires unless we transform the input coordinates.",
+      body: "Slide 3 showed uniform voxel grids dropping thin wires whenever cell spacing $\\Delta x$ is too wide. To escape rigid grid cells altogether, a **Neural Radiance Field** (NeRF) stores the scene inside a continuous neural network queried at any exact $(x, y)$ coordinate. To render one pixel along the purple viewing ray, the renderer evaluates density $\\sigma_i$ and color $\\mathbf{c}_i$ at $N$ sample points spaced $\\delta_i$ apart from $t_{\\text{near}}$ to $t_{\\text{far}}$.\n\nEach short segment blocks fraction $\\alpha_i = 1 - \\exp(-\\sigma_i \\delta_i)$ of incoming light, while **transmittance** $T_i = \\exp(-\\sum_{j<i}\\sigma_j\\delta_j)$ tracks the fraction of light surviving every closer segment before reaching sample $i$. Multiplying $w_i = T_i \\alpha_i$ gives each sample's contribution weight (drawn as dot radius on screen), and summing $C = \\sum_{i=1}^N w_i \\mathbf{c}_i$ yields the rendered pixel swatch in the top-right corner. Next, we uncover a neural artifact that still blurs thin wires unless we transform the input coordinates.",
       callout: "Dot size along the purple ray shows contribution weight $w_i = T_i \\alpha_i$, and the top-right swatch displays the mixed pixel color.",
       presetPatch: { tsdfRes: 32, nerfSamples: 32, peLevels: 4, beamStiffness: 1.0 },
       visibleLayers: ["nerf"],
@@ -393,8 +393,8 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
     {
       id: "tsdf-loss-antenna",
       title: "Try Not to Lose the Antenna",
-      body: "We begin with the Truncated Signed Distance Function (TSDF) voxel grid from Slides 1 through 3. Virtual depth rays from the draggable **Depth Cam** fuse signed distances into uniform square cells, and Marching Squares draws the solid blue collision boundary wherever adjacent cells flip sign from negative interior to positive free air.\n\nRight now, the $32\\times 32$ grid resolves both the wide circular mug and the thin orange cable, so the HUD badge `Ant. Contours` reports nonzero segments along the wire. Reproduce the **Nyquist spatial-aliasing failure** on screen by coarsening the voxel grid until cell width exceeds the cable thickness and the wire disappears completely from the robot's collision contours. Feel free to drag **Depth Cam** too to see how camera viewpoint interacts with coarse sampling.",
-      tryPrompt: "Coarsen the TSDF voxel grid until Nyquist spatial aliasing causes the thin orange cable to disappear completely from the blue Marching Squares contours.",
+      body: "Slides 1 through 3 introduced Truncated Signed Distance Function (TSDF) voxel fusion and Marching Squares zero-crossing extraction. Right now, the $32\\times 32$ voxel grid resolves both the wide circular mug and the thin orange cable, so `Ant. Contours` reports nonzero collision segments along the wire.\n\nA hardware engineer wants to cut map memory and claims that lowering uniform grid resolution only makes object outlines chunkier without ever erasing a physical obstacle completely. Falsify that claim by finding a grid regime where the thin orange cable drops completely out of the extracted blue Marching Squares contours (`Ant. Contours = 0`), and optionally move **Depth Cam** to test whether viewpoint changes can rescue a sub-voxel wire.",
+      tryPrompt: "Falsify the 'merely chunkier' claim by finding a voxel-grid regime where the thin orange cable vanishes completely from the extracted blue collision contours.",
       presetPatch: { tsdfRes: 32, nerfSamples: 32, peLevels: 4, beamStiffness: 1.0 },
       visibleControls: ["tsdfRes"],
       visibleLayers: ["tsdf"],
@@ -406,8 +406,8 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.15, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Push the uniform TSDF grid into the Nyquist aliasing regime where the thin orange cable drops completely out of the extracted collision contours (`Ant. Contours = 0`).",
-        hint: "Reduce the TSDF Grid Resolution slider until each grid cell becomes wider than the orange wire.",
+        prompt: "Reach the Nyquist spatial-aliasing regime where `Ant. Contours` drops to zero while the physical cable remains in the scene.",
+        hint: "How does cell spacing $\\Delta x$ compare to the orange cable's thickness as grid density drops, and what happens to Marching Squares when all four corners of a cell stay positive?",
         check: (sim, params) => Number(params.tsdfRes ?? 32) <= 16 && getTsdf(sim, params).antennaSegments === 0,
         progressText: (sim, params) => {
           const t = getTsdf(sim, params);
@@ -416,7 +416,7 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
       },
       takeaway: "Uniform voxel grids suffer Nyquist spatial aliasing: physical features thinner than the cell spacing vanish from collision contours.",
       whyExplanation:
-        "You just triggered spatial aliasing in a discrete signed-distance fusion grid. Once grid spacing $\\Delta x$ grew wider than the cable cross-section, no cell center landed cleanly inside the wire to record a negative distance, leaving zero sign flips for Marching Squares even though the physical wire never moved.",
+        "You just refuted the 'merely chunkier' claim via Nyquist spatial aliasing. Once voxel spacing $\\Delta x$ exceeded the cable cross-section, no cell center landed inside the wire to record a negative signed distance, leaving zero sign flips for Marching Squares even though the physical wire never moved. The engineering tradeoff is cubic memory growth ($2^3 = 8\\times$ per halving of $\\Delta x$ in 3D), which is why production stacks use sparse octrees or voxel hashing instead of dense uniform grids.",
       formalization: {
         label: "Formalize: Weighted TSDF Voxel Fusion",
         formula: "D_{\\text{new}} = \\frac{W D_{\\text{old}} + w d}{W + w}, \\qquad W_{\\text{new}} = W + w",
@@ -432,8 +432,8 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
           id: "bridge-tsdf-to-nerf",
           kicker: "Concept Bridge",
           title: "Trading Discrete Grids for Continuous Ray Quadrature",
-          body: "Step 1 proved that coarse uniform voxels erase sub-voxel cables completely. Now we switch to a **Neural Radiance Field** (NeRF), which discards fixed grid cells and queries a continuous coordinate network for fog density $\\sigma(\\mathbf{p})$ and color at $N$ quadrature points along each purple camera ray. Watch the Inspector chart below: purple transmittance $T_i$ decays monotonically as light is absorbed, while orange weight $w_i = T_i \\alpha_i$ spikes wherever the ray strikes solid material.\n\nKeep two distinct controls clearly separated in your mind. The ray sample count $N$ controls how finely we integrate along the line, whereas the **Fourier Positional Encoding** band count $L$ controls the network's spatial frequency bandwidth ($2 + 4L$ inputs). Without enough sinusoidal bands, coordinate-MLP spectral bias leaves the wire smeared out into faint orange haze no matter how densely you sample the ray.",
-          callout: "Even dense ray sampling stays blurry without positional encoding; adding Fourier octave bands unlocks sharp sub-voxel boundaries.",
+          body: "Step 1 proved that coarse uniform voxels erase sub-voxel cables completely. Now we switch to a **Neural Radiance Field** (NeRF), which discards fixed grid cells and queries a continuous coordinate network for density $\\sigma(\\mathbf{p})$ and color at $N$ quadrature points along each purple viewing ray. Watch the Inspector chart: purple transmittance $T_i$ decays monotonically as light is absorbed, while orange weight $w_i = T_i \\alpha_i$ peaks wherever the ray strikes solid material.\n\nTwo distinct parameters govern what you see: ray sample count $N$ sets numerical integration spacing $\\delta_i$ along the line, while **Fourier Positional Encoding** band count $L$ sets the network's input feature space ($2 + 4L$ sinusoidal coordinates). Next, you will put a common debugging hunch about blurry neural renders to the test.",
+          callout: "Watch how purple transmittance $T_i$ and orange ray weight $w_i = T_i \\alpha_i$ respond to integration density $N$ versus encoding bandwidth $L$.",
           presetPatch: { tsdfRes: 32, nerfSamples: 16, peLevels: 0, beamStiffness: 1.0 },
           visibleLayers: ["nerf"],
           canvasStage: "nerf-only",
@@ -443,8 +443,8 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
           camera: { scale: 1.15, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "On screen now, the continuous ray cuts straight through the thin orange cable, yet the unencoded coordinate network ($L = 0$) smears its density across a wide, faint haze. Before changing the encoding, try increasing only the ray sample count $N$ and notice why finer numerical integration along the line cannot sharpen a blurry underlying neural field.\n\nNext, overcome coordinate-MLP **spectral bias** by expanding the sinusoidal positional encoding until the continuous radiance field resolves the thin cable cleanly, concentrating the orange ray weights $w_i$ onto the wire and sharpening the top-right rendered pixel swatch. Drag **Ray Origin** and **Ray Aim** across both the disk and wire to inspect how transmittance $T_i$ drops sharply at each boundary.",
-      tryPrompt: "First test whether adding more ray samples alone removes the haze, then defeat MLP spectral bias with high-frequency positional encoding so the ray cleanly resolves the thin cable.",
+      body: "On screen right now, the continuous purple ray passes straight across the thin orange cable, yet the unencoded coordinate network ($L = 0$, $N = 16$) smears the wire into a wide, faint haze with a tiny peak ray weight.\n\nA graphics engineer inspects this blurry render and claims it is merely a ray-marching integration artifact that will sharpen cleanly once you pack enough quadrature samples $N$ along the ray. Test that claim directly on the live ray, then discover what actually sharpens the continuous radiance field so ray weight $w_i$ concentrates crisply onto the sub-voxel cable.",
+      tryPrompt: "Test whether finer ray integration alone removes the haze, then find a NeRF configuration that sharply resolves the sub-voxel cable boundary.",
       presetPatch: { tsdfRes: 32, nerfSamples: 16, peLevels: 0, beamStiffness: 1.0 },
       visibleControls: ["peLevels", "nerfSamples"],
       visibleLayers: ["nerf"],
@@ -456,8 +456,8 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.15, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Eliminate coordinate-MLP spectral bias so the continuous NeRF ray sharply resolves the sub-voxel cable boundary with high-frequency sinusoidal features.",
-        hint: "Increase the Fourier PE Bands (L) control into the high-frequency regime rather than relying only on NeRF Ray Samples (N).",
+        prompt: "Overcome the blurry $L = 0$ neural field so the continuous NeRF ray sharply resolves the thin cable boundary.",
+        hint: "If an unencoded coordinate MLP itself represents only a smooth blurred density due to spectral bias, what input transformation raises its spatial frequency ceiling?",
         check: (_sim, params) => Number(params.peLevels ?? 0) >= 4,
         progressText: (sim, params) => {
           const n = integrateNerfRay({
@@ -474,16 +474,16 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
         options: [
           "The cable snaps into sharp focus because denser ray quadrature automatically removes neural spectral bias.",
           "The density field stays blurry because denser samples only integrate the same smooth MLP output more finely; higher Fourier PE bands $L$ are needed for sharp boundaries.",
-          "Increasing $N$ switches the renderer over to Marching Squares voxel extraction.",
-          "Increasing $N$ causes transmittance $T_i$ to become negative along the ray."
+          "Peak ray weight $w_i$ doubles at every step because segment length $\\delta_i$ grows larger.",
+          "Transmittance $T_i$ turns negative once $N$ exceeds the voxel count of the scene."
         ],
         correctIndex: 1,
-        hint: "Separate numerical integration accuracy along the ray ($N$) from the network's spatial frequency bandwidth ($L$).",
+        hint: "Does refining the Riemann sum spacing $\\delta_i$ change the spatial frequency bandwidth of the underlying MLP function $\\sigma_\\theta(\\mathbf{p})$?",
         explanation: "Ray quadrature accuracy ($N$) and network representational bandwidth ($L$) solve different problems. Without high-frequency sinusoidal features $\\gamma_L(\\mathbf{p})$, the MLP itself represents only a smooth blurred density, so integrating that blur more finely cannot create a crisp edge."
       },
       takeaway: "Continuous rays eliminate discrete voxel dropouts, but Fourier positional encoding is essential to defeat coordinate-MLP spectral bias.",
       whyExplanation:
-        "You just separated quadrature resolution from neural spectral bandwidth in volumetric rendering. Mapping coordinates through multi-octave sine and cosine bands lifted the MLP's spatial frequency ceiling so the thin cable formed a crisp density spike, whereas adding ray samples alone only re-integrated a blurry field.",
+        "You just refuted the quadrature-only hunch by separating line integration ($N$) from neural spectral bandwidth ($L$). Mapping coordinates through multi-octave sine and cosine bands lifted the MLP's spatial frequency ceiling so the thin cable formed a crisp density spike, whereas adding ray samples at $L = 0$ merely integrated the same smooth blur more accurately. The tradeoff is that high $L$ paired with too few samples $N$ can step right over razor-thin spikes, while large $N$ multiplies per-pixel MLP cost linearly.",
       formalization: {
         label: "Formalize: NeRF Volume Quadrature & Fourier PE",
         formula: "C = \\sum_{i=1}^N T_i\\!\\left(1 - e^{-\\sigma_i \\delta_i}\\right)\\mathbf{c}_i, \\qquad T_i = \\exp\\!\\left(-\\sum_{j=1}^{i-1}\\sigma_j\\delta_j\\right)",
@@ -499,8 +499,8 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
           id: "bridge-nerf-to-4dgs",
           kicker: "Concept Bridge",
           title: "Making Visual Representations Move With Soft Bodies",
-          body: "Steps 1 and 2 evaluated TSDF grids and NeRFs on completely rigid, frozen scenes. When a robotic hand bends a rubber cable or presses a soft sponge, re-integrating a dense voxel grid or retraining a radiance field takes far too long for closed-loop control. We now switch to **PhysTwin 4D Gaussian Splatting** (4DGS), which binds explicit Gaussian ellipsoids directly to a live spring-mass triangle mesh.\n\nEvery time the soft beam flexes, each triangle compares its current deformed edge vectors ($D_s$) against its rest-state edge vectors ($D_m$) to get the local **deformation gradient** $F_t = D_s D_m^{-1}$. Pushing each rest ellipsoid covariance $\\Sigma_0$ through $\\Sigma_t = F_t \\Sigma_0 F_t^\\top$ warps visual appearance instantaneously in lockstep with elastic physics while guaranteeing valid positive-definite (SPD) ellipses.",
-          callout: "Pull the soft beam tip off center to watch every attached ellipsoid stretch smoothly with zero neural retraining.",
+          body: "Steps 1 and 2 evaluated TSDF grids and NeRFs on completely rigid, frozen scenes. When a robotic hand bends a rubber cable or presses a soft sponge, re-integrating a dense voxel grid or retraining a radiance field takes far too long for closed-loop control. We now switch to **PhysTwin 4D Gaussian Splatting** (4DGS), which binds explicit Gaussian ellipsoids directly to a live spring-mass triangle mesh.\n\nEvery time the soft beam flexes, each triangle compares its current deformed edge vectors ($D_s$) against its rest-state edge vectors ($D_m$) to get the local **deformation gradient** $F_t = D_s D_m^{-1}$. Pushing each rest ellipsoid covariance $\\Sigma_0$ through $\\Sigma_t = F_t \\Sigma_0 F_t^\\top$ warps visual appearance instantaneously in lockstep with elastic physics. Next, you will stress-test that congruence transform under a large elastic bend.",
+          callout: "Local mesh deformation gradients $F_t = D_s D_m^{-1}$ warp every attached Gaussian ellipsoid live with zero neural retraining.",
           presetPatch: { tsdfRes: 32, nerfSamples: 32, peLevels: 4, beamStiffness: 0.7 },
           visibleLayers: ["4dgs"],
           canvasStage: "4dgs-only",
@@ -510,8 +510,8 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
           camera: { scale: 1.15, nx: 0.52, ny: 0.50 }
         }
       ],
-      body: "On screen right now, colored Gaussian splats sit pinned inside a horizontal elastic beam modeled by a spring-mass mesh. Because the beam is nearly straight and fairly stiff, peak stretch ratio (`4DGS Max F`) stays close to $1.00\\times$ and every ellipsoid remains nearly circular.\n\nTest how continuum mechanics drives visual rendering in real time: make the beam compliant enough to bend strongly, then deflect the draggable **Beam Tip** handle to create a large elastic deformation whose peak stretch exceeds $1.15\\times$. Watch the splats elongate and rotate seamlessly along the curved beam while the HUD and Inspector verify that every pushed-forward covariance $\\Sigma_t = F_t \\Sigma_0 F_t^\\top$ stays strictly symmetric positive-definite (SPD).",
-      tryPrompt: "Make the beam more compliant and pull **Beam Tip** into a large elastic bend so peak deformation stretch exceeds $1.15\\times$ while every splat covariance stays valid SPD.",
+      body: "On screen right now, colored Gaussian splats sit pinned inside a horizontal elastic beam modeled by a spring-mass mesh. Because the beam is nearly straight, peak local stretch (`4DGS Max F`) sits near $1.00\\times$ and every ellipsoid remains nearly circular.\n\nA skeptic argues that pushing Gaussian covariances through a large non-rigid bend (exceeding $1.15\\times$ local stretch) will shear or flatten $\\Sigma_t = F_t \\Sigma_0 F_t^\\top$ into invalid non-positive-definite ellipses unless the splats are re-optimized from scratch. Test that claim by driving the beam past $1.15\\times$ local stretch and checking whether every pushed-forward covariance stays strictly SPD.",
+      tryPrompt: "Test the skeptic's claim by driving the elastic 4DGS beam past $1.15\\times$ local stretch and checking whether every deformed covariance $\\Sigma_t$ stays strictly SPD.",
       presetPatch: { tsdfRes: 32, nerfSamples: 32, peLevels: 4, beamStiffness: 1.0 },
       visibleControls: ["beamStiffness"],
       visibleLayers: ["4dgs"],
@@ -523,15 +523,15 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.15, nx: 0.52, ny: 0.50 },
       goal: {
-        prompt: "Deform the soft 4DGS beam far enough that peak local stretch exceeds $1.15\\times$ while verifying that every transformed splat covariance $\\Sigma_t$ remains strictly positive-definite (SPD).",
-        hint: "Reduce the 4DGS Spring Stiffness slider so the beam flexes easily, then drag the Beam Tip handle strongly upward or downward.",
+        prompt: "Achieve a large elastic deformation (`4DGS Max F >= 1.15x`) while verifying that every transformed splat covariance $\\Sigma_t$ stays strictly positive-definite (SPD).",
+        hint: "What beam compliance and tip deflection produce local stretch $F_t = D_s D_m^{-1}$ above $1.15\\times$, and what property of $F_t$ keeps $\\mathbf{x}^\\top (F_t \\Sigma_0 F_t^\\top) \\mathbf{x} > 0$?",
         check: (sim) => sim.beam.maxStretchRatio >= 1.15 && sim.beam.allCovSpd,
         progressText: (sim) =>
           `Max F=${sim.beam.maxStretchRatio.toFixed(2)}× / 1.15× · Σₜ ${sim.beam.allCovSpd ? "SPD ✓" : "ERR"}`
       },
       takeaway: "Pushing Gaussian covariances through local mesh deformation gradients keeps splats smooth, anisotropic, and strictly positive-definite.",
       whyExplanation:
-        "You just demonstrated congruence covariance pushforward in a physics-coupled 4D Gaussian representation. Computing $F_t = D_s D_m^{-1}$ on every mesh cell warped each ellipsoid directly from continuum deformation without re-optimizing neural weights, and because $\\det F_t \\neq 0$, $\\Sigma_t = F_t \\Sigma_0 F_t^\\top$ stayed mathematically valid throughout the large bend.",
+        "You just refuted the skeptic's claim via Sylvester's congruence theorem. Because every nonzero vector $\\mathbf{x}$ maps to a nonzero vector $F_t^\\top \\mathbf{x}$ whenever $\\det F_t \\neq 0$, starting from $\\Sigma_0 \\succ 0$ guarantees $\\Sigma_t = F_t \\Sigma_0 F_t^\\top \\succ 0$ instantaneously without neural retraining. The practical caveat is extreme compression or element inversion ($\\det F_t \\le 0$), where production 4DGS simulators must clamp minimum singular values or add barrier energies to prevent degenerate flat splats.",
       formalization: {
         label: "Formalize: PhysTwin 4DGS Covariance Pushforward",
         formula: "F_t = D_s D_m^{-1}, \\qquad \\Sigma_t = F_t\\,\\Sigma_0\\,F_t^\\top \\succ 0",
@@ -547,7 +547,7 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
           id: "bridge-4dgs-to-synthesis",
           kicker: "Concept Bridge",
           title: "Why Production Robot Stacks Combine Multiple Scene Maps",
-          body: "Steps 1 through 3 revealed a fundamental engineering truth: no single 3D representation dominates every requirement of embodied manipulation. Uniform **TSDF** grids deliver microsecond signed-distance clearance lookups for collision checking, yet lose thin wires if cells grow too coarse. Fourier-encoded **NeRFs** resolve sub-voxel visual geometry continuously without grid dropouts, yet marching rays for every pixel is expensive at control frequencies.\n\nMeanwhile, **PhysTwin 4DGS** tracks live deformable geometry in real time through local deformation gradients $F_t$, yet splat clouds do not natively provide an analytical signed distance field for every point in free space. Viewing all three panels side by side lets you compare their tradeoffs directly and see why modern robotics stacks pair them.",
+          body: "Steps 1 through 3 revealed a fundamental architectural tradeoff: no single 3D representation dominates every requirement of embodied manipulation. Uniform **TSDF** grids answer explicit signed-distance clearance queries in microseconds, yet suffer Nyquist dropout on thin wires when coarse and $O(N^3)$ memory in 3D. Fourier-encoded **NeRFs** resolve continuous sub-voxel geometry without grid cells, yet require expensive per-pixel ray marching.\n\nMeanwhile, **PhysTwin 4DGS** tracks live deformable objects in real time via mesh deformation gradients $F_t$, yet Lagrangian splat clouds are built for rasterization rather than direct free-space distance queries. Seeing all three representations side by side lets you weigh how real robotics pipelines combine them.",
           callout: "Compare explicit voxel collision bounds (left), continuous Fourier-encoded rays (center), and live deforming splats (right).",
           presetPatch: { tsdfRes: 48, nerfSamples: 48, peLevels: 6, beamStiffness: 1.0 },
           visibleLayers: ["tsdf", "nerf", "4dgs"],
@@ -558,7 +558,7 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "All three spatial representations now run side by side in one synchronized arena. On the left, a fine $48\\times 48$ **TSDF** grid gives explicit signed distances to every surface, answering planner clearance queries in microseconds at the cost of cubic $O(N^3)$ memory in 3D. In the center, a high-frequency **NeRF** resolves fine continuous appearance along rays without discrete voxel cells, trading away fast dynamic updates and direct distance queries.\n\nOn the right, **4DGS** couples explicit ellipsoids to an elastic mesh via $F_t$, deforming live under contact forces without retraining. Interact with **Depth Cam**, **Ray Origin**, **Ray Aim**, and **Beam Tip** across all three panels to compare how each format responds, then complete the synthesis check below to choose the right pairing for a real manipulation stack.",
+      body: "All three spatial representations now run side by side in one synchronized arena: a fine $48\\times 48$ **TSDF** grid on the left, a high-frequency $L = 6$ **NeRF** ray in the center, and a physics-coupled **4DGS** beam on the right.\n\nProbe **Depth Cam**, **Ray Origin**, **Ray Aim**, and **Beam Tip** across the three panels to compare query structure, continuous sharpness, and real-time elasticity directly, then evaluate the architecture design question below.",
       tryPrompt: "Explore all three representations together by dragging **Depth Cam**, **Ray Aim**, and **Beam Tip**, then answer the architecture synthesis check.",
       presetPatch: { tsdfRes: 48, nerfSamples: 48, peLevels: 6, beamStiffness: 1.0 },
       visibleControls: ["tsdfRes", "peLevels", "beamStiffness"],
@@ -573,18 +573,18 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
       microCheck: {
         question: "A manipulation robot must track a bending rubber cable in real time during contact AND query obstacle clearance distances in microseconds for arm collision avoidance. Why pair 4DGS with TSDF instead of using a standard NeRF alone?",
         options: [
-          "TSDF answers explicit signed-distance collision queries directly and 4DGS deforms instantaneously via $F_t$ without retraining, whereas NeRF requires expensive ray marching and does not natively deform or output metric SDF clearance.",
-          "TSDF can only model thin wires and cannot represent solid rigid objects like mugs.",
-          "4DGS works only when Fourier positional encoding is turned off ($L = 0$) so $\\Sigma_t$ stays positive-definite.",
-          "NeRF stores exact finite-element elastic stiffness at every voxel but lacks color channels."
+          "TSDF answers $O(1)$ explicit signed-distance collision queries directly and 4DGS deforms instantaneously via $F_t$ without retraining, whereas NeRF requires costly ray marching and neither natively deforms nor outputs metric SDF clearance.",
+          "Standard NeRF cannot represent thin sub-voxel cables even with multi-octave Fourier positional encoding ($L \\ge 4$).",
+          "4DGS outputs exact Euclidean signed distances at every free-space voxel, while TSDF only renders RGB color swatches.",
+          "TSDF eliminates cubic $O(N^3)$ memory scaling in 3D, whereas NeRF memory grows cubically with scene volume."
         ],
         correctIndex: 0,
-        hint: "Match each engineering requirement (fast distance query vs. live elastic motion) to the representation built for it.",
-        explanation: "TSDF excels at fast geometric clearance queries, Fourier-encoded NeRF excels at sharp continuous static view synthesis, and physics-coupled 4DGS excels at real-time deformable visual tracking through $\\Sigma_t = F_t \\Sigma_0 F_t^\\top$."
+        hint: "Which representation natively answers fast metric clearance queries in free space, and which updates appearance in microseconds when a mesh deforms?",
+        explanation: "TSDF excels at fast $O(1)$ geometric clearance lookups, Fourier-encoded NeRF excels at sharp continuous static view synthesis (at high ray-marching cost), and physics-coupled 4DGS excels at real-time deformable visual tracking through $\\Sigma_t = F_t \\Sigma_0 F_t^\\top$."
       },
       takeaway: "Modern robotic world models pair TSDF collision fields, continuous radiance priors, and physics-coupled 4DGS rather than relying on one map.",
       whyExplanation:
-        "Comparing all three representations side by side clarified the real engineering tradeoffs behind hybrid robotics perception stacks. Each format optimizes a different axis: direct metric collision distance (TSDF), continuous high-frequency static appearance (NeRF), or instant physics-driven deformability (4DGS).",
+        "Comparing all three representations side by side highlights why production manipulation stacks stay hybrid. No single format wins on all three axes simultaneously: explicit TSDF/ESDF grids deliver microsecond clearance lookups, Fourier-encoded NeRFs give compact continuous static priors, and Lagrangian 4DGS tracks live elastic deformation at rasterization speeds.",
       formalization: {
         label: "Formalize: Scene Representation Tradeoffs",
         formula: "\\text{TSDF: } D(\\mathbf{x}) \\text{ grid} \\quad|\\quad \\text{NeRF: } \\gamma_L(\\mathbf{p}) \\text{ quadrature} \\quad|\\quad \\text{4DGS: } \\Sigma_t = F_t\\Sigma_0 F_t^\\top",
@@ -597,19 +597,19 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
     {
       id: "lab46-q1",
       kicker: "Concept Check",
-      title: "Nyquist Aliasing in TSDF Voxel Grids",
+      title: "Nyquist Dropout and Cubic 3D Memory Scaling",
       question:
-        "A household robot coarsens its TSDF voxel map from $48\\times 48$ down to $16\\times 16$ to save memory. Why does the thin orange cable disappear completely from the extracted Marching Squares contours while the wide mug remains visible?",
+        "A room-scale dense 3D TSDF uses $5\\text{ cm}$ voxels and misses a $2\\text{ cm}$ power cable completely. A teammate proposes shrinking voxel width $\\Delta x$ by $4\\times$ (to $1.25\\text{ cm}$) across the entire room, claiming memory will only quadruple ($4\\times$). What is wrong with their estimate, and why did the $5\\text{ cm}$ grid drop the cable?",
       options: [
-        "Truncated SDF grids discard all positive free-air cells outside rigid disks.",
-        "Any feature thinner than the voxel cell spacing $\\Delta x$ slips between sample centers without flipping a cell negative, leaving zero sign-crossing contours.",
-        "Marching Squares only extracts surfaces whose RGB color channel is blue.",
-        "Fourier positional encoding deletes thin objects whenever voxel resolution decreases."
+        "Memory grows $4\\times$ as claimed, and the cable vanished only because TSDF truncation deletes orange objects.",
+        "Shrinking $\\Delta x$ by $4\\times$ across all three axes multiplies dense 3D memory by $4^3 = 64\\times$; the $5\\text{ cm}$ grid dropped the $2\\text{ cm}$ wire because features narrower than $\\Delta x$ fall between voxel centers without flipping any cell negative.",
+        "Shrinking $\\Delta x$ by $4\\times$ multiplies 3D memory by $4^2 = 16\\times$, and the cable vanished because Marching Cubes only runs on odd resolutions.",
+        "Dense TSDF memory is independent of $\\Delta x$ because truncation caps distances to $[-1, 1]$."
       ],
       correctIndex: 1,
-      hint: "Compare the physical diameter of the cable against the distance $\\Delta x$ between adjacent voxel centers.",
+      hint: "How many voxels fill a 3D cube when you divide each of its three side lengths by $4$, and when does Marching Cubes emit a zero-crossing?",
       explanation:
-        "Uniform voxel grids are bounded by Nyquist spatial sampling: features smaller than cell width $\\Delta x$ fail to trigger interior negative voxels, so Marching Squares finds zero surface crossings even though the real cable is still present.",
+        "A uniform 3D grid scales as $O((L/\\Delta x)^3)$, so cutting $\\Delta x$ by $4\\times$ multiplies voxel count by $4^3 = 64\\times$. Meanwhile, any feature thinner than $\\Delta x$ can sit entirely between sample centers so every corner stays positive and Marching Squares/Cubes emits zero contour segments.",
       presetPatch: { tsdfRes: 16, nerfSamples: 32, peLevels: 4, beamStiffness: 1.0 },
       visibleLayers: ["tsdf"],
       canvasStage: "tsdf-only",
@@ -618,19 +618,19 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
     {
       id: "lab46-q2",
       kicker: "Concept Check",
-      title: "Role of Transmittance Along a NeRF Ray",
+      title: "Occlusion via Surviving Transmittance Along a NeRF Ray",
       question:
-        "In NeRF volumetric quadrature $C = \\sum_{i=1}^N T_i (1 - e^{-\\sigma_i \\delta_i}) \\mathbf{c}_i$, what physical quantity does the factor $T_i = \\exp(-\\sum_{j < i} \\sigma_j \\delta_j)$ represent?",
+        "Along a NeRF ray, sample 5 hits an opaque blue mug with optical depth $\\sigma_5 \\delta_5 = 10$ (so $\\alpha_5 = 1 - e^{-10} \\approx 0.99995$), and sample 8 sits behind the mug inside an orange cable with equally high optical depth $\\sigma_8 \\delta_8 = 10$. Why does sample 8 contribute almost zero orange color to the rendered pixel?",
       options: [
-        "The elastic spring stiffness resisting deflection of the thin cable.",
-        "The discrete voxel cell spacing $\\Delta x$ along the viewing ray.",
-        "The fraction of light traveling from the camera to sample $i$ that survives without being absorbed by closer density $\\sigma_j$.",
-        "The number of sinusoidal frequency octaves $L$ fed into the MLP."
+        "Because sample 8 has a smaller local opacity $\\alpha_8$ than sample 5.",
+        "Because Fourier positional encoding $L$ zeroes out densities beyond the first surface along a ray.",
+        "Because accumulated transmittance $T_8 = \\exp(-\\sum_{j<8} \\sigma_j \\delta_j) \\le e^{-10} \\approx 4.5\\times 10^{-5}$ suppresses weight $w_8 = T_8 \\alpha_8$ regardless of how large $\\alpha_8$ is.",
+        "Because NeRF quadrature averages all sample colors with equal weight $1/N$, diluting sample 8."
       ],
       correctIndex: 2,
-      hint: "Trace what happens to $T_i$ after the ray passes through an opaque surface with very large density $\\sigma_j$.",
+      hint: "Once the ray accumulates $\\sigma_5 \\delta_5 = 10$ at sample 5, how small is surviving transmittance $T_8 = \\exp(-\\sum_{j < 8} \\sigma_j \\delta_j)$ when it multiplies $\\alpha_8$?",
       explanation:
-        "Transmittance $T_i$ starts at $1$ at the camera and decays monotonically as accumulated foreground optical depth $\\sum_{j<i} \\sigma_j \\delta_j$ blocks light from reaching farther samples behind opaque objects.",
+        "Even though sample 8 has $\\alpha_8 \\approx 1$, transmittance $T_i$ decays exponentially with all foreground optical depth. Passing through the opaque mug collapses $T_8 \\le e^{-10} \\approx 4.5\\times 10^{-5}$, ensuring occluded objects behind opaque surfaces do not bleed through.",
       presetPatch: { tsdfRes: 32, nerfSamples: 32, peLevels: 4, beamStiffness: 1.0 },
       visibleLayers: ["nerf"],
       canvasStage: "nerf-only",
@@ -639,19 +639,19 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
     {
       id: "lab46-q3",
       kicker: "Concept Check",
-      title: "Preserving Valid Ellipsoids in Dynamic 4DGS",
+      title: "When 4DGS Covariance Pushforward Fails",
       question:
-        "In PhysTwin 4DGS, each mesh triangle deforms attached Gaussian covariances via $\\Sigma_t = F_t \\Sigma_0 F_t^\\top$. What mathematical condition guarantees every deformed ellipsoid remains strictly positive-definite (valid non-degenerate geometry)?",
+        "A researcher claims that PhysTwin's congruence transform $\\Sigma_t = F_t \\Sigma_0 F_t^\\top$ guarantees every deformed splat stays strictly positive-definite ($\\Sigma_t \\succ 0$) for *any* arbitrary mesh vertex positions, even if a violent impact squashes a triangle completely flat ($\\det F_t = 0$). What is the flaw in their claim?",
       options: [
-        "Setting spring stiffness to zero so the deformation gradient $F_t$ equals the zero matrix.",
-        "Restricting the soft object to pure rigid-body rotation with zero stretching allowed.",
-        "Setting Fourier positional encoding bands to $L = 0$ on the triangle vertices.",
-        "Starting with a positive-definite rest covariance $\\Sigma_0 \\succ 0$ and keeping the local deformation gradient invertible ($\\det F_t \\neq 0$)."
+        "Congruence only preserves SPD under pure rigid rotations and always breaks under elastic stretching.",
+        "When $\\det F_t = 0$, the covariance becomes negative-definite with all negative eigenvalues.",
+        "Congruence fails unless Fourier positional encoding is turned off ($L = 0$).",
+        "Strict SPD requires both $\\Sigma_0 \\succ 0$ and invertible $F_t$ ($\\det F_t \\neq 0$); if $\\det F_t = 0$, a nonzero vector $\\mathbf{x}$ with $F_t^\\top \\mathbf{x} = \\mathbf{0}$ yields $\\mathbf{x}^\\top \\Sigma_t \\mathbf{x} = 0$, collapsing the ellipsoid flat."
       ],
       correctIndex: 3,
-      hint: "Evaluate the quadratic form $\\mathbf{x}^\\top (F_t \\Sigma_0 F_t^\\top) \\mathbf{x} = (F_t^\\top \\mathbf{x})^\\top \\Sigma_0 (F_t^\\top \\mathbf{x})$ for any nonzero vector $\\mathbf{x}$.",
+      hint: "What happens to the quadratic form $\\mathbf{x}^\\top (F_t \\Sigma_0 F_t^\\top) \\mathbf{x} = (F_t^\\top \\mathbf{x})^\\top \\Sigma_0 (F_t^\\top \\mathbf{x})$ if $F_t^\\top$ has a nonzero nullspace vector $\\mathbf{x}$?",
       explanation:
-        "When $\\det F_t \\neq 0$, any nonzero vector $\\mathbf{x}$ maps to a nonzero vector $F_t^\\top \\mathbf{x}$, so $\\Sigma_0 \\succ 0$ automatically guarantees $\\mathbf{x}^\\top \\Sigma_t \\mathbf{x} > 0$ under stretching, shearing, and rotation.",
+        "By Sylvester's law of inertia, $F_t \\Sigma_0 F_t^\\top$ is strictly positive-definite if and only if $\\Sigma_0 \\succ 0$ and $F_t$ has full rank ($\\det F_t \\neq 0$). A flat or inverted triangle makes $F_t$ singular, collapsing one ellipsoid axis to zero and breaking rasterization gradients unless singular values are clamped.",
       presetPatch: { tsdfRes: 32, nerfSamples: 32, peLevels: 4, beamStiffness: 0.5 },
       visibleLayers: ["4dgs"],
       canvasStage: "4dgs-only",
@@ -660,19 +660,19 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
     {
       id: "lab46-q4",
       kicker: "Concept Check",
-      title: "Why High-Frequency PE Beats Finer Sampling Alone",
+      title: "Balancing High Fourier PE Bandwidth L Against Ray Samples N",
       question:
-        "A robotics team trains an unencoded NeRF ($L = 0$) on a workbench scene and notices thin cables look smeared into soft haze. Which change directly fixes the MLP's low-frequency spectral bias?",
+        "A team raises Fourier positional encoding to $L = 6$ to sharpen a thin robotic wire, then cuts ray samples down to $N = 6$ to run faster. Suddenly the thin wire flickers in and out as the camera moves. Why did high $L$ alone fail to keep the wire visible?",
       options: [
-        "Adding multi-octave Fourier positional encoding bands ($L \\ge 4$) so the MLP receives high-frequency sinusoidal coordinate features.",
-        "Leaving $L = 0$ unchanged while coarsening a separate TSDF grid to $16\\times 16$.",
-        "Cutting ray quadrature samples $N$ in half so each step $\\delta_i$ is wider.",
-        "Decreasing spring stiffness on a 4DGS beam mesh."
+        "High $L$ creates a razor-thin continuous density spike $\\sigma(\\mathbf{p})$, so coarse quadrature spacing $\\delta_i = (t_{\\text{far}} - t_{\\text{near}})/N$ at $N = 6$ steps straight over the wire between sample points.",
+        "Raising $L$ to $6$ reintroduces low-frequency MLP spectral bias and erases sharp boundaries.",
+        "Cutting $N$ to $6$ turns the NeRF into a $6\\times 6$ TSDF voxel grid.",
+        "Fourier positional encoding only works when $N = 2 + 4L$ exactly."
       ],
       correctIndex: 0,
-      hint: "Ask what gives a coordinate MLP the representational bandwidth to change density abruptly over a few centimeters.",
+      hint: "How does the physical thickness of a sharp high-$L$ density spike compare against the step spacing $\\delta_i$ between consecutive ray samples when $N = 6$?",
       explanation:
-        "Standard ReLU MLPs exhibit low-frequency spectral bias on raw Euclidean inputs. Mapping coordinates through $\\sin(2^k \\pi x)$ and $\\cos(2^k \\pi x)$ bands lets the network represent sharp sub-voxel density transitions cleanly.",
+        "Network bandwidth ($L$) and line quadrature ($N$) must work together. High $L$ allows $\\sigma(\\mathbf{p})$ to form a crisp, narrow spike at the wire, but if sample spacing $\\delta_i$ is wider than that spike, rays intermittently step completely past it without hitting nonzero density.",
       presetPatch: { tsdfRes: 32, nerfSamples: 32, peLevels: 6, beamStiffness: 1.0 },
       visibleLayers: ["nerf"],
       canvasStage: "nerf-only",
@@ -681,19 +681,19 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
     {
       id: "lab46-q5",
       kicker: "Concept Check",
-      title: "Matching Scene Representations to Robotics Tasks",
+      title: "Why Fast 4DGS Rasterization Cannot Replace TSDF Clearance Fields",
       question:
-        "Which architectural assignment best matches each scene representation in this lab to its primary engineering strength in a real manipulation pipeline?",
+        "Even though PhysTwin 4DGS renders deformable scenes at $100+\\text{ FPS}$ without retraining, why do closed-loop robotic manipulation stacks still pair it with an explicit TSDF/ESDF grid for $500\\text{ Hz}$ arm collision avoidance?",
       options: [
-        "TSDF for soft-body elastic stretching, NeRF for microsecond collision checks, and 4DGS for sparse loop-closure smoothing.",
-        "TSDF for fast explicit signed-distance collision checks, Fourier-encoded NeRF for high-detail static view synthesis, and 4DGS for real-time deformable visual tracking.",
-        "Unencoded $L = 0$ NeRF for every task because it eliminates both ray-marching latency and Nyquist aliasing.",
-        "Coarse $16\\times 16$ TSDF alone to guarantee zero cable snags while minimizing memory."
+        "Because 4DGS ellipsoids cannot stretch or rotate when a spring-mass mesh deforms.",
+        "Because 4DGS stores Lagrangian visual ellipsoids optimized for camera rasterization rather than an Eulerian signed-distance field $D(\\mathbf{x})$ that answers $O(1)$ metric free-space clearance queries anywhere around the arm.",
+        "Because TSDF grids require zero memory in 3D and never suffer Nyquist spatial aliasing.",
+        "Because 4DGS loses positive-definiteness whenever a robot arm moves faster than $30\\text{ Hz}$."
       ],
       correctIndex: 1,
-      hint: "Recall what each of the three panels in Step 4 could compute directly without expensive retraining or aliasing.",
+      hint: "Why can an explicit Eulerian grid answer $D(\\mathbf{x})$ at any 3D arm coordinate in $O(1)$ time whereas Lagrangian visual Gaussian ellipsoids cannot?",
       explanation:
-        "TSDF offers direct clearance lookups, Fourier-encoded NeRF recovers fine continuous static appearance without voxel dropouts, and physics-coupled 4DGS tracks live deformable objects through $F_t$ pushforward.",
+        "4DGS excels at fast differentiable rendering and live Lagrangian deformation via $\\Sigma_t = F_t \\Sigma_0 F_t^\\top$, but a cloud of visual splats does not directly encode exact signed metric distance throughout empty workspace. Pairing it with an explicit TSDF/ESDF provides instant $O(1)$ clearance queries for high-rate arm safety.",
       presetPatch: { tsdfRes: 48, nerfSamples: 48, peLevels: 6, beamStiffness: 1.0 },
       visibleLayers: ["tsdf", "nerf", "4dgs"],
       canvasStage: "3up-synthesis",
@@ -824,11 +824,11 @@ export const lab46TsdfNerf4dgs: LabDefinition<Lab46Sim> = {
     {
       id: "dd-step-pick-your-rep-synthesis",
       slideId: "pick-your-rep-synthesis",
-      title: "Quantitative Comparison: TSDF vs NeRF vs 4DGS",
+      title: "Differentiability and Gradient Flow Across TSDF, NeRF, and 4DGS",
       category: "architecture",
       markdown:
-        "Summarizing the three representations: **TSDF** gives $O(1)$ voxel distance queries and clean mesh extraction via Marching Cubes, at $O(N^3)$ memory and Nyquist loss on thin features [@curless1996tsdf]. **Fourier-PE NeRF** gives compact continuous static fields with sub-voxel sharpness via $\\gamma_L$, at high per-ray MLP compute [@mildenhall2020nerf]. **PhysTwin 4DGS** rasterizes at $100+\\text{ FPS}$ and deforms instantaneously via $\\Sigma_t = F_t \\Sigma_0 F_t^\\top$, making it ideal for live visual twins paired with explicit collision fields [@phystwin2025; @robot3dgs2026].",
-      formula: "\\text{TSDF: } O(1)\\text{ SDF} \\quad|\\quad \\text{NeRF: } \\gamma_L\\text{ continuous} \\quad|\\quad \\text{4DGS: } \\Sigma_t = F_t\\Sigma_0 F_t^\\top",
+        "Beyond query speed, the three formats differ sharply in how inverse-vision gradients propagate to geometry and physics. Dense **TSDF** fusion averages depth residuals locally and is piecewise-differentiable only inside the narrow $[-\\mu, \\mu]$ truncation band [@curless1996tsdf]. **NeRF** backpropagates photometric loss smoothly through continuous quadrature weights $w_i = T_i \\alpha_i$, yet couples every ray sample through a shared MLP at $O(H W N)$ cost [@mildenhall2020nerf]. **PhysTwin 4DGS** propagates screen-space EWA-splatting gradients directly back into mesh vertices and material stiffness parameters via $\\partial \\Sigma_t / \\partial F_t$, uniting photorealistic rendering with differentiable continuum simulation [@phystwin2025; @robot3dgs2026].",
+      formula: "\\frac{\\partial \\mathcal{L}_{\\text{img}}}{\\partial \\mathbf{x}_{\\text{mesh}}} = \\frac{\\partial \\mathcal{L}_{\\text{img}}}{\\partial \\Sigma_t}\\,\\frac{\\partial (F_t \\Sigma_0 F_t^\\top)}{\\partial F_t}\\,\\frac{\\partial F_t}{\\partial \\mathbf{x}_{\\text{mesh}}}",
       citations: ["curless1996tsdf", "mildenhall2020nerf", "phystwin2025", "robot3dgs2026"]
     }
   ],

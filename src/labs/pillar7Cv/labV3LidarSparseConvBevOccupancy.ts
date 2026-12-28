@@ -330,40 +330,40 @@ export const labV3LidarSparseConvBevOccupancy: LabDefinition<LabV3Sim> = {
       id: "intro-1",
       kicker: "BEV Unprojection",
       title: "Lifting Perspective Cameras into Bird-Eye-View",
-      body: "Imagine trying to sketch a top-down map of a busy parking lot from a single eye-level dashboard photo. A flat 2D perspective camera ([Lab V.1](#lab=detr-set-prediction-dinov2-open-vocab)) collapses metric distance along every light ray, yet autonomous vehicles plan safe steering trajectories in top-down **Bird's-Eye View (BEV)**. The **camera frustum** is the 3D cone of viewing rays spreading outward from the lens within the camera's field of view (**Camera FOV**). **Lift-Splat-Shoot (LSS)** converts camera pixels into BEV space by lifting each pixel feature across discrete candidate depth bins along its ray, weighting each bin by predicted depth probability, and splatting (sum-pooling) those values into top-down grid cells.\n\nLook at this screen right now. On the left (or top), a $12 \\times 12$ top-down BEV grid surrounds the green ego vehicle triangle at bottom center. Red outlines mark ground-truth obstacle boxes, while blue shading shows predicted occupancy above the draggable sigma handle. Because depth uncertainty is wide right now, blue predictions smear radially and **Camera-Only IoU** sits at `15.0%` on the right (or bottom) bar chart. Next, we see why monocular depth uncertainty causes that smear.",
-      callout: "Lift-Splat-Shoot turns perspective camera features into top-down BEV maps by weighting candidate depth bins along every pixel ray.",
+      body: "Imagine sketching a top-down parking-lot map from a single eye-level dashboard photograph. A perspective camera ([Lab V.1](#lab=detr-set-prediction-dinov2-open-vocab)) collapses metric depth along every viewing ray, yet autonomous vehicles plan steering trajectories in top-down **Bird's-Eye View (BEV)**. The **camera frustum** is the 3D viewing cone spanned by pixels $u$ across the camera's field of view (**Camera FOV**). **Lift-Splat-Shoot (LSS)** maps perspective pixels into BEV by predicting discrete depth probabilities $\\alpha(d \\mid u)$ along each ray, weighting pixel feature $f(u)$, and sum-pooling (splatting) into top-down cells: $c_{\\text{BEV}}(x, y) = \\sum_{u, d} \\alpha(d \\mid u)\\,f(u)\\,\\mathbb{I}[\\pi^{-1}(u, d) \\in (x, y)]$, where $\\pi^{-1}$ unprojects pixel $(u, d)$ into ego coordinates.\n\nOn the left $12 \\times 12$ BEV grid surrounding the green ego vehicle triangle at bottom center, red outlines mark ground-truth obstacles while blue shading shows camera occupancy predictions. With wide depth uncertainty right now, blue predictions smear radially behind foreground boxes and **Camera-Only IoU** sits at `15.0%` on the right bar chart. Next, we analyze why passive depth uncertainty creates this radial smear.",
+      callout: "Lift-Splat-Shoot maps perspective pixels into BEV via $c_{\\text{BEV}}(x, y) = \\sum_{u,d} \\alpha(d \\mid u) f(u) \\mathbb{I}[\\pi^{-1}(u,d) \\in (x,y)]$.",
       presetPatch: { view: "bev", depthSigma: 2.8, lidarFusionWeight: 0.0 }
     },
     {
       id: "intro-2",
       kicker: "Depth Uncertainty",
       title: "Monocular Smear Along Camera Frustum Rays",
-      body: "Slide 1 lifted camera pixels along rays into Bird's-Eye View, yet a passive camera never measures light travel time directly. Instead, the network predicts a Gaussian depth belief centered at the first obstacle hit along each ray, with width controlled by **Depth Sigma** $\\sigma_d$. When $\\sigma_d$ is wide, probability mass leaks into empty range bins in front of and behind each foreground vehicle, painting long radial blue streaks across empty pavement. Notice that this radial smear is a **monocular depth-uncertainty artifact**, not a real stretched obstacle.\n\nLook at the left (or top) grid right now (Depth Sigma `1.8`, LiDAR Weight `0.10`). With cameras alone (`0%` LiDAR), a wide $\\sigma_d = 2.6$ traps Camera-Only IoU at `15.0%`, while sharpening $\\sigma_d$ down to `0.6` lifts Camera-Only IoU to `26.1%`. Even adding a small `10%` blend of active laser free-space clearing already lifts green **Fused IoU** to `37.5%` on the right (or bottom) bars. Next, we see how full 360-degree LiDAR anchors metric depth and covers camera blind spots.",
-      callout: "Wide monocular depth uncertainty smears crisp obstacles radially across empty behind-object range bins.",
+      body: "Slide 1 lifted camera pixels along rays into Bird's-Eye View, yet a passive camera never measures photon travel time directly. Instead, the depth head predicts a Gaussian belief along each ray centered at first surface distance $d_u^*$ with spread **Depth Sigma** $\\sigma_d$: $\\alpha(d \\mid u) \\propto \\exp(-(d - d_u^*)^2 / (2\\sigma_d^2))$. When $\\sigma_d$ is wide, feature probability spills across empty range bins ahead of and behind each foreground vehicle, painting long radial blue streaks onto empty pavement. Notice that this radial smear is a **monocular depth-uncertainty artifact**, not a real stretched obstacle.\n\nOn the left grid right now ($\\sigma_d = 1.8$, `10%` LiDAR weight), sharpening camera-only $\\sigma_d$ from `2.6` down to `0.6` lifts blue **Camera-Only IoU** from `15.0%` to `26.1%` by removing false-positive tails. Even blending in `10%` active laser free-space clearing already lifts green **Fused IoU** to `37.5%` on the right bars. Next, we see how full 360-degree LiDAR anchors metric range and exposes camera blind spots.",
+      callout: "Wide monocular depth spread $\\sigma_d$ leaks feature mass radially along frustum rays into empty behind-object cells.",
       presetPatch: { view: "bev", depthSigma: 1.8, lidarFusionWeight: 0.1 }
     },
     {
       id: "intro-3",
       kicker: "Sensor Fusion",
       title: "LiDAR Range Scans Anchor Occluded Geometry",
-      body: "Slide 2 showed two limits of a forward monocular camera: uncertain depth along rays and complete blindness outside the forward camera cone. **LiDAR (Light Detection and Ranging)** sweeps 360 degrees with active laser pulses, measuring exact metric distance by timing each reflection's round-trip flight. Aligning laser scans and camera frames through rigid `SE(3)` poses (3D translation plus `SO(3)` rotation from [Lab 4.1](#lab=se3-vio-drift) and [Lab 4.4](#lab=so3-quaternions-lie-algebra)) lets both sensors vote inside the exact same BEV grid.\n\nLook at the left (or top) grid at `85%` LiDAR Weight right now. Active laser hits anchor obstacle cells sharply, expose the off-FOV blind-spot box outside the camera cone, and carve away blue camera smear along observed empty rays ahead of hits, holding green **Fused IoU** at `37.5%` versus `26.1%` blue **Camera-Only IoU**. The honest engineering tradeoff is complementarity: LiDAR adds hardware cost and fires sparse beams that lack dense RGB color and road-sign text, which is why cameras and LiDAR work best fused together. Next, we move from 2D BEV grids into full 3D voxel volumes.",
-      callout: "360-degree laser range measurements erase camera radial smear and detect obstacles outside the camera field of view.",
+      body: "Slide 2 exposed two hard limits of a forward monocular camera: radial uncertainty along visible rays and total blindness outside the camera cone. **LiDAR (Light Detection and Ranging)** sweeps 360 degrees with active laser pulses, timing round-trip photon flight for exact metric range. Transforming laser and camera frames into shared ego coordinates via rigid `SE(3)` poses (3D translation plus `SO(3)` rotation from [Lab 4.1](#lab=se3-vio-drift) and [Lab 4.4](#lab=so3-quaternions-lie-algebra)) allows convex BEV fusion $O_{\\text{fused}} = (1 - w)\\,O_{\\text{cam}} + w\\,O_{\\text{lidar}}$, while unimpeded rays ahead of hits attenuate camera smear by $(1 - w)$.\n\nOn the left grid at `85%` LiDAR weight, laser hits anchor obstacle cells tightly, uncover the off-FOV blind-spot obstacle, and carve away blue radial smear along observed empty rays, holding green **Fused IoU** at `37.5%` versus `26.1%` blue **Camera-Only IoU**. The honest engineering tradeoff is complementarity: LiDAR adds hardware cost and fires sparse beams lacking RGB texture and text, which is why production stacks fuse both modalities. Next, we scale from 2D BEV maps into full 3D voxel volumes.",
+      callout: "Convex BEV fusion $O_{\\text{fused}} = (1 - w)O_{\\text{cam}} + w O_{\\text{lidar}}$ anchors blind-spot hits and clears free-space smear.",
       presetPatch: { view: "bev", depthSigma: 0.8, lidarFusionWeight: 0.85 }
     },
     {
       id: "intro-4",
       kicker: "3D Scaling",
       title: "The Cubic Cost of Dense 3D Voxels",
-      body: "Slides 1 through 3 flattened the street into a 2D Bird's-Eye View map, but bridges, overhangs, and cluttered robot arms require full 3D geometry. Extending 2D pixels into cubic 3D **voxels** on an $N \\times N \\times N$ grid introduces a brutal scaling wall: voxel count grows cubically as $O(N^3)$. A dense $3 \\times 3 \\times 3$ 3D convolution evaluates all `27` spatial filter taps times input and output channels (`32` and `64` here) at every single voxel, spending most **MACs** (multiply-accumulate operations) multiplying zeros inside empty air.\n\nLook at the **Sparse Convs** view on screen right now at Grid Size $N = 48$ (`110,592` total voxels) and `14.0%` surface occupancy (`15,483` active surface sites). On the left (or top) log-scale bars, red **Dense MACs** burn `6,115.3M` operations compared to `365.3M` green **Sparse MACs**, a `16.7x` speedup (`94.0%` savings on the right). Because real outdoor 3D scenes are thin shells of ground, walls, and cars surrounded by empty sky, dense cubic convolutions waste over `95%` of GPU compute. Next, we see how submanifold sparse convolutions keep 3D networks fast even across deep stacks.",
-      callout: "Outdoor 3D scenes are overwhelmingly empty air, making dense cubic voxel convolutions prohibitively wasteful.",
+      body: "Slides 1 through 3 flattened the street onto a 2D BEV plane, yet bridges, overhangs, and robot arms demand full 3D geometry. Extending 2D pixels into cubic 3D **voxels** on an $N \\times N \\times N$ grid hits a brutal cubic wall: a dense $3 \\times 3 \\times 3$ convolution with $C_{\\text{in}} = 32$ input and $C_{\\text{out}} = 64$ output channels burns $\\text{MACs}_{\\text{dense}} = 27\\,N^3\\,C_{\\text{in}}\\,C_{\\text{out}}$ multiply-accumulate operations (**MACs**), multiplying zeros across empty air.\n\nIn the **Sparse Convs** view right now at $N = 48$ (`110,592` total voxels) and `14.0%` surface occupancy (`15,483` active surface sites), the left log-scale bars show red **Dense MACs** burning `6,115.3M` operations versus `365.3M` green **Sparse MACs**, a `16.7x` speedup (`94.0%` savings on the right). Because outdoor 3D scenes are thin 2D shells of ground, walls, and cars inside empty sky, dense cubic grids waste over `95%` of compute. Next, we see how submanifold sparse convolutions keep deep 3D stacks sparse.",
+      callout: "Dense 3D convolutions scale cubically as $27 N^3 C_{\\text{in}} C_{\\text{out}}$, spending almost all compute multiplying zeros in empty air.",
       presetPatch: { view: "sparse", gridSizeN: 48, surfaceOccupancyPct: 14.0 }
     },
     {
       id: "intro-5",
       kicker: "Submanifold Convs",
       title: "Keeping 3D Features Sparse on Active Surfaces",
-      body: "Slide 4 revealed how much compute dense 3D grids waste on empty air, yet naive sparse convolutions run into a subtle **dilation artifact**. A standard sparse $3 \\times 3 \\times 3$ convolution writes an output wherever its kernel touches even one occupied voxel, inflating thin object surfaces outward by one voxel every layer until empty space fills up and sparsity vanishes.\n\n**Submanifold sparse 3D convolutions** solve dilation with one strict rule: evaluate outputs exclusively at coordinates that are already active in the input, tracked inside a coordinate hash table. Look at the canvas at Grid Size $N = 64$ (`262,144` total voxels) and `2.0%` outdoor surface occupancy (`5,243` active sites): MACs plunge from `14,495.5M` red dense down to `100.5M` green sparse, unlocking a `144.2x` speedup and `99.3%` MAC savings. The honest systems tradeoff is that hash-table neighbor lookups add irregular memory overhead, and restricting outputs to active surfaces prevents information from jumping across empty air without occasional strided downsampling layers. Next, you will take the controls across both views.",
-      callout: "Restricting sparse outputs strictly to input-active surface sites prevents empty-air dilation across deep 3D stacks.",
+      body: "Slide 4 quantified the cubic waste of dense 3D voxels, yet standard sparse convolutions suffer a **dilation artifact**: writing an output wherever a $3 \\times 3 \\times 3$ kernel touches even one occupied voxel inflates thin surfaces outward by one voxel per layer until empty air fills up and sparsity vanishes. **Submanifold sparse 3D convolutions** eliminate dilation with one strict rule: output coordinates match input-active sites exactly ($S_{\\text{out}} = S_{\\text{in}}$), tracked via a spatial hash table so compute drops to $\\text{MACs}_{\\text{sparse}} = |V_{\\text{active}}|\\,\\bar{k}_{\\text{nbr}}\\,C_{\\text{in}}\\,C_{\\text{out}}$, where $\\bar{k}_{\\text{nbr}} \\le 27$ is the mean active neighbor count.\n\nAt $N = 64$ (`262,144` total voxels) and `2.0%` outdoor surface occupancy (`5,243` active sites) on screen, MACs plunge from `14,495.5M` red dense to `100.5M` green sparse (`144.2x` speedup, `99.3%` savings). The systems tradeoff is irregular hash-lookup memory overhead and the fact that disconnected surfaces cannot exchange messages across air gaps without occasional strided downsampling layers. Next, you will test LSS smearing, sensor fusion, and sparse scaling directly.",
+      callout: "Enforcing $S_{\\text{out}} = S_{\\text{in}}$ stops empty-air dilation so 3D compute scales with surface sites $|V_{\\text{active}}|$ instead of $N^3$.",
       presetPatch: { view: "sparse", gridSizeN: 64, surfaceOccupancyPct: 2.0 }
     }
   ],
@@ -371,17 +371,17 @@ export const labV3LidarSparseConvBevOccupancy: LabDefinition<LabV3Sim> = {
   steps: [
     {
       id: "step-1",
-      title: "Tighten Lift-Splat-Shoot Depth Uncertainty",
-      body: "Let us test monocular frustum smearing from Slides 1 and 2 directly on the $12 \\times 12$ top-down BEV grid. Around the green ego triangle at bottom center, red outlines mark ground-truth obstacles, including one box hiding outside the forward 70-degree camera cone and another behind the foreground vehicle. Currently, LiDAR fusion is switched off (`0%`) and wide depth uncertainty spreads blue Lift-Splat-Shoot predictions into long radial smears across empty behind-object bins, holding blue **Camera-Only IoU** at `15.0%` on the right (or bottom) bars.\n\nRemember that this smear is a passive depth-uncertainty artifact rather than elongated cars. Sharpen the camera's predicted depth distribution using the bottom handle or slider until the radial streak pulls back onto the true foreground surface and Camera-Only IoU climbs above `25%`.",
-      tryPrompt: "Sharpen the monocular depth belief in the BEV Fusion view until radial smearing behind foreground obstacles collapses and Camera-Only IoU rises sharply.",
+      title: "Falsify FOV-Only Recovery Under Monocular Smear",
+      body: "Slides 1 and 2 showed how Lift-Splat-Shoot unprojects camera pixels across discrete range bins onto the $12 \\times 12$ BEV grid around the green ego triangle. Right now with LiDAR off (`0%`), wide depth uncertainty ($\\sigma_d = 2.6$) smears blue predictions far behind the foreground obstacle, pinning blue **Camera-Only IoU** at `15.0%` on the right bar chart.\n\nAn engineer sees the low `15.0%` IoU and claims that simply widening the forward **Camera FOV** will erase those behind-object smears and push Camera-Only IoU above `25%` without changing depth uncertainty. Test that claim in the BEV Fusion view and find the monocular regime that collapses behind-object radial smears and lifts Camera-Only IoU above `25%`.",
+      tryPrompt: "Falsify the FOV-only claim in the BEV Fusion view by finding a monocular regime that collapses behind-object radial smears and lifts Camera-Only IoU above `25%`.",
       presetPatch: { view: "bev", depthSigma: 2.6, lidarFusionWeight: 0.0 },
       visibleControls: ["view", "depthSigma", "camFovDeg"],
       focusHandles: ["sim-handle"],
-      takeaway: "Sharpening monocular depth uncertainty pulls spilled Lift-Splat-Shoot mass back onto true obstacle cells.",
-      whyExplanation: "You just saw why accurate depth prediction dominates camera-only BEV perception. Lift-Splat-Shoot weights every bin along a ray by a Gaussian centered at the first surface hit. Narrowing $\\sigma_d$ strips false-positive occupancy out of empty cells behind foreground obstacles, shrinking the IoU union denominator and raising Camera-Only IoU from `15.0%` to `26.1%`, though targets outside the forward camera cone still remain invisible.",
+      takeaway: "Sharpening monocular depth uncertainty $\\sigma_d$ pulls spilled LSS mass back onto true foreground surfaces, though off-FOV and occluded boxes remain unseen.",
+      whyExplanation: "You just refuted the FOV-only claim and isolated the source of monocular BEV smear. Widening Camera FOV adds lateral viewing angles but never tightens the ray-wise Gaussian distribution $\\alpha(d \\mid u) \\propto \\exp(-(d - d_u^*)^2 / (2\\sigma_d^2))$, so behind-object smears persist. Shrinking $\\sigma_d \\le 0.6$ concentrates probability tightly around the true first-hit range $d_u^*$, clearing false-positive cells behind the foreground obstacle and raising Camera-Only IoU from `15.0%` to `26.1%`. Notice the physical ceiling that remains: objects occluded behind closer vehicles or outside the forward frustum receive zero camera rays.",
       goal: {
-        prompt: "Enter a sharp monocular depth regime in BEV Fusion view that eliminates behind-object radial smear and lifts Camera-Only IoU above `25%`.",
-        hint: "Drag the sigma handle leftward or lower Depth Sigma until the blue radial tail behind the front obstacle contracts tightly onto the red box.",
+        prompt: "Falsify the FOV-only claim by collapsing behind-object radial smear so Camera-Only IoU climbs above `25%`.",
+        hint: "In $\\alpha(d \\mid u) \\propto \\exp(-(d - d_u^*)^2 / (2\\sigma_d^2))$, which parameter controls how far lifted probability mass spills radially behind the true hit distance $d_u^*$?",
         check: (sim: LabV3Sim) => sim.view === "bev" && sim.depthSigma <= 0.6,
         progressText: (sim: LabV3Sim) => `Depth Sigma = ${sim.depthSigma.toFixed(1)}`
       },
@@ -391,40 +391,40 @@ export const labV3LidarSparseConvBevOccupancy: LabDefinition<LabV3Sim> = {
         citations: ["philion2020lss"]
       },
       microCheck: {
-        question: "Why did Camera-Only IoU stop at `26.1%` in Step 1 even after you sharpened monocular Depth Sigma dramatically?",
+        question: "Even after sharpening monocular Depth Sigma to $\\sigma_d = 0.2$ in Step 1, Camera-Only IoU hits a hard ceiling near `26.1%` instead of approaching `100%`. What physical limit causes that ceiling?",
         options: [
-          "Submanifold sparse convolutions deleted every voxel inside the camera cone.",
-          "Obstacles outside the forward camera field of view or occluded behind foreground cars receive zero camera rays, capping camera-only recall.",
-          "Narrowing Depth Sigma turns off all RGB pixel features inside the frustum.",
-          "Tightening Depth Sigma automatically shrinks the ego vehicle's BEV grid resolution."
+          "LSS sum-pooling rounds all depth probabilities below `0.5` down to zero.",
+          "A single forward passive camera receives zero light rays from obstacles outside its field-of-view cone or occluded behind foreground cars, leaving persistent false negatives.",
+          "Making $\\sigma_d$ very small causes Gaussian normalization to diverge on near-range bins.",
+          "Camera-only BEV grids always divide IoU by `4` to reserve memory for LiDAR pillars."
         ],
         correctIndex: 1,
-        hint: "Look at the red ground-truth obstacle boxes on the BEV grid that stay faint pink even with tight sigma.",
-        explanation: "A single forward camera can only observe surfaces inside its FOV cone that are not hidden behind closer objects. Sharpening depth fixes radial smear along visible rays, but cannot reveal off-FOV or occluded boxes."
+        hint: "In $\\text{IoU} = \\text{TP}/(\\text{TP} + \\text{FP} + \\text{FN})$, which term does tightening $\\sigma_d$ eliminate versus which term stays locked by single-view line-of-sight occlusion?",
+        explanation: "Sharpening $\\sigma_d$ eliminates radial false positives (`FP`) along visible rays, but cannot create observations on obstacles hidden outside the forward FOV or shadowed behind closer cars (`FN`), capping single-camera IoU."
       }
     },
     {
       id: "step-2",
-      title: "Fuse 360-Degree LiDAR with Camera BEV",
-      body: "Step 1 showed that even a crisp monocular depth peak leaves blind-spot obstacles outside the forward camera cone completely unseen. Now bring active 360-degree laser range scans into the same BEV grid. At the starting modest fusion setting, green **Fused IoU** (`37.5%`) already beats blue **Camera-Only IoU** on the right (or bottom) bars because laser rays start uncovering the blind-spot box, yet faint blue camera smear still lingers across empty rays.\n\nShift the fusion balance strongly toward active LiDAR evidence. Watch laser-hit surface cells brighten decisively toward `0.96` occupancy while observed empty-ray cells ahead of hits drain their residual camera smear, producing a clean map for downstream planning.",
-      tryPrompt: "Shift the BEV Fusion balance strongly toward 360-degree LiDAR so active range hits brighten obstacle surfaces and drain lingering empty-ray camera smear.",
+      title: "Test LiDAR Anchoring and Free-Space Clearing",
+      body: "Step 1 showed that even a crisp monocular depth peak leaves blind spots outside the forward cone and residual smear when $\\sigma_d$ is moderate (`1.2`). At the starting `15%` LiDAR blend, green **Fused IoU** (`37.5%`) already beats blue **Camera-Only IoU** because laser hits begin revealing the off-FOV obstacle, yet blue camera smear still lingers on empty rays ahead of obstacles and blind-spot confidence stays weak.\n\nA perception engineer conjectures that keeping LiDAR weight small (`15%`) is already plenty because any nonzero blend uncovers the blind-spot box. Test that conjecture in the BEV Fusion view by finding a multi-sensor balance where 360-degree laser returns decisively anchor occupied surfaces (`> 0.70`) and drain lingering empty-ray camera smear.",
+      tryPrompt: "Test the small-weight conjecture in the BEV Fusion view by establishing a LiDAR-anchored fusion regime where laser hits dominate obstacle surfaces and clear observed free space.",
       presetPatch: { view: "bev", depthSigma: 1.2, lidarFusionWeight: 0.15 },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Complementary Modalities",
           title: "Dense Semantics Meet Metric Range",
-          body: "Step 1 proved that sharpening passive monocular depth still leaves blind spots outside the camera cone. Cameras excel at dense texture, color, and semantic classification inside their field of view, whereas active 360-degree LiDAR fires time-of-flight laser pulses that measure exact metric range all around the vehicle and certify empty free space along every unobstructed ray.\n\nBlending both BEV grids via convex fusion $O_{\\text{fused}} = (1 - w)\\,O_{\\text{cam}} + w\\,O_{\\text{lidar}}$ combines their strengths: LiDAR anchors metric obstacle geometry and clears camera smear, while cameras supply rich semantics. In production vehicles, tight extrinsic calibration between camera and LiDAR frames is critical so both grids register cleanly.",
+          body: "Step 1 proved that tightening passive monocular depth still leaves blind spots outside the forward frustum. Cameras excel at dense RGB semantics inside their field of view, whereas active 360-degree LiDAR measures exact time-of-flight range all around the ego vehicle and directly certifies empty free space along every unobstructed ray.\n\nConvex BEV fusion $O_{\\text{fused}} = (1 - w)\\,O_{\\text{cam}} + w\\,O_{\\text{lidar}}$ blends occupied returns while multiplying observed empty-ray cells ahead of hits by $(1 - w)$. In real vehicles, maintaining tight `SE(3)` extrinsic calibration is crucial so both grids register cleanly. Next, you will test how strongly the fusion balance $w$ controls blind-spot confidence and empty-ray smear removal.",
           callout: "Fusing camera and LiDAR in shared BEV space overcomes single-sensor blind spots and radial depth smear."
         }
       ],
       visibleControls: ["view", "lidarFusionWeight", "depthSigma"],
       focusHandles: ["sim-handle"],
-      takeaway: "Multi-sensor BEV fusion pairs camera semantics with 360-degree LiDAR range hits to clear smear and cover blind spots.",
-      whyExplanation: "You just shifted convex BEV fusion into a LiDAR-anchored regime. Increasing fusion weight $w$ pulls every cell struck by a 360-degree laser return toward `0.96` confidence while multiplying observed empty-ray cells ahead of hits by $1 - w$. That dual mechanism exposes off-frustum obstacles and drains residual camera smear simultaneously.",
+      takeaway: "Strong LiDAR fusion weight anchors 360-degree obstacle surfaces while simultaneously carving away false camera smear along observed free-space rays.",
+      whyExplanation: "You just shifted convex BEV fusion into a LiDAR-anchored regime and saw both mechanisms respond together. Raising $w \\ge 0.70$ pulls laser-hit obstacle cells (including the off-FOV blind spot where $O_{\\text{cam}} = 0$) from faint `0.14` confidence up above `0.67` to `0.96`, while multiplying observed empty-ray cells ahead of hits by $(1 - w) \\le 0.30$ drains lingering monocular smear. The engineering tradeoff in production is extrinsic drift: if vibration shifts camera-to-LiDAR alignment by even `0.5` degrees, trusting high $w$ without online recalibration misaligns semantic labels at long range.",
       goal: {
-        prompt: "Anchor the BEV occupancy grid with dominant LiDAR fusion so active range hits dominate obstacle cells and clear observed free space.",
-        hint: "Raise the LiDAR Weight control well into the upper half of its slider and watch both off-FOV obstacle contrast and empty-ray clearing sharpen.",
+        prompt: "Establish a LiDAR-anchored BEV fusion regime where active laser hits dominate obstacle cells and drain empty-ray camera smear.",
+        hint: "In $O_{\\text{fused}} = (1 - w)\\,O_{\\text{cam}} + w\\,O_{\\text{lidar}}$ (and $(1 - w)\\,O_{\\text{cam}}$ on empty laser rays), how does shifting $w$ change both off-FOV hit confidence and empty-ray smear?",
         check: (sim: LabV3Sim) => sim.view === "bev" && sim.lidarFusionWeight >= 0.7,
         progressText: (sim: LabV3Sim) => `LiDAR Wt = ${(sim.lidarFusionWeight * 100).toFixed(0)}%`
       },
@@ -434,40 +434,40 @@ export const labV3LidarSparseConvBevOccupancy: LabDefinition<LabV3Sim> = {
         citations: ["philion2020lss"]
       },
       microCheck: {
-        question: "Why does LiDAR improve BEV occupancy accuracy on empty road cells in front of a parked car, not just on the car's occupied bumper cells?",
+        question: "A laser pulse fires forward from the ego vehicle and returns from a parked van bumper `18 m` away. Why does this single laser return improve BEV occupancy accuracy on empty asphalt cells at `10 m` to `16 m`, not just at `18 m`?",
         options: [
-          "Laser beams paint RGB textures onto empty asphalt.",
-          "A laser pulse traveling unimpeded to the bumper directly observes free space along the ray ahead of the hit, suppressing spilled camera smear there.",
-          "LiDAR automatically expands the camera's field of view to 360 degrees.",
-          "LiDAR doubles the Gaussian depth sigma of every camera ray."
+          "The laser return paints RGB road markings onto empty asphalt cells.",
+          "Because the beam traveled unimpeded through every cell before `18 m`, ray-casting certifies those traversed voxels as observed free space, suppressing false-positive camera smear there.",
+          "The laser return automatically narrows the camera's monocular depth sigma $\\sigma_d$ inside the frustum.",
+          "Convex fusion sets occupancy to `1.0` along every traversed ray cell to prevent blind spots."
         ],
         correctIndex: 1,
-        hint: "Think about what a laser ray tells you about the cells between the sensor and the first surface it strikes.",
-        explanation: "Every voxel along a laser beam strictly before the return point is directly observed to be empty air, letting fusion scale down false-positive camera smear across those free-space cells."
+        hint: "If a solid obstacle had occupied the cell at `14 m`, could the laser pulse have reached the bumper at `18 m`?",
+        explanation: "An unobstructed laser return at `18 m` proves physically that all voxels strictly along the ray before `18 m` are empty air, allowing BEV fusion to scale down spilled camera smear by $(1 - w)$ across those free-space cells."
       }
     },
     {
       id: "step-3",
-      title: "Unlock Submanifold Sparse 3D Speedups",
-      body: "Steps 1 and 2 fused sensors on a compact 2D BEV plane. Now switch into the **Sparse Convs** view to confront the cubic compute cost of full 3D voxel grids. On the left (or top), log-scale bars compare red **Dense MACs** against green **Submanifold Sparse MACs**; on the right (or bottom), readouts track Total Voxels, Active Sites, and MAC Savings. Right now at Grid Size $N = 48$ (`110,592` voxels) and `12.0%` surface occupancy, dense $3 \\times 3 \\times 3$ convolutions burn `6,115.3M` MACs multiplying empty air (a dense-grid representation artifact) versus `303.3M` sparse (`20.2x` speedup).\n\nReal outdoor LiDAR scans cover thin physical surfaces occupying only a tiny slice of the 3D bounding volume. Thin out the occupied surface fraction until you enter the sparse outdoor-surface regime where submanifold sparse 3D convolutions exceed a `90x` speedup and cut over `98%` of MACs.",
-      tryPrompt: "In the Sparse Convs view, enter the thin outdoor-surface sparsity regime so submanifold sparse 3D convolutions exceed a 90x speedup over dense 3D convolutions.",
+      title: "Falsify Fixed-Occupancy Scaling in Sparse 3D Convs",
+      body: "Steps 1 and 2 fused modalities on a 2D BEV plane. Now in the **Sparse Convs** view, the left log-scale bars compare red **Dense MACs** against green **Submanifold Sparse MACs** for a $3 \\times 3 \\times 3$ 3D convolution, while the right readouts track Total Voxels, Active Sites, and MAC Savings. At the starting baseline ($N = 48$, `12.0%` surface occupancy), dense compute burns `6,115.3M` MACs multiplying empty air (a dense-grid representation artifact) versus `303.3M` sparse (`20.2x` speedup).\n\nA systems engineer inspects that `20.2x` speedup and claims you can push speedup past `90x` (`> 98.5%` MAC savings) simply by raising Grid Size $N$ from `48` to `64` while keeping `Surface Occ %` fixed at `12.0%`. Test that claim on screen and find the regime that genuinely surpasses `90x` speedup and `98.5%` MAC savings.",
+      tryPrompt: "Falsify the fixed-occupancy scaling claim in the Sparse Convs view by reaching a sparse 3D regime exceeding `90x` speedup (`> 98.5%` MAC savings).",
       presetPatch: { view: "sparse", gridSizeN: 48, surfaceOccupancyPct: 12.0 },
       bridgePages: [
         {
           id: "bridge-3",
           kicker: "Submanifold Rule",
           title: "Never Dilate into Empty Air",
-          body: "Steps 1 and 2 operated on a flat 2D BEV grid, but full 3D perception stacks add height to form $N^3$ cubic voxels. Dense $3 \\times 3 \\times 3$ convolutions burn almost all FLOPs in empty sky. Even regular sparse convolutions fail across deep stacks because evaluating outputs wherever a kernel touches an active voxel dilates thin walls outward by one voxel every layer until the grid turns dense.\n\n**Submanifold sparse convolutions** prevent dilation by evaluating outputs strictly at input-active coordinates stored in a hash table. That single rule keeps 3D compute proportional to occupied surface area rather than empty air volume. Next, you will shrink occupancy into the outdoor LiDAR regime and watch the speedup soar.",
-          callout: "Evaluating strictly at input-active coordinates keeps 3D computation linear in surface area instead of cubic volume."
+          body: "Steps 1 and 2 worked on a flat 2D BEV grid, yet full 3D occupancy networks add height to form $N^3$ cubic voxels. Dense $3 \\times 3 \\times 3$ convolutions burn almost all FLOPs in empty sky, while regular sparse convolutions dilate active walls outward by one voxel every layer until empty air fills in.\n\n**Submanifold sparse convolutions** prevent dilation by evaluating outputs strictly at input-active sites ($S_{\\text{out}} = S_{\\text{in}}$) via a coordinate hash table, yielding speedup ratio $27 N^3 / (|V_{\\text{active}}|\\,\\bar{k}_{\\text{nbr}})$. Next, you will test what actually drives that speedup ratio past `90x`.",
+          callout: "Evaluating strictly at input-active coordinates keeps 3D compute proportional to occupied surface area rather than empty air volume."
         }
       ],
       visibleControls: ["view", "gridSizeN", "surfaceOccupancyPct"],
       focusHandles: ["sim-handle"],
-      takeaway: "Submanifold sparse convolutions scale with occupied surface voxels rather than empty 3D air volume.",
-      whyExplanation: "You just measured the compute gap between volumetric dense kernels and surface-pinned submanifold kernels. Dense MACs remain stuck at $27 N^3 C_{\\text{in}} C_{\\text{out}}$ no matter how empty the street is. Thinning surface occupancy reduces both the number of active sites $|V_{\\text{active}}|$ and the average active neighbor count $\\bar{k}_{\\text{nbr}}$ inside each $3 \\times 3 \\times 3$ window, driving the speedup past `94x`.",
+      takeaway: "At fixed occupancy fraction $\\rho$, $N^3$ cancels out of the MAC ratio; massive submanifold speedups come from real 3D surfaces occupying a tiny fraction of air volume.",
+      whyExplanation: "You just refuted the fixed-occupancy scaling claim. Substituting $|V_{\\text{active}}| = \\rho N^3$ into $\\text{MACs}_{\\text{dense}} / \\text{MACs}_{\\text{sparse}} = 27 N^3 / (|V_{\\text{active}}|\\,\\bar{k}_{\\text{nbr}})$ cancels $N^3$ identically, leaving $27 / (\\rho \\,\\bar{k}_{\\text{nbr}})$ unchanged at `20.2x` when $N$ grows from `48` to `64` at fixed $\\rho = 12\\%$. Entering the real outdoor surface regime ($\\rho \\le 3.0\\%$) shrinks both the active-voxel ratio $\\rho$ and the mean active neighbor count $\\bar{k}_{\\text{nbr}}$ per $3 \\times 3 \\times 3$ window, propelling speedup past `94x` (`98.9%` savings). On real GPUs, irregular hash-table gather overhead trims wall-clock speedup slightly below the theoretical MAC ratio.",
       goal: {
-        prompt: "Enter the sparse outdoor LiDAR surface regime in Sparse Convs view where MAC savings exceed `98.5%` and speedup tops `90x`.",
-        hint: "Drag the occupancy handle leftward or lower Surface Occ % toward the sparse outdoor end of its range while watching Active Sites and Sparse MACs drop.",
+        prompt: "Falsify the fixed-occupancy scaling claim and reach a sparse 3D regime exceeding `90x` speedup (`> 98.5%` MAC savings).",
+        hint: "In $\\text{MACs}_{\\text{dense}} / \\text{MACs}_{\\text{sparse}} = 27 N^3 / (|V_{\\text{active}}|\\,\\bar{k}_{\\text{nbr}})$, if $|V_{\\text{active}}| = \\rho N^3$ for a fixed occupancy fraction $\\rho$, what cancels out of the ratio when you change $N$?",
         check: (sim: LabV3Sim) => sim.view === "sparse" && sim.surfaceOccupancyPct <= 3.0,
         progressText: (sim: LabV3Sim) => `Surface Occ = ${sim.surfaceOccupancyPct.toFixed(1)}%`
       },
@@ -477,16 +477,16 @@ export const labV3LidarSparseConvBevOccupancy: LabDefinition<LabV3Sim> = {
         citations: ["graham2018submanifold"]
       },
       microCheck: {
-        question: "Why do deep 3D networks using *regular* (non-submanifold) sparse convolutions lose most of their speedup after five or six $3 \\times 3 \\times 3$ layers?",
+        question: "A 3D perception backbone replaces submanifold sparse convolutions with *regular* (unrestricted) $3 \\times 3 \\times 3$ sparse convolutions across a 6-layer encoder on a thin `1`-voxel-thick car roof. Why does its speedup collapse by layer 6?",
         options: [
-          "Hash tables automatically convert into dense 2D images after five layers.",
-          "Each regular sparse layer activates empty neighbors touching any occupied voxel, dilating thin surfaces into fat dense blocks.",
-          "Regular sparse convolutions discard occupied surface voxels on every odd layer.",
-          "LiDAR sensors stop returning points beyond five meters."
+          "Coordinate hash tables automatically convert into dense 2D BEV images after five layers.",
+          "Each regular $3 \\times 3 \\times 3$ layer activates every empty neighbor touching an occupied voxel, dilating the thin 1-voxel shell into a thick dense block that erases sparsity.",
+          "Regular sparse convolutions drop half the active surface voxels on each layer, collapsing accuracy to zero.",
+          "Regular sparse convolutions double the number of channels $C_{\\text{out}}$ in every empty voxel."
         ],
         correctIndex: 1,
-        hint: "Trace what happens to a 1-voxel-thick wall after a $3 \\times 3 \\times 3$ kernel writes outputs to every neighbor it touches.",
-        explanation: "Without the submanifold restriction, every $3 \\times 3 \\times 3$ layer grows the active region outward by one voxel in all directions (submanifold dilation), rapidly filling empty air and erasing sparsity."
+        hint: "After $L$ layers of an unrestricted $3 \\times 3 \\times 3$ kernel, how many voxels thick does a `1`-voxel-thick wall become?",
+        explanation: "Without the submanifold rule ($S_{\\text{out}} = S_{\\text{in}}$), each $3 \\times 3 \\times 3$ layer expands active support by `1` voxel in all directions (submanifold dilation), thickening a 1-voxel surface to `2L + 1 = 13` voxels after `6` layers and filling empty air."
       }
     }
   ],
@@ -494,73 +494,73 @@ export const labV3LidarSparseConvBevOccupancy: LabDefinition<LabV3Sim> = {
   masteryQuiz: [
     {
       id: "q1",
-      title: "Lift-Splat-Shoot Unprojection",
-      question: "How does Lift-Splat-Shoot project a 2D perspective camera image onto a top-down Bird's-Eye View grid without assuming the entire world is a flat road plane?",
+      title: "Lift-Splat-Shoot vs Flat-Ground Homography",
+      question: "Why does Lift-Splat-Shoot predict a probability distribution $\\alpha(d \\mid u)$ across $D$ candidate depths along each pixel ray rather than warping the camera image onto the BEV ground plane with a single 2D homography?",
       options: [
-        "It stretches the top half of the image linearly onto distant BEV cells using a fixed homography.",
-        "It drops all depth geometry and applies 2D max-pooling directly to RGB pixels.",
-        "It predicts a discrete probability distribution over candidate depths along each pixel ray, lifts weighted features into 3D frustum bins, and sum-pools them into BEV cells.",
-        "It waits for GPS waypoints to triangulate every pixel individually."
+        "A 2D homography cannot project pixels inside a `70`-degree field of view.",
+        "A single ground-plane homography assumes every pixel lies at height $z = 0$, distorting tall cars, pedestrians, and overhangs into stretched ground smears; LSS unprojects each pixel across 3D depths weighted by $\\alpha(d \\mid u)$.",
+        "LSS removes camera intrinsics and extrinsics entirely so calibration is never required.",
+        "A homography requires dense 3D LiDAR scans at inference time to map pixels."
       ],
-      correctIndex: 2,
-      hint: "Recall what the Lift and Splat stages compute along every camera ray.",
-      explanation: "Lift-Splat-Shoot weights each pixel feature by its predicted depth-bin distribution along the 3D ray frustum, then splats (sum-pools) those lifted features into the ego-centric BEV grid."
+      correctIndex: 1,
+      hint: "Where does a ground-plane homography place the roof of a `2 m`-tall truck compared to its tires?",
+      explanation: "Flat-ground homographies project elevated objects (truck roofs, signs, pedestrians) onto distant pavement behind them. LSS distributes each pixel's feature across candidate 3D depths along its ray via $\\alpha(d \\mid u)$ and splats them into true vertical BEV pillars."
     },
     {
       id: "q2",
-      title: "Dense 3D Voxel Scaling",
-      question: "An autonomous driving team doubles its 3D voxel grid resolution along every axis from $32^3$ to $64^3$. How does dense $3 \\times 3 \\times 3$ convolution compute scale, and why is most of it wasted?",
+      title: "Real Physical Surface Scaling vs Dense 3D Grids",
+      question: "An autonomous driving team doubles voxel resolution along every axis from $N = 32$ to $N = 64$ on the same outdoor street scene. Roughly how do dense 3D voxel count ($O(N^3)$) and physical 2D surface voxel count ($O(N^2)$) each scale, and what happens to occupancy fraction $\\rho = |V_{\\text{surface}}|/N^3$?",
       options: [
-        "Compute grows by $8\\times$ ($O(N^3)$), yet outdoor physical objects are 2D surfaces so over `95%` of dense MACs multiply zeros in empty air.",
-        "Compute grows by $2\\times$ because 3D convolutions only scan along the vertical z-axis.",
-        "Compute stays unchanged because empty voxels are automatically skipped by dense tensor cores.",
-        "Compute drops by half because smaller voxels require fewer filter taps."
+        "Dense voxels grow $8\\times$ while surface voxels grow $4\\times$, cutting surface occupancy fraction $\\rho$ in half and making submanifold sparsity *even more* advantageous at higher resolution.",
+        "Both dense voxels and surface voxels grow $8\\times$, keeping occupancy fraction $\\rho$ strictly constant.",
+        "Dense voxels grow $4\\times$ while surface voxels grow $2\\times$, doubling occupancy fraction $\\rho$.",
+        "Dense voxels grow $8\\times$ while surface voxels stay constant regardless of voxel resolution."
       ],
       correctIndex: 0,
-      hint: "Compute $(64/32)^3$ and compare volume scaling against thin physical surfaces.",
-      explanation: "Doubling each grid dimension increases voxel count by $2^3 = 8\\times$. Because real LiDAR returns lie on thin surfaces, almost all added dense voxels are empty air."
+      hint: "How does the 3D volume ratio $(2N)^3 / N^3$ compare against the 2D surface-shell ratio $(2N)^2 / N^2$ when grid resolution doubles?",
+      explanation: "Doubling resolution multiplies 3D volume by $2^3 = 8\\times$ while subdividing thin 2D physical surfaces by only $2^2 = 4\\times$. Thus $|V_{\\text{surface}}|/N^3 = O(1/N)$ drops by half, increasing the submanifold sparse speedup as grids get finer."
     },
     {
       id: "q3",
-      title: "Submanifold Sparsity Rule",
-      question: "What architectural rule lets submanifold sparse 3D convolutions maintain high sparsity across 20 stacked $3 \\times 3 \\times 3$ layers, and what is its tradeoff?",
+      title: "Submanifold Receptive-Field Disconnection",
+      question: "A pure stack of twenty stride-1 submanifold sparse $3 \\times 3 \\times 3$ layers processes a street scene where a cyclist stands `1` empty voxel away from a parked truck. Can information flow between the cyclist's voxels and the truck's voxels in that pure submanifold stack?",
       options: [
-        "Pruning `90%` of feature channels randomly after each layer, which drops semantic accuracy.",
-        "Computing outputs strictly at input-active coordinates, preventing empty-air dilation while adding hash-lookup overhead and preventing features from jumping across empty gaps alone.",
-        "Running 2D convolutions on the ground plane only, which removes all height information.",
-        "Quantizing all voxel features to 1-bit binary flags before every skip connection."
+        "Yes, because $20$ layers of $3 \\times 3 \\times 3$ kernels give a `41`-voxel receptive field that jumps easily over a 1-voxel gap.",
+        "Yes, because the coordinate hash table links every active voxel globally like ViT self-attention.",
+        "No: because $S_{\\text{out}} = S_{\\text{in}}$ never activates the empty gap voxel, disconnected components stay isolated until a strided regular sparse downsampling layer merges them at coarser resolution.",
+        "No: submanifold convolutions can only connect voxels along the vertical $z$-axis."
       ],
-      correctIndex: 1,
-      hint: "Recall why submanifold layers never dilate into empty air, and how disconnected surfaces still need strided layers to communicate.",
-      explanation: "Restricting output sites to the input active set preserves exact surface sparsity layer after layer, though coordinate hashing adds memory overhead and disconnected surfaces require strided downsampling to interact."
+      correctIndex: 2,
+      hint: "If an empty air voxel separating two surfaces never enters $S_{\\text{out}}$, can any $3 \\times 3 \\times 3$ kernel centered on the cyclist reach the truck `2` voxels away?",
+      explanation: "With a 1-voxel empty gap between them, the cyclist and truck are `2` voxels apart (outside a $3 \\times 3 \\times 3$ radius of `1`), and submanifold layers never activate the gap voxel. Strided downsampling layers are required to bridge empty air gaps."
     },
     {
       id: "q4",
-      title: "Camera + LiDAR Fusion",
-      question: "When fusing camera Lift-Splat-Shoot features with 360-degree LiDAR in BEV, what two distinct weaknesses of a single forward camera does LiDAR directly repair?",
+      title: "Extrinsic Calibration Error at Range",
+      question: "On a roof-mounted camera-LiDAR rig, vibration shifts camera-to-LiDAR yaw calibration by $\\Delta\\theta = 0.01\\text{ rad}$ (`~0.57` deg). Approximately how far sideways do projected LiDAR hits misalign from camera features on a pedestrian `50 m` away?",
       options: [
-        "Low RGB color saturation and blurry text on highway signs.",
-        "Slow transformer self-attention and quadratic token count.",
-        "Lack of 2D semantic labels and missing lane paint colors.",
-        "Radial depth-uncertainty smearing along camera rays and complete blindness to obstacles outside the forward camera field of view."
+        "About `0.01 m` (`1 cm`), because rigid `SE(3)` rotation errors do not scale with distance.",
+        "About `0.05 m` (`5 cm`), because misalignment scales as $\\sqrt{Z}\\,\\Delta\\theta$.",
+        "About `5.0 m`, because misalignment scales quadratically as $Z^2 \\Delta\\theta$.",
+        "About `0.50 m` (`50 cm`), because small-angle lateral offset scales linearly with range as $\\Delta y \\approx Z\\,\\Delta\\theta$."
       ],
       correctIndex: 3,
-      hint: "Compare passive monocular rays inside a limited cone against active 360-degree time-of-flight laser measurements.",
-      explanation: "Active laser pulses return exact metric distances all around the vehicle, anchoring obstacle cells, revealing off-FOV targets, and clearing smeared free-space cells ahead of hits."
+      hint: "What is the small-angle arc-length displacement $\\Delta y \\approx Z\\,\\Delta\\theta$ at $Z = 50\\text{ m}$ and $\\Delta\\theta = 0.01\\text{ rad}$?",
+      explanation: "An angular extrinsic error $\\Delta\\theta$ sweeps out lateral displacement $\\Delta y \\approx Z\\,\\Delta\\theta = 50 \\times 0.01 = 0.50\\text{ m}$ at `50 m` range, enough to miss a pedestrian completely when fusing modalities."
     },
     {
       id: "q5",
-      title: "Occupancy Sparsity Speedup",
-      question: "Holding grid resolution fixed at $64^3$, why does the sparse-over-dense speedup jump sharply when occupied surface fraction drops from `15%` to `2%`?",
+      title: "Why Sparse Speedup Grows Super-Linearly as Occupancy Drops",
+      question: "On a fixed $64^3$ voxel grid, lowering surface occupancy from `14%` to `2%` cuts active voxels by `7x`, yet the submanifold MAC speedup jumps by more than `8x` (from `16.7x` to `144.2x`). What second factor compounds the speedup?",
       options: [
-        "Dense MACs increase proportionally as the scene gets emptier.",
-        "Sparse MACs stay constant while GPU clock frequency increases.",
-        "Dense MACs stay fixed at $27 N^3$ times channels, whereas sparse MACs shrink both because fewer sites are active and because each active $3 \\times 3 \\times 3$ window has fewer occupied neighbors.",
-        "Lower occupancy eliminates the need for coordinate hash tables entirely."
+        "Dense MACs increase as occupancy drops because empty voxels require zero-padding checks.",
+        "Dropping occupancy shrinks not only active site count $|V_{\\text{active}}|$ but also the mean active neighbor count $\\bar{k}_{\\text{nbr}}$ inside each $3 \\times 3 \\times 3$ kernel window, shrinking both factors in the denominator.",
+        "Coordinate hash tables eliminate channel dimensions $C_{\\text{in}}$ and $C_{\\text{out}}$ below `5%` occupancy.",
+        "Submanifold layers automatically switch to `1x1x1` kernels whenever occupancy falls below `3%`."
       ],
-      correctIndex: 2,
-      hint: "Inspect both $|V_{\\text{active}}|$ and $\\bar{k}_{\\text{nbr}}$ in the denominator of the MAC ratio.",
-      explanation: "With $N$ fixed, dense cost never changes. Dropping surface occupancy shrinks both active site count $|V_{\\text{active}}|$ and mean active neighbor count $\\bar{k}_{\\text{nbr}}$, multiplying the speedup ratio."
+      correctIndex: 1,
+      hint: "In $\\text{MACs}_{\\text{dense}} / \\text{MACs}_{\\text{sparse}} = 27 N^3 / (|V_{\\text{active}}|\\,\\bar{k}_{\\text{nbr}})$, what happens to both $|V_{\\text{active}}|$ and $\\bar{k}_{\\text{nbr}}$ as surface occupancy drops?",
+      explanation: "Sparse MACs equal $|V_{\\text{active}}| \\cdot \\bar{k}_{\\text{nbr}} \\cdot C_{\\text{in}} C_{\\text{out}}$. As surfaces thin out, fewer sites are active AND each active site has fewer occupied neighbors within its $3 \\times 3 \\times 3$ window, multiplying the MAC reduction."
     }
   ],
 
@@ -568,90 +568,90 @@ export const labV3LidarSparseConvBevOccupancy: LabDefinition<LabV3Sim> = {
     {
       id: "dd-intro-1",
       slideId: "intro-1",
-      title: "Lift-Splat-Shoot Frustum Unprojection and Pillar Pooling",
+      title: "Lift-Splat-Shoot Frustum Unprojection and Differentiable Pillar Pooling",
       category: "architecture",
-      markdown: "Philion and Fidler (2020) lift each 2D camera feature vector $f(u) \\in \\mathbb{R}^C$ at pixel $u$ across $D$ discrete depth bins via an outer product $\\alpha(d \\mid u)\\,f(u)$ predicted by a softmax depth head. Known camera intrinsics $K$ and extrinsics $(R, t)$ map each $(u, d)$ frustum point into 3D ego coordinates, where sum-pooling (splatting) aggregates all rays landing inside each vertical BEV pillar. The entire operation is differentiable, allowing BEV detection and planning losses to train the depth distribution end-to-end.",
+      markdown: "Philion and Fidler (2020) lift each 2D camera feature $f(u) \\in \\mathbb{R}^C$ across $D$ discrete depth bins via the rank-1 outer product $\\alpha(d \\mid u)\\,f(u)$ weighted by a softmax depth head. Known intrinsics $K$ and extrinsics $(R, t)$ map every $(u, d)$ frustum sample into 3D ego space, where cumulative-sum pillar pooling (splatting) sums all rays landing in each BEV cell in $O(HWD)$ time without sorting bottlenecks. Because splatting is fully differentiable, end-to-end 3D detection and map losses backpropagate directly into the depth distribution $\\alpha(d \\mid u)$.",
       formula: "c_{\\text{BEV}}(x, y) = \\sum_{u, d} \\alpha(d \\mid u) \\, f(u) \\, \\mathbb{I}\\!\\left[\\pi^{-1}(u, d; K, R, t) \\in \\text{cell}(x, y)\\right]",
       citations: ["philion2020lss"]
     },
     {
       id: "dd-intro-2",
       slideId: "intro-2",
-      title: "Depth Distribution Entropy and Radial Occupancy Smear",
+      title: "Depth Entropy, Wedge-Shaped Radial Smear, and BEVDepth Supervision",
       category: "theory",
-      markdown: "In monocular LSS, predicting a broad Gaussian depth distribution $\\alpha(d \\mid u) \\propto \\exp(-(d - d^*)^2 / (2\\sigma_d^2))$ deposits feature energy along the entire ray segment spanning $\\pm 2\\sigma_d$ around the true obstacle range $d^*$. Because perspective rays diverge radially from the camera center, wide $\\sigma_d$ creates wedge-shaped false-positive smears behind foreground cars that inflate the IoU union area. Explicit depth supervision from projected LiDAR points (as in BEVDepth) tightens $\\sigma_d$ dramatically at training time.",
+      markdown: "When a monocular LSS depth head predicts a broad Gaussian distribution $\\alpha(d \\mid u) \\propto \\exp(-(d - d_u^*)^2 / (2\\sigma_d^2))$, feature energy spreads across $\\pm 2\\sigma_d$ along diverging perspective rays, creating wedge-shaped false-positive occupancy behind foreground vehicles that inflates the IoU union denominator. Weak indirect BEV supervision alone struggles to collapse $\\sigma_d$ at long range; BEVDepth resolves this by projecting sparse LiDAR points into image space as explicit depth cross-entropy targets during training (while remaining camera-only at inference).",
       formula: "\\alpha(d \\mid u) = \\frac{\\exp\\!\\left(-(d - d_u^*)^2 / (2\\sigma_d^2)\\right)}{\\sum_{d'} \\exp\\!\\left(-(d' - d_u^*)^2 / (2\\sigma_d^2)\\right)}",
       citations: ["philion2020lss"]
     },
     {
       id: "dd-intro-3",
       slideId: "intro-3",
-      title: "Extrinsic SE(3) Alignment and Free-Space Ray Casting",
+      title: "Extrinsic SE(3) Alignment, Motion Compensation, and Log-Odds Ray Carving",
       category: "systems",
-      markdown: "Fusing camera BEV maps with 360-degree LiDAR requires accurate rigid transforms $T_{\\text{ego} \\leftarrow \\text{lidar}}, T_{\\text{ego} \\leftarrow \\text{cam}} \\in SE(3)$ and tight timestamp synchronization so fast-moving vehicles do not ghost across modalities. Beyond marking occupied surface endpoints, active LiDAR ray-casting updates log-odds occupancy along traversed empty voxels (echoing volumetric TSDF fusion), directly clearing monocular radial smears ahead of hits while covering blind spots outside the camera frustum.",
+      markdown: "Fusing camera BEV features with spinning 360-degree LiDAR requires accurate rigid transforms $T_{\\text{ego} \\leftarrow \\text{lidar}}, T_{\\text{ego} \\leftarrow \\text{cam}} \\in SE(3)$ plus ego-motion deskewing across the `100 ms` LiDAR sweep so moving vehicles do not double-image. Beyond marking occupied endpoints, volumetric ray-casting updates log-odds occupancy along traversed empty voxels (echoing TSDF fusion in Curless and Levoy, 1996), actively clearing radial camera smear ahead of hits while uncovering off-frustum blind spots.",
       formula: "p_{\\text{ego}} = R_{\\text{sensor}} \\, p_{\\text{sensor}} + t_{\\text{sensor}}, \\qquad O_{\\text{fused}} = (1 - w)\\,O_{\\text{cam}} + w\\,O_{\\text{lidar}}",
       citations: ["philion2020lss", "sola2017", "curless1996tsdf"]
     },
     {
       id: "dd-intro-4",
       slideId: "intro-4",
-      title: "Cubic Dense Voxel Compute and Memory Roofline",
+      title: "Cubic Dense Voxel Compute, Fractal Surface Scaling, and Memory Roofline",
       category: "systems",
-      markdown: "A dense $3 \\times 3 \\times 3$ 3D convolution on an $N \\times N \\times N$ grid with $C_{\\text{in}}$ input and $C_{\\text{out}}$ output channels requires $27 N^3 C_{\\text{in}} C_{\\text{out}}$ MACs and $O(N^3 C)$ activation memory. Scaling from $N = 32$ to $N = 128$ multiplies both compute and VRAM by $64\\times$, quickly hitting GPU memory bandwidth ceilings (Williams et al., 2009). Since physical 3D surfaces have fractal dimension near `2` rather than `3`, active surface fraction scales roughly as $O(1/N)$, making dense 3D grids asymptotically wasteful.",
+      markdown: "A dense $3 \\times 3 \\times 3$ 3D convolution on an $N^3$ grid burns $27 N^3 C_{\\text{in}} C_{\\text{out}}$ MACs and $O(N^3 C)$ activation VRAM. Quadrupling resolution from $N = 32$ to $N = 128$ multiplies both compute and memory by $64\\times$, rapidly saturating GPU memory bandwidth ceilings (Williams et al., 2009). Because physical outdoor surfaces are 2D manifolds embedded in 3D space, active site count scales as $O(N^2)$ so occupancy fraction decays as $O(1/N)$, making dense 3D tensors asymptotically wasteful as spatial precision increases.",
       formula: "\\text{MACs}_{\\text{dense}} = 27 \\, N^3 \\, C_{\\text{in}} \\, C_{\\text{out}}, \\qquad \\frac{|V_{\\text{surface}}|}{N^3} = O\\!\\left(N^{-1}\\right)",
       citations: ["graham2018submanifold", "williams2009roofline"]
     },
     {
       id: "dd-intro-5",
       slideId: "intro-5",
-      title: "Submanifold Sparse Convolutions and Hash-Table Rulebooks",
+      title: "Submanifold Sparse Convolutions, Spatial Hashing, and Rulebook Reuse",
       category: "architecture",
-      markdown: "Graham, Engelcke, and van der Maaten (2018) define a submanifold sparse convolution by restricting the output active coordinate set to equal the input set $S_{\\text{out}} = S_{\\text{in}}$. Implementation builds a spatial hash table mapping 3D integer coordinates $(x, y, z)$ to compact row indices and precomputes a kernel offset rulebook listing active $(q, p)$ pairs for each of the `27` offsets. Reusing one rulebook across all layers of the same resolution amortizes hash overhead while keeping deep backbones strictly surface-sparse.",
+      markdown: "Graham, Engelcke, and van der Maaten (2018) preserve exact sparsity across deep 3D networks by fixing $S_{\\text{out}} = S_{\\text{in}}$. Engines such as `spconv` and MinkowskiEngine map active 3D integer coordinates $(x, y, z)$ to dense row indices via GPU hash tables and build a 27-offset rulebook listing active $(q, p)$ pairs for each filter tap. Reusing that single rulebook across all residual blocks at a given spatial scale amortizes hash lookups, keeping compute proportional to $|V_{\\text{active}}|\\,\\bar{k}_{\\text{nbr}}$ rather than $27 N^3$.",
       formula: "y_p = \\sum_{q \\in \\mathcal{N}(p) \\cap S_{\\text{in}}} W_{q - p} \\, x_q, \\qquad \\forall p \\in S_{\\text{in}}",
       citations: ["graham2018submanifold"]
     },
     {
       id: "dd-step-1",
       slideId: "step-1",
-      title: "Impact of Depth Calibration Error on BEV IoU",
+      title: "Decomposing BEV IoU into Depth-Smear False Positives vs Occlusion Misses",
       category: "theory",
-      markdown: "For a binary occupancy grid thresholded at $\\tau$, Intersection over Union equals $\\text{TP}/(\\text{TP} + \\text{FP} + \\text{FN})$. Wide monocular depth uncertainty $\\sigma_d$ inflates false positives (`FP`) radially behind every visible object without increasing true positives (`TP`), suppressing IoU sharply. Tightening $\\sigma_d$ eliminates those radial false positives, yet misses (`FN`) on off-FOV or occluded objects remain unaffected until additional sensors or multi-camera rings cover the missing angles.",
+      markdown: "Thresholding a predicted BEV occupancy map into binary cells yields $\\text{IoU} = \\text{TP}/(\\text{TP} + \\text{FP}(\\sigma_d) + \\text{FN}_{\\text{occl}})$. Wide monocular depth uncertainty $\\sigma_d$ adds false positives strictly along visible rays behind foreground targets without changing true positives, depressing IoU. Tightening $\\sigma_d$ drives $\\text{FP}(\\sigma_d) \\to 0$, exposing the irreducible visibility floor set by $\\text{FN}_{\\text{occl}}$ from off-FOV and occluded targets, which only multi-camera rings, temporal motion, or 360-degree LiDAR can eliminate.",
       formula: "\\text{IoU} = \\frac{|\\hat{O} \\cap O^*|}{|\\hat{O} \\cup O^*|} = \\frac{\\text{TP}}{\\text{TP} + \\text{FP}(\\sigma_d) + \\text{FN}_{\\text{occl}}}",
       citations: ["philion2020lss"]
     },
     {
       id: "dd-bridge-2",
       slideId: "bridge-2",
-      title: "Early, Middle (BEV), and Late Multi-Sensor Fusion Tradeoffs",
+      title: "Early Point-Painting, Middle BEV Fusion, and Late Fusion Tradeoffs",
       category: "architecture",
-      markdown: "Autonomous stacks choose between early point-painting (projecting 2D image features onto sparse LiDAR points), middle BEV feature fusion (concatenating or blending camera LSS and LiDAR voxel grids in shared BEV space), and late box-level fusion. Middle BEV fusion preserves dense semantic context even where LiDAR beams miss small objects while anchoring metric range with laser hits, and gracefully degrades if one sensor drops out in rain or glare.",
+      markdown: "Multi-sensor 3D stacks face three fusion topologies: early point-painting projects camera semantic features onto sparse LiDAR returns (losing dense image detail where beams miss small objects), late fusion merges independent 3D boxes (failing when neither sensor alone clears confidence thresholds), and middle BEV fusion (BEVFusion) unprojects both modalities into one shared metric BEV tensor. Middle fusion preserves dense camera semantics alongside metric LiDAR geometry and degrades gracefully when fog, glare, or dropout impairs one sensor.",
       formula: "F_{\\text{BEV}} = \\Phi_{\\text{fuse}}\\!\\left(F_{\\text{cam}}^{\\text{LSS}},\\, F_{\\text{lidar}}^{\\text{sparse}}\\right)",
       citations: ["philion2020lss", "barfoot2017"]
     },
     {
       id: "dd-step-2",
       slideId: "step-2",
-      title: "Ray-Space Free-Space Carving vs Sensor Calibration Drift",
+      title: "Ray-Space Free-Space Carving vs Thermal and Mechanical Extrinsic Drift",
       category: "systems",
-      markdown: "Convex blending in BEV combines occupied LiDAR hits with free-space ray clearing: cells traversed before a laser return get attenuated by $(1 - w)$, erasing camera smear cleanly. In real field deployments, however, mechanical vibration or thermal expansion can shift camera-to-LiDAR extrinsics by even `0.5` degrees, misaligning projected edges at `50` meters by nearly half a meter; online extrinsic verification is therefore essential before trusting high fusion weights.",
+      markdown: "Attenuating traversed empty-ray voxels by $(1 - w)$ cleans camera radial smear immediately while anchoring occupied hits to `0.96` confidence. In deployed vehicles, however, roof-rack vibration or thermal expansion can shift camera-to-LiDAR extrinsics by `0.5` degrees (`0.0087 rad`), displacing projected edges by $\\Delta y \\approx Z\\Delta\\theta \\approx 0.44\\text{ m}$ at `50 m` range. Production stacks therefore run continuous online extrinsic self-calibration or cross-attention deformable BEV queries that tolerate small geometric misalignments.",
       formula: "\\Delta y_{\\text{misalign}} \\approx Z \\, \\Delta\\theta \\approx 50\\text{ m} \\times 0.0087\\text{ rad} \\approx 0.44\\text{ m}",
       citations: ["barfoot2017", "philion2020lss"]
     },
     {
       id: "dd-bridge-3",
       slideId: "bridge-3",
-      title: "Submanifold Dilation vs Strided Downsampling Receptive Fields",
+      title: "Topological Disconnection in Submanifold Stacks and Strided Bridging",
       category: "architecture",
-      markdown: "Because submanifold layers never create new active voxels in empty air, two disconnected surfaces separated by a one-voxel air gap cannot exchange information through submanifold layers alone. Production 3D backbones (such as MinkowskiNet and SpConv encoders) alternate submanifold blocks with occasional strided regular sparse downsampling convolutions, coarsening the grid so nearby parts merge at lower resolution and communicate globally before upsampling or collapsing into 2D BEV.",
+      markdown: "Because stride-1 submanifold layers strictly preserve $S_{\\text{out}} = S_{\\text{in}}$, their receptive field propagates solely along connected components of the active voxel graph; two surfaces separated by even a `1`-voxel empty gap never communicate through any number of submanifold blocks. Production sparse encoders (SpConv, MinkowskiNet) therefore alternate submanifold residual blocks with occasional stride-2 regular sparse downsampling convolutions, coarsening coordinates via $\\lfloor p/2 \\rfloor$ so nearby objects merge across air gaps and exchange global context.",
       formula: "S_{\\text{down}} = \\left\\{ \\lfloor p / 2 \\rfloor : p \\in S_{\\text{in}} \\right\\}",
       citations: ["graham2018submanifold"]
     },
     {
       id: "dd-step-3",
       slideId: "step-3",
-      title: "Real-World Speedup vs Theoretical MAC Ratio on GPUs",
+      title: "Theoretical MAC Ratios vs GPU Wall-Clock Speedup Under Implicit GEMM",
       category: "systems",
-      markdown: "While the theoretical MAC ratio $27 N^3 / (|V_{\\text{active}}| \\bar{k}_{\\text{nbr}})$ can exceed `100x` at `2%` occupancy, measured wall-clock GPU speedup is somewhat lower because gathering scattered active rows into GEMM buffers is memory-bandwidth bound. Modern sparse libraries (`spconv`, TorchSparse) fuse implicit GEMM kernels with sorted coordinate rulebooks to keep Tensor Cores fed while preserving the massive memory footprint reduction that makes high-resolution 3D occupancy networks deployable onboard.",
+      markdown: "Substituting $|V_{\\text{active}}| = \\rho N^3$ shows the theoretical MAC ratio $27 / (\\rho \\,\\bar{k}_{\\text{nbr}})$ exceeds `100x` at `2%` occupancy while remaining invariant to $N$ at fixed $\\rho$. On real GPUs, measured wall-clock speedup trails the raw MAC ratio because gathering scattered active rows for each offset is memory-bandwidth bound on the roofline (Williams et al., 2009). Modern sparse kernels (`spconv` v2, TorchSparse) fuse implicit GEMM with bitmask rulebooks and sorted coordinate grouping to keep Tensor Cores utilized while cutting activation VRAM by `10x` to `50x`.",
       formula: "\\text{MACs}_{\\text{sparse}} = |V_{\\text{active}}| \\, \\bar{k}_{\\text{nbr}} \\, C_{\\text{in}} \\, C_{\\text{out}}, \\qquad \\bar{k}_{\\text{nbr}} \\le 27",
       citations: ["graham2018submanifold", "williams2009roofline"]
     }

@@ -219,7 +219,7 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
       id: "intro-scurve",
       kicker: "The Folded Manifold",
       title: "2. Why Ordinary MSE Regression Collapses Into Empty Space",
-      body: "Slide 1 showed an S-curve where one horizontal input $x$ admits three distinct vertical targets $t$. What goes wrong if we train a standard neural network with **Mean Squared Error (MSE)** loss? Minimizing squared error is mathematically identical to fitting a single Gaussian bell curve ($K = 1$) around one predicted value per input. Because the single number minimizing average squared distance to three branches is their **conditional mean** $\\mathbb{E}[t \\mid x]$, the red curve slices straight through the forbidden empty region between the upper and lower amber folds.\n\nTo grade an entire probability distribution rather than a single line, we use **Negative Log-Likelihood (NLL)**, the average surprise $-\\ln p(t_n \\mid x_n)$ charged across all $N$ true points (lower NLL is better, so taller $\\exp(-\\mathrm{NLL})$ bars on the right are better). Forced to cover all three folds with one bell, $K = 1$ smears dilute blue probability over empty space and earns a short likelihood bar. Next, we replace that single bell with a flexible mixture.",
+      body: "Slide 1 showed an S-curve where one horizontal input $x$ admits three distinct vertical targets $t$. What goes wrong if we train a standard neural network with **Mean Squared Error (MSE)** loss? Minimizing squared error is mathematically identical to fitting a single Gaussian bell curve ($K = 1$) around one predicted value per input. Because the single number minimizing average squared distance to three branches is their **conditional mean** $\\mathbb{E}[t \\mid x]$, the red curve slices straight through the forbidden empty region between the upper and lower amber folds.\n\nTo grade an entire probability distribution rather than a single line, we minimize **Negative Log-Likelihood (NLL)**, $\\mathrm{NLL} = -\\frac{1}{N}\\sum_{n=1}^N \\ln p(t_n \\mid x_n)$, measuring average surprise across all $N$ true observations (lower NLL is better, so taller $\\exp(-\\mathrm{NLL})$ bars on the right are better). Forced to cover all three folds with one bell, $K = 1$ smears dilute blue probability over empty space and earns a short likelihood bar. Next, we replace that single bell with a flexible mixture.",
       callout: "MSE regression is locked to the conditional mean, which lands in empty forbidden space whenever targets branch.",
       presetPatch: { view: "mdn", numComponents: 1, noise: 0.05 }
     },
@@ -227,7 +227,7 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
       id: "intro-mdn",
       kicker: "Mixture Density Networks",
       title: "3. Representing Multiple Branches With Mixture Density Networks",
-      body: "Slide 2 showed why a single Gaussian cannot hug disconnected branches at the same time. A **Mixture Density Network (MDN)** fixes unimodal collapse by having the neural network output the parameters of $K = 3$ separate Gaussian bells for every input $x$. Think of it as predicting a menu of candidate motions along with how likely each candidate is.\n\nEach branch $k$ has three learned numbers conditioned on $x$. First, a **mixing (gating) weight** $\\pi_k(x) \\in [0, 1]$, normalized by a softmax layer so all weights sum to `1`, gives the probability that branch $k$ is active at $x$. Second, a **branch mean** $\\mu_k(x)$ places the red, blue, and green curves directly onto the lower, middle, and upper S-curve folds. Third, a **branch standard deviation** $\\sigma_k(x)$ measures local scatter around each fold. Sampling one active component yields a valid, collision-free motion and drives the purple $K = 3$ likelihood bar much higher. Next, we leave crowded data behind and ask how a model recognizes regions it has never seen.",
+      body: "Slide 2 showed why a single Gaussian cannot hug disconnected branches at the same time. A **Mixture Density Network (MDN)** fixes unimodal collapse by outputting $K = 3$ conditional Gaussians per input: $p(t \\mid x) = \\sum_{k=1}^K \\pi_k(x)\\,\\mathcal{N}(t \\mid \\mu_k(x), \\sigma_k^2(x))$. Think of it as predicting a menu of candidate motions along with how likely each candidate is.\n\nEach branch $k$ has three learned numbers conditioned on $x$. First, a **mixing (gating) weight** $\\pi_k(x) \\in [0, 1]$, normalized by softmax so $\\sum_k \\pi_k(x) = 1$, gives the probability that branch $k$ is active at $x$. Second, a **branch mean** $\\mu_k(x)$ places the red, blue, and green curves directly onto the lower, middle, and upper S-curve folds. Third, a **branch standard deviation** $\\sigma_k(x)$ measures local scatter around each fold. Sampling one active component yields a valid, collision-free motion and drives the purple $K = 3$ likelihood bar much higher. Next, we leave crowded data behind and ask how a model recognizes regions it has never seen.",
       callout: "Predicting input-dependent weights, centers, and widths lets an MDN represent every valid branch without averaging them.",
       presetPatch: { view: "mdn", numComponents: 3, noise: 0.05 }
     },
@@ -235,7 +235,7 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
       id: "intro-aleatoric",
       kicker: "Uncertainty Decomposition",
       title: "4. Separating Sensor Noise From Model Ignorance",
-      body: "Slides 1 through 3 handled ambiguity inside dense data, yet safety-critical robots also enter unfamiliar territory with zero training examples. Switch your eye to the split-cluster plot on the left: 18 red observations sit on the outer edges while the shaded central **out-of-distribution (OOD) gap** $[-0.8, 0.8]$ contains no training points at all. Good safety monitors must separate two completely different kinds of doubt.\n\n**Aleatoric uncertainty** (from Latin *alea*, meaning dice) is irreducible measurement noise built into the physical sensor or environment. Even if you collect millions of readings on the red clusters, that noise never disappears, forming the flat baseline floor of `0.05` on the right panel. **Epistemic uncertainty** (from Greek *episteme*, meaning knowledge) is model ignorance caused by missing data; it stays tiny near the red dots, blooms sharply across the empty gap $[-0.8, 0.8]$, and shrinks whenever new measurements arrive there. Next, we compare two practical neural architectures that expose epistemic doubt.",
+      body: "Slides 1 through 3 handled ambiguity inside dense data, yet safety-critical robots also enter unfamiliar territory with zero training examples. Switch your eye to the split-cluster plot on the left: 18 red observations sit on the outer edges while the shaded central **out-of-distribution (OOD) gap** $[-0.8, 0.8]$ contains no training points at all. By the law of total variance, total predictive variance splits additively into $\\operatorname{Var}(y \\mid x, \\mathcal{D}) = \\sigma^2_{\\mathrm{al}}(x) + \\sigma^2_{\\mathrm{ep}}(x)$.\n\n**Aleatoric uncertainty** $\\sigma^2_{\\mathrm{al}}$ (from Latin *alea*, meaning dice) is irreducible measurement noise built into the physical sensor or environment; even millions of readings on the red clusters never remove it, leaving the flat `0.05` floor on the right panel. **Epistemic uncertainty** $\\sigma^2_{\\mathrm{ep}}$ (from Greek *episteme*, meaning knowledge) is model ignorance caused by missing data; it stays tiny near the red dots, blooms sharply across the empty gap $[-0.8, 0.8]$, and shrinks whenever new measurements arrive there. Next, we compare two practical neural architectures that expose epistemic doubt.",
       callout: "Aleatoric noise stays flat even inside dense data, whereas epistemic ignorance spikes inside unobserved gaps.",
       presetPatch: { view: "ood", ensembleSize: 5, klWeight: 0.1 }
     },
@@ -253,18 +253,18 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
     {
       id: "mdn-collapse",
       title: "Unimodal MSE Collapse",
-      body: "Begin with the three-component MDN hugging all three folds of the amber S-curve, concentrating dark purple density right onto the observations while keeping the right-hand likelihood bar tall. Notice what happens when we strip away multi-branch modeling and force the network to behave like an ordinary squared-error regressor.\n\nUse the MDN Components control to collapse the model down to a single Gaussian branch, and observe both panels at once. On the left, watch the three clean branch curves vanish into a single red line slicing through empty space inside a wide, washed-out blue band. On the right, compare the two $\\exp(-\\mathrm{NLL})$ bars to see how severely unimodal averaging degrades conditional likelihood.",
-      tryPrompt: "Collapse the mixture model down to a single unimodal regressor and inspect how the mean curve cuts through empty space while likelihood drops.",
-      takeaway: "Unimodal MSE regression averages competing target modes into invalid intermediate predictions.",
-      whyExplanation: "You just triggered unimodal averaging collapse, the exact neural-modeling failure mode of squared-error regression on inverse problems. Restricting the head to one Gaussian forces it to predict the conditional expectation $\\mathbb{E}[t \\mid x]$ across all three folds simultaneously, which lands in forbidden empty space and inflates variance so wide that mean negative log-likelihood rises sharply.",
+      body: "Begin with the three-component MDN hugging all three folds of the amber S-curve, concentrating dark purple density right onto the observations while holding the right-hand $\\exp(-\\mathrm{NLL})$ likelihood bar tall.\n\nA teammate argues that three mixture heads are unnecessary complexity for a 1D regression curve, claiming that a single-component MSE regressor will still follow the occupied amber dots closely without much loss in conditional likelihood. Test that claim directly on the folded S-curve to discover where a unimodal model actually places its prediction and probability mass.",
+      tryPrompt: "Test the unimodal sufficiency claim on the folded S-curve by comparing what happens when the density head is restricted to a single Gaussian regressor.",
+      takeaway: "Unimodal MSE regression averages competing target modes into invalid intermediate predictions inside empty space.",
+      whyExplanation: "You just falsified the unimodal claim and triggered mode-averaging collapse, a classic neural-modeling failure on inverse problems. Restricting the head to $K = 1$ forces the network to predict the conditional mean $\\mathbb{E}[t \\mid x]$ across all three folds simultaneously, slicing straight through empty space and inflating variance so wide that $\\exp(-\\mathrm{NLL})$ plunges sharply.",
       presetPatch: { view: "mdn", numComponents: 3, noise: 0.05 },
       visibleControls: ["view", "numComponents", "noise"],
       canvasStage: "mixture-k3",
       visibleLayers: ["density", "points", "means"],
       focusHandles: ["noiseHandle"],
       goal: {
-        prompt: "Trigger unimodal MSE collapse on the folded S-curve so a single mean curve slices through empty space and likelihood drops.",
-        hint: "Change the MDN Components toggle from the multi-branch mixture option to the single-component MSE option.",
+        prompt: "Expose unimodal MSE collapse on the folded S-curve so a single mean curve cuts through empty space and conditional likelihood drops.",
+        hint: "Minimizing ordinary Mean Squared Error corresponds to fitting how many Gaussian components $K$ per input $x$, and what happens to the three branches under that restriction?",
         check: (sim: LabM7Sim) => sim.view === "mdn" && sim.numComponents === 1
       },
       bridgePages: [
@@ -272,7 +272,7 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
           id: "bridge-mdn",
           kicker: "Inverse Ambiguity",
           title: "Preparing for MDN Mixture Modeling",
-          body: "Before touching the controls, connect the geometry of the folded S-curve to the loss function we minimize. When a single observation $x$ can come from three disconnected vertical branches, one Gaussian bell has no way to place sharp probability on all three at once. Minimizing squared error therefore compromises by placing its mean right in the empty middle and blowing up its variance to reach the outer dots.\n\nA **Mixture Density Network** breaks that compromise by outputting $K = 3$ conditional Gaussians, each with its own center $\\mu_k(x)$, spread $\\sigma_k(x)$, and softmax gating probability $\\pi_k(x)$. Together they carve sharp probability mass onto every valid fold while leaving forbidden gaps near zero. Next, you will intentionally collapse the mixture down to one component to see the damage firsthand.",
+          body: "Before touching the controls, connect the geometry of the folded S-curve to the loss function we minimize. When a single observation $x$ can come from three disconnected vertical branches, one Gaussian bell has no way to place sharp probability on all three at once. Minimizing squared error therefore compromises by placing its mean right in the empty middle and blowing up its variance to reach the outer dots.\n\nA **Mixture Density Network** breaks that compromise by outputting $K = 3$ conditional Gaussians, each with its own center $\\mu_k(x)$, spread $\\sigma_k(x)$, and softmax gating probability $\\pi_k(x)$. Together they carve sharp probability mass onto every valid fold while leaving forbidden gaps near zero. Next, you will intentionally test the single-component limit to see the damage firsthand.",
           callout: "Comparing one Gaussian against three reveals why multimodal heads are essential for ambiguous inverse problems."
         }
       ],
@@ -283,33 +283,33 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
         citations: ["bishop2006prml", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "A self-driving policy learns from demonstrations that pass symmetrically left (`-1 rad`) or right (`+1 rad`) around a parked truck. Why does training a standard MSE neural network cause a head-on collision?",
+        question: "A self-driving policy learns from demonstrations that pass symmetrically left (`-1 rad`) or right (`+1 rad`) around a parked truck. An engineer argues that doubling the network depth will fix an MSE-trained policy so it picks one safe side. Why will deeper MSE still crash?",
         options: [
-          "Minimizing MSE predicts the conditional mean (`0 rad`), averaging two safe branches straight into the obstacle between them",
-          "MSE neural networks cannot represent nonlinear functions of camera inputs",
-          "MSE loss automatically ignores positive steering angles whenever noise is nonzero",
-          "MSE optimization forces the predicted variance to collapse to zero on multimodal targets"
+          "Regardless of network capacity, the exact global minimizer of MSE is the conditional expectation $\\mathbb{E}[t \\mid x] = 0\\text{ rad}$, driving straight into the truck between the two safe paths",
+          "Deeper MSE networks suffer vanishing gradients whenever steering angles are symmetric around zero",
+          "MSE loss automatically drops negative steering demonstrations whenever observation noise is nonzero",
+          "Deeper MSE models shrink predicted variance to zero and memorize only the left turn"
         ],
         correctIndex: 0,
-        explanation: "Squared error is minimized by the conditional expectation $\\mathbb{E}[t \\mid x]$. Averaging `-1 rad` and `+1 rad` produces `0 rad`, placing the prediction directly in the empty collision zone between the two safe maneuvers.",
-        hint: "Ask which single number minimizes average squared distance to `-1` and `+1`."
+        explanation: "Because $\\mathbb{E}[(y(x) - t)^2]$ is minimized globally by $y^*(x) = \\mathbb{E}[t \\mid x]$ regardless of architecture capacity, averaging `-1 rad` and `+1 rad` still yields `0 rad`. Fixing mode averaging requires a multimodal head (MDN, flow matching, or diffusion), not extra hidden layers.",
+        hint: "Does adding more neural layers change which single number minimizes average squared distance to `-1` and `+1`?"
       }
     },
     {
       id: "mdn-mixture",
       title: "Mixture Density Networks (K=3)",
-      body: "In Step 1, you saw the single red MSE line slice helplessly through the empty middle of the S-curve while the likelihood bar plunged. Now repair that collapse by restoring a multi-component mixture head so the model can track all three folds simultaneously.\n\nSwitch the component selector to enable multiple conditional Gaussians, and optionally drag the `Noise` handle beneath the left plot to watch how sensor jitter softens the density bands. Notice how the red, blue, and green mean curves lock onto the lower, middle, and upper branches while dark purple density withdraws from empty space and lifts the $\\exp(-\\mathrm{NLL})$ bar sharply upward.",
-      tryPrompt: "Replace unimodal regression with a multi-component mixture density so separate branch curves track all three S-curve folds and lift conditional likelihood.",
+      body: "In Step 1, you saw the single red MSE line slice helplessly through the empty middle of the S-curve while diluted blue density dragged the $\\exp(-\\mathrm{NLL})$ bar down. A unimodal regressor simply cannot place sharp probability on three separated folds simultaneously.\n\nTo give a robot arm valid, collision-free inverse-kinematics targets across this entire folded manifold, restore a multi-branch conditional density head that tracks all three folds cleanly and lifts conditional likelihood sharply above the unimodal baseline.",
+      tryPrompt: "Resolve the multivalued S-curve with a multimodal conditional density head so separate branches hug all three folds and conditional likelihood climbs.",
       takeaway: "Multi-component MDNs track distinct inverse branches cleanly and achieve far higher conditional likelihood than MSE.",
-      whyExplanation: "Maximizing the three-component mixture log-likelihood lets each branch head specialize on a single fold of the S-curve with its own tight learned standard deviation $\\sigma_k(x)$. Pulling probability mass out of empty regions and concentrating it onto the occupied amber folds slashes negative log-likelihood and raises $\\exp(-\\mathrm{NLL})$ dramatically.",
+      whyExplanation: "Maximizing the three-component mixture log-likelihood lets each branch head specialize on a single S-curve fold with its own tight learned standard deviation $\\sigma_k(x)$ and softmax gate $\\pi_k(x)$. Pulling probability mass out of empty gaps onto occupied amber folds slashes NLL and raises $\\exp(-\\mathrm{NLL})$ dramatically, though training MDNs in practice requires variance floors and `logsumexp` stability to avoid component collapse.",
       presetPatch: { view: "mdn", numComponents: 1, noise: 0.05 },
       visibleControls: ["view", "numComponents", "noise"],
       canvasStage: "mixture",
       visibleLayers: ["density", "points", "means"],
       focusHandles: ["noiseHandle"],
       goal: {
-        prompt: "Resolve the multivalued S-curve with a multimodal mixture density so separate curves hug all three folds and likelihood climbs.",
-        hint: "Use the MDN Components selector to switch from the unimodal MSE setting to the multi-component MDN setting.",
+        prompt: "Eliminate unimodal collapse so distinct branches track all three S-curve folds and conditional likelihood climbs.",
+        hint: "How many distinct vertical target branches $t$ coexist for a single horizontal input $x$ in the middle of the S-curve, and how many Gaussian components must $p(t \\mid x)$ predict to avoid averaging them?",
         check: (sim: LabM7Sim) => sim.view === "mdn" && sim.numComponents === 3
       },
       formalization: {
@@ -321,30 +321,30 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
       microCheck: {
         question: "At an input $x$ near the far left edge of the S-curve, only the lower branch exists while the upper two folds disappear. How does a trained 3-component MDN suppress the two unused branches at that $x$?",
         options: [
-          "It permanently deletes two output heads from the neural network architecture",
+          "It prunes the two unused output heads permanently during training",
           "It inflates the observation noise parameter globally across the entire input domain",
           "Its input-dependent softmax gating weights $\\pi_k(x)$ assign near `1` to the active lower branch and near `0` to the two absent branches",
-          "It sets all three branch means $\\mu_k(x)$ to zero outside the middle interval"
+          "It sets the unused branch means $\\mu_k(x)$ equal to zero outside the middle interval"
         ],
         correctIndex: 2,
-        explanation: "Because mixing coefficients $\\pi_k(x)$ depend on $x$ through a softmax layer, the network smoothly shifts probability weight onto whichever branches actually exist at each input location.",
-        hint: "Think about which MDN output acts as an input-dependent gate that sums to 1 at every x."
+        explanation: "Because mixing coefficients $\\pi_k(x)$ depend on $x$ through a softmax layer, the network smoothly shifts probability weight onto whichever branches actually exist at each input location without changing architecture.",
+        hint: "Which MDN output parameter acts as an input-dependent probability gate that sums to `1` at every $x$?"
       }
     },
     {
       id: "ensemble-ood",
       title: "Deep Ensembles in OOD Gaps",
-      body: "Now switch from the S-curve into the `Ensemble & BNN OOD` view to examine epistemic uncertainty on the split-cluster dataset. Eighteen red training points constrain the outer edges, leaving the shaded amber center $[-0.8, 0.8]$ completely empty. With very few ensemble members active initially, sample disagreement across the gap looks sparse and noisy.\n\nUse the Ensemble Members slider or drag the horizontal handle beneath the left panel to train a fuller ensemble of independently initialized networks. Watch how all thin purple curves agree tightly on the red observations while fanning apart dramatically across the empty gap, lifting the solid purple epistemic variance curve far above the flat `0.05` aleatoric baseline on the right panel.",
-      tryPrompt: "Switch to the Ensemble & BNN OOD view and grow the deep ensemble until member disagreement clearly blooms across the empty central gap.",
+      body: "Having handled multimodal ambiguity inside dense data, move now to the split-cluster **out-of-distribution (OOD)** problem where 18 red observations occupy the outer flanks while the shaded center $[-0.8, 0.8]$ contains zero training data. A tiny two-member ensemble starts with noisy, unreliable disagreement across that empty center.\n\nA colleague claims that two independently initialized networks are already enough to capture reliable epistemic uncertainty inside $[-0.8, 0.8]$, arguing that adding more members barely changes the variance profile. Switch into the OOD uncertainty view and test whether a richer multi-member ensemble exposes a crisp contrast between tight in-data agreement and strong OOD divergence.",
+      tryPrompt: "Switch to the Ensemble & BNN OOD view and test a richer multi-member ensemble to reveal clear epistemic divergence across the empty central gap.",
       takeaway: "Independently initialized deep ensemble members agree on observed data yet diverge inside OOD gaps, exposing epistemic uncertainty.",
-      whyExplanation: "Each ensemble member starts from a distinct random weight prior and bootstrap sample of the 18 training points. Data pins all members together near the left and right clusters, keeping in-distribution disagreement tiny; inside the unobserved interval $[-0.8, 0.8]$, different random priors pull the curves apart and inflate the empirical variance $\\sigma^2_{\\mathrm{ep}}(x)$.",
+      whyExplanation: "Each ensemble member starts from a distinct random initialization and bootstrap resample of the 18 training points. Data pins all members together near the outer clusters, keeping in-distribution disagreement tiny; inside the unobserved interval $[-0.8, 0.8]$, different priors pull member functions apart and stabilize the sample variance $\\sigma^2_{\\mathrm{ep}}(x)$ above the `0.05` aleatoric floor, at the systems tradeoff of $M$-times training and inference cost.",
       presetPatch: { view: "mdn", numComponents: 3, ensembleSize: 2, klWeight: 0.02 },
       visibleControls: ["view", "ensembleSize", "klWeight"],
       visibleLayers: ["ensembleBand", "memberPreds", "oodGap"],
       focusHandles: ["ensembleHandle"],
       goal: {
-        prompt: "Inspect the split-cluster OOD gap with a multi-member deep ensemble large enough to reveal clear epistemic divergence across the empty center.",
-        hint: "First switch View Mode to Ensemble & BNN OOD, then raise Ensemble Members using the slider or bottom handle until several purple curves fan apart in the gap.",
+        prompt: "Inspect the split-cluster OOD gap with a sufficiently rich deep ensemble to expose clear epistemic divergence across the empty center.",
+        hint: "Why does a two-member sample produce a noisy estimate of $\\sigma^2_{\\mathrm{ep}}(x) = \\frac{1}{M-1}\\sum_{m=1}^M (\\hat{y}_m(x) - \\bar{y}(x))^2$, and which view and ensemble richness stabilize disagreement inside $[-0.8, 0.8]$?",
         check: (sim: LabM7Sim) => sim.view === "ood" && sim.ensembleSize >= 4
       },
       bridgePages: [
@@ -367,17 +367,17 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
     {
       id: "bnn-kl",
       title: "Bayes-by-Backprop & KL Prior",
-      body: "In Step 3, you saw how a Deep Ensemble exposes epistemic doubt by training multiple separate networks. Stay in the `Ensemble & BNN OOD` view and look at the right panel, where the dashed amber curve shows a single **Bayes-by-Backprop** variational network competing directly against the solid purple ensemble variance.\n\nRight now, the KL prior penalty sits near its floor, giving the variational posterior almost no pull toward the prior distribution $p(\\theta)$. Strengthen the BNN KL Weight control and watch how the dashed amber peak across the shaded OOD gap reshapes relative to the flat `0.05` aleatoric floor and the purple ensemble curve. Notice how tuning the prior weight trades data fidelity against smoothness and prior precision.",
-      tryPrompt: "Strengthen the variational KL prior penalty on the Bayesian neural network and observe how its dashed amber variance curve reshapes across the OOD gap.",
-      takeaway: "Variational BNNs trade data fit against prior KL regularization, propagating weight covariance into analytical predictive variance.",
-      whyExplanation: "In variational Bayes-by-Backprop, strengthening the KL weight adds prior precision to the feature information matrix $\\Phi^\\top \\Phi$, regularizing the posterior weight covariance $\\Sigma_\\theta$ along directions unsupported by training data. Propagating $\\Sigma_\\theta$ into predictive variance $\\sigma^2_{\\mathrm{al}}(1 + \\phi(x)^\\top \\Sigma_\\theta \\phi(x))$ directly governs how conservatively the BNN flags uncertainty inside the OOD gap.",
+      body: "In Step 3, you saw how a Deep Ensemble exposes epistemic doubt across $[-0.8, 0.8]$ using multiple separate networks. Stay in `Ensemble & BNN OOD` view and compare the solid purple ensemble curve against the dashed amber curve of a single **Bayes-by-Backprop** variational network whose prior KL penalty currently sits near its floor (`0.02`).\n\nA student inspects $\\mathcal{L}_{\\mathrm{VB}} = D_{\\mathrm{KL}}(q_\\phi(\\theta) \\parallel p(\\theta)) - \\sum_n \\mathbb{E}_{q_\\phi}[\\ln p(y_n \\mid x_n, \\theta)]$ and claims that keeping the KL prior weight as close to zero as possible is always superior because it maximizes data fit without prior bias. Test how moving away from that minimal prior penalty reshapes the BNN's dashed amber predictive variance across the OOD gap.",
+      tryPrompt: "Test the minimal-KL claim by probing stronger variational prior regularization and observing how the BNN's dashed amber predictive variance responds across the OOD gap.",
+      takeaway: "Variational BNNs trade data fidelity against prior KL regularization, propagating posterior weight covariance into analytical predictive variance.",
+      whyExplanation: "In variational Bayes-by-Backprop, the KL weight controls prior precision $\\lambda_{\\mathrm{KL}}$ inside posterior covariance $\\Sigma_\\theta = (\\sigma_{\\mathrm{al}}^{-2}\\Phi^\\top \\Phi + \\lambda_{\\mathrm{KL}} I)^{-1}$. Propagating $\\Sigma_\\theta$ into predictive variance $\\sigma^2_{\\mathrm{al}} + \\phi(x)^\\top \\Sigma_\\theta \\phi(x)$ governs how conservatively the BNN flags unseen regions: vanishing KL collapses toward overconfident MLE point weights, whereas excessive KL underfits the observations.",
       presetPatch: { view: "ood", ensembleSize: 5, klWeight: 0.02 },
       visibleControls: ["view", "ensembleSize", "klWeight"],
       visibleLayers: ["bnnVar", "aleatoricVar"],
       focusHandles: ["ensembleHandle"],
       goal: {
-        prompt: "Strengthen the BNN prior penalty past its minimal baseline so variational KL regularization visibly shapes the dashed amber OOD variance peak.",
-        hint: "Stay in Ensemble & BNN OOD view and move the BNN KL Weight slider rightward while watching the dashed amber curve on the right panel.",
+        prompt: "Move the variational BNN away from its near-zero prior baseline so KL regularization visibly shapes the dashed amber OOD variance peak.",
+        hint: "In $\\Sigma_\\theta = (\\sigma_{\\mathrm{al}}^{-2}\\Phi^\\top \\Phi + \\lambda_{\\mathrm{KL}} I)^{-1}$, how does strengthening the prior weight $\\lambda_{\\mathrm{KL}}$ regularize feature directions unsupported by data inside the OOD gap?",
         check: (sim: LabM7Sim) => sim.view === "ood" && sim.klWeight > 0.05
       },
       formalization: {
@@ -392,73 +392,73 @@ export const labM7MdnBnnEnsembles: LabDefinition<LabM7Sim> = {
   masteryQuiz: [
     {
       id: "q1",
-      title: "MSE Failure in Inverse Kinematics",
-      question: "A robotic manipulator dataset contains both elbow-up (`+60 deg`) and elbow-down (`-60 deg`) joint solutions for the same hand target $x$. What does a standard MSE-trained network predict at $x$?",
+      title: "Global Mean vs Mode Selection in an MDN",
+      question: "You train a 2-component MDN on symmetric elbow-up (`+60 deg`) and elbow-down (`-60 deg`) robot solutions, and it fits both modes cleanly with $\\pi_1(x) = \\pi_2(x) = 0.5$. A teammate then commands the arm using the MDN's expected value $\\mathbb{E}[t \\mid x] = \\sum_k \\pi_k(x)\\mu_k(x)$. What happens and why?",
       options: [
-        "It randomly samples either `+60 deg` or `-60 deg` with equal probability",
-        "It predicts the conditional mean (`0 deg`), landing straight in the invalid empty space between both valid postures",
-        "It automatically fits two separate Gaussian peaks once the network has two hidden layers",
-        "It refuses to output a prediction until epistemic uncertainty is estimated"
+        "The arm randomly picks either `+60 deg` or `-60 deg`, reaching the target cleanly",
+        "Taking the global expectation averages the two branches back to `0 deg`, recreating the exact invalid-gap failure of MSE regression",
+        "The softmax weights automatically set one branch to `1.0` whenever an expectation is evaluated",
+        "The predicted variance $\\sigma_k(x)$ shifts the mean onto the closer of the two valid branches"
       ],
       correctIndex: 1,
-      hint: "Remember what summary statistic minimizes expected squared distance to a multimodal conditional distribution.",
-      explanation: "Least-squares regression is uniquely minimized by the conditional expectation $\\mathbb{E}[t \\mid x]$. Averaging `+60 deg` and `-60 deg` yields `0 deg`, an invalid posture that misses the target completely."
+      hint: "What value does $0.5(+60^\\circ) + 0.5(-60^\\circ)$ produce, and should a robot controller average mixture modes or pick one active component?",
+      explanation: "Even a perfectly trained multimodal MDN still has global expectation $\\sum_k \\pi_k \\mu_k = 0^\\circ$ right inside the forbidden gap. Controllers must select the dominant mode $\\arg\\max_k \\pi_k(x)$ or sample from one active component instead of averaging branches."
     },
     {
       id: "q2",
-      title: "MDN Softmax Gating Weights",
-      question: "How does a Mixture Density Network decide which of its $K$ Gaussian branches should dominate at a given input location $x$?",
+      title: "MDN Variance Floors and Parameterization",
+      question: "When building a Mixture Density Network output head, why do engineers parameterize branch scales via $\\sigma_k(x) = \\operatorname{softplus}(z_k^\\sigma) + \\sigma_{\\min}$ instead of raw unconstrained linear outputs?",
       options: [
-        "It fixes constant global prior weights independent of $x$ before training begins",
-        "It drops any component whose standard deviation falls below the sensor noise floor",
-        "It outputs input-dependent mixing coefficients $\\pi_k(x)$ through a softmax head so they stay nonnegative and sum to `1` at every $x$",
-        "It runs k-means clustering at test time to pick the closest training point"
+        "To force all $K$ Gaussian components to share one identical homoscedastic variance",
+        "To guarantee that $\\sum_{k=1}^K \\sigma_k(x) = 1$ at every input coordinate $x$",
+        "To enforce strict positivity and prevent variance singularity where one component collapses onto a single data point ($\\sigma_k \\to 0$) and drives NLL to $-\\infty$",
+        "To make mixture negative log-likelihood strictly convex in all network weights"
       ],
       correctIndex: 2,
-      hint: "Look at the dependence on $x$ inside $p(t \\mid x) = \\sum_k \\pi_k(x) \\mathcal{N}(t \\mid \\mu_k(x), \\sigma_k^2(x))$.",
-      explanation: "Mixing coefficients $\\pi_k(x)$ are predicted by the neural network as a function of $x$ and normalized via softmax, allowing branches to switch on or off smoothly across input space."
+      hint: "What happens to $\\mathcal{N}(t_n \\mid \\mu_k, \\sigma_k^2) = (2\\pi \\sigma_k^2)^{-1/2} \\exp(-(t_n - \\mu_k)^2/(2\\sigma_k^2))$ if $\\mu_k = t_n$ and $\\sigma_k \\to 0^+$?",
+      explanation: "A Gaussian density evaluated right at its own center scales as $1/\\sigma_k \\to +\\infty$ as $\\sigma_k \\to 0^+$. Without a positive parameterization and minimum variance floor $\\sigma_{\\min}$, gradient descent can collapse a single component onto an isolated datum and blow up gradients."
     },
     {
       id: "q3",
-      title: "Why Ensembles Spike in OOD Gaps",
-      question: "Why do Deep Ensemble members agree closely on the outer training clusters yet fan apart inside the empty central gap $[-0.8, 0.8]$?",
+      title: "Deep Ensembles vs Mean-Field BNNs",
+      question: "Why do Deep Ensembles often deliver stronger out-of-distribution uncertainty detection than a single mean-field Bayes-by-Backprop BNN on non-convex neural networks, and what systems price do they pay?",
       options: [
-        "Training data pins all members together near observed points, while distinct random initializations and resamples cause predictions to diverge where no observations constrain them",
-        "Deep Ensembles explicitly add a hard-coded bump of variance inside $[-0.8, 0.8]$ during evaluation",
-        "Each member uses a completely different test input $x$ whenever the query leaves the training clusters",
-        "Ensemble members always disagree everywhere, including directly on top of noiseless training data"
+        "Ensembles sample $M$ distinct basins of the non-convex loss landscape rather than fitting one unimodal factorized Gaussian around a single local mode, at the cost of $M$-times training and inference compute",
+        "Ensembles eliminate aleatoric observation noise completely, whereas BNNs can only measure aleatoric jitter",
+        "Ensembles compute exact analytical Cholesky posteriors over all layers, whereas BNNs require zero prior regularization",
+        "BNNs cannot change predictive variance inside OOD gaps, whereas ensembles add a fixed constant variance everywhere"
       ],
       correctIndex: 0,
-      hint: "Compare what constrains independently initialized networks inside data clusters versus inside an empty gap.",
-      explanation: "Data supervision forces all $M$ independently initialized networks to match the observations near the clusters. In unobserved gaps, there is no data penalty to align them, so random priors drive member divergence and epistemic variance."
+      hint: "How does multi-basin posterior coverage across $M$ independent models compare against one factorized Gaussian $q_\\phi(\\theta)$ centered at a single local mode?",
+      explanation: "Independently initialized ensemble members land in distinct functional basins that agree on observed data yet diverge strongly in OOD gaps. Mean-field BNNs store only $2\\times$ parameters instead of $M\\times$, but their unimodal factorized weight approximation captures only local mode uncertainty."
     },
     {
       id: "q4",
       title: "Collecting More Data in an OOD Gap",
-      question: "Suppose an autonomous robot drives into the empty gap $[-0.8, 0.8]$ and collects `500` new noisy measurements using the same sensor. How do aleatoric and epistemic uncertainty inside $[-0.8, 0.8]$ change?",
+      question: "Suppose an autonomous robot drives into the empty gap $[-0.8, 0.8]$ and collects `500` new noisy measurements using the exact same sensor. How do aleatoric and epistemic uncertainty inside $[-0.8, 0.8]$ respond?",
       options: [
-        "Aleatoric uncertainty drops to zero while epistemic uncertainty stays at its OOD peak",
-        "Both aleatoric and epistemic uncertainty drop to zero because `500` samples remove all randomness",
-        "Neither uncertainty changes because sensor noise and model ignorance are fixed at initialization",
-        "Epistemic uncertainty shrinks sharply as data constrains the model, while aleatoric uncertainty remains at the irreducible sensor noise floor"
+        "Aleatoric uncertainty drops toward zero while epistemic uncertainty stays pinned at its OOD peak",
+        "Both aleatoric and epistemic uncertainty collapse to zero because `500` samples average out all randomness",
+        "Neither uncertainty changes because both sensor noise and model priors are frozen before deployment",
+        "Epistemic uncertainty shrinks sharply as observations constrain the models, while aleatoric uncertainty remains at the irreducible sensor noise floor"
       ],
       correctIndex: 3,
-      hint: "Recall which uncertainty comes from missing knowledge and which comes from inherent sensor randomness.",
-      explanation: "Collecting data inside the gap eliminates model ignorance, collapsing epistemic variance toward zero. Inherent sensor jitter is aleatoric and cannot be reduced simply by gathering more readings from the same noisy sensor."
+      hint: "Which component of $\\operatorname{Var}(y \\mid x, \\mathcal{D}) = \\sigma^2_{\\mathrm{al}}(x) + \\sigma^2_{\\mathrm{ep}}(x)$ comes from missing knowledge versus inherent sensor randomness?",
+      explanation: "Gathering observations inside $[-0.8, 0.8]$ pins all ensemble members and posterior weights together, collapsing epistemic variance toward zero. Inherent sensor jitter is aleatoric and stays at the physical noise floor regardless of sample count."
     },
     {
       id: "q5",
-      title: "Role of the KL Term in Bayes-by-Backprop",
-      question: "In the variational Bayes-by-Backprop loss $\\mathcal{L}_{\\mathrm{VB}} = D_{\\mathrm{KL}}(q_\\phi(\\theta) \\parallel p(\\theta)) - \\sum_n \\mathbb{E}_{q_\\phi}[\\ln p(y_n \\mid x_n, \\theta)]$, what happens if you set the KL term weight to zero?",
+      title: "Zero KL Weight Failure Mode in BNNs",
+      question: "In Bayes-by-Backprop $\\mathcal{L}_{\\mathrm{VB}} = \\beta\\, D_{\\mathrm{KL}}(q_\\phi(\\theta) \\parallel p(\\theta)) - \\sum_n \\mathbb{E}_{q_\\phi}[\\ln p(y_n \\mid x_n, \\theta)]$, a student sets $\\beta = 0$ claiming it removes prior bias. What happens to the variational posterior $q_\\phi(\\theta)$?",
       options: [
-        "The network becomes an exact full-covariance Bayesian posterior with zero approximation error",
-        "The weight variances can collapse toward deterministic point estimates with no prior pull, losing Bayesian regularization",
-        "The model automatically converts into a $K = 3$ Mixture Density Network",
-        "Aleatoric observation noise drops identically to zero across the entire domain"
+        "It converges to the exact full-covariance Bayesian posterior with zero variational gap",
+        "Without prior KL pull, minimizing expected negative log-likelihood shrinks weight variances toward zero around a deterministic MLE point estimate, destroying epistemic uncertainty",
+        "It automatically spreads weight variance uniformly across all OOD gaps",
+        "It doubles the aleatoric observation noise floor across the entire domain"
       ],
       correctIndex: 1,
-      hint: "Ask what stops $q_\\phi(\\theta)$ from shrinking to a delta spike on the maximum-likelihood weights when the KL penalty disappears.",
-      explanation: "Without the KL penalty anchoring $q_\\phi(\\theta)$ to prior $p(\\theta)$, minimizing expected negative log-likelihood alone pushes weight variances toward zero around a point estimate, erasing prior regularization and epistemic calibration."
+      hint: "If $\\beta = 0$, what stops $q_\\phi(\\theta)$ from collapsing into a Dirac spike right on the maximum-likelihood weights $\\hat{\\theta}_{\\mathrm{MLE}}$?",
+      explanation: "With $\\beta = 0$, expected data log-likelihood is maximized by putting `100%` of probability mass onto the single highest-likelihood weight vector $\\hat{\\theta}_{\\mathrm{MLE}}$. Weight variances collapse toward zero and epistemic OOD calibration vanishes."
     }
   ],
 

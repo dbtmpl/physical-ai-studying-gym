@@ -357,16 +357,16 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
       id: "intro-1",
       kicker: "Markov Foundations",
       title: "1. Navigating a Slippery Warehouse Grid",
-      body: "Imagine steering a robot across a wet `4x4` tile floor toward a green charging dock (`+1.0`) while avoiding a red hazard pit (`-1.0`) and dark slate walls. Each move succeeds `80%` of the time and slips sideways `10%` left or right. A **Markov Decision Process (MDP)** packages this task as $(S, A, P, R, \\gamma)$: cells $S$, moves $A$, slip odds $P(s' \\mid s, a)$ of landing in next cell $s'$ after action $a$ from $s$, per-step reward $R$ (`-0.04` battery cost), and **discount factor** $\\gamma \\in [0, 1)$.\n\nOn the left, each tile shows its **state value** $V(s)$, the best expected total future reward from cell $s$, with a blue arrow for the best move. Slippery tiles near the pit force safe detours. **Value Iteration** applies repeated **Bellman optimality backups**, updating each cell from its neighbors until the purple log10 **Bellman residual** on the right (the largest single-step change across cells) drops toward zero. Next, we see how $\\gamma$ sets planning reach.",
-      callout: "Every synchronous Bellman backup propagates goal and hazard values outward while contracting worst-case value error by factor gamma.",
+      body: "Imagine steering a robot across a wet `4x4` tile floor toward a green charging dock (`+1.0`) while avoiding a red hazard pit (`-1.0`) and dark slate walls. Each move succeeds `80%` of the time and slips sideways `10%` left or right. A **Markov Decision Process (MDP)** packages this task as $(S, A, P, R, \\gamma)$: cells $S$, moves $A$, slip odds $P(s' \\mid s, a)$ of landing in next cell $s'$ after action $a$ from $s$, per-step reward $R$ (`-0.04` battery cost), and **discount factor** $\\gamma \\in [0, 1)$.\n\nOn the left, each tile displays its **state value** $V(s)$, the best expected total future reward from cell $s$, with a blue arrow for the optimal move. **Value Iteration** finds the unique optimum by repeating **Bellman optimality backups** $V_{k+1}(s) = \\max_a \\sum_{s'} P(s' \\mid s, a)[R(s, a, s') + \\gamma V_k(s')]$ until the purple log10 **Bellman residual** on the right (the largest single-step change across cells) drops toward zero. Next, we see how $\\gamma$ governs planning reach.",
+      callout: "Every synchronous Bellman backup propagates goal and hazard values outward while contracting worst-case value error by factor $\\gamma$.",
       presetPatch: { view: "mdp", gamma: 0.9, valueIterSteps: 20, wallBlocked: true }
     },
     {
       id: "intro-2",
       kicker: "Discounting",
       title: "2. The Role of Discount Factor Gamma",
-      body: "Slide 1 introduced the discount factor $\\gamma \\in [0, 1)$, which shrinks rewards earned $k$ steps in the future by $\\gamma^k$. Why do we need discounting at all? Without $\\gamma < 1$, an endless task can accumulate infinite reward sums, making it mathematically impossible to compare two competing policies. Discounting keeps total return finite and encodes preference for sooner payoffs.\n\nIntuitively, $\\gamma$ sets the robot's **effective planning horizon**, roughly $1 / (1 - \\gamma)$ steps ahead. Look at the `4x4` grid right now with $\\gamma = 0.50$: the planning horizon is only `2` steps, so the `+1.0` charging dock fades away before its value can wrap around the dark slate walls. As a result, the bottom-left start cell sits at `-0.064`, dominated by the `-0.04` living cost. Raising $\\gamma$ toward `0.85` stretches the horizon to nearly `7` steps and lifts the start value to `+0.160`. So far we assumed we knew the exact slip map $P(s' \\mid s, a)$, and next we tackle real robots that must learn values strictly from noisy trial runs.",
-      callout: "Discount factor gamma keeps infinite-horizon returns bounded and sets how many steps ahead a robot values distant goals.",
+      body: "Slide 1 introduced the discount factor $\\gamma \\in [0, 1)$, which weights future rewards inside the **discounted return** $G_t = \\sum_{k=0}^{\\infty} \\gamma^k R_{t+k+1}$. Why do we need discounting at all? Without $\\gamma < 1$, an endless task can accumulate infinite reward sums, making it mathematically impossible to compare two competing policies. Discounting keeps total return bounded and encodes preference for sooner payoffs.\n\nIntuitively, $\\gamma$ sets the robot's **effective planning horizon**, roughly $1 / (1 - \\gamma)$ steps ahead. Look at the `4x4` grid right now with $\\gamma = 0.50$: the planning horizon is only `2` steps, so the `+1.0` charging dock fades away before its value can wrap around the dark slate walls, leaving the bottom-left start cell at `-0.064`. Raising $\\gamma$ toward `0.85` stretches the horizon to nearly `7` steps and lifts the start value to `+0.160`. So far we knew the exact slip map $P(s' \\mid s, a)$, and next we tackle real robots that learn values strictly from noisy trial runs.",
+      callout: "Discount factor $\\gamma$ keeps infinite-horizon returns bounded and sets how many steps ahead a robot values distant goals.",
       presetPatch: { view: "mdp", gamma: 0.5, valueIterSteps: 20, wallBlocked: true }
     },
     {
@@ -382,14 +382,14 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
       kicker: "Advantage Estimation",
       title: "4. Generalized Advantage Estimation (GAE)",
       body: "Slide 3 contrasted low-variance biased TD(0) against unbiased high-variance Monte Carlo. **Generalized Advantage Estimation (GAE)** unifies them with one dial $\\lambda \\in [0, 1]$. First, **advantage** $\\hat{A}_t$ measures how much better an action turned out compared with the average return expected from state $s_t$.\n\nGAE forms the exponentially weighted sum $\\hat{A}_t^{\\mathrm{GAE}(\\gamma,\\lambda)} = \\sum_{l=0}^{\\infty} (\\gamma\\lambda)^l \\delta_{t+l}$, shrinking each future residual by $\\gamma\\lambda$. On the left, sweeping $\\lambda$ from `0` to `1` shows orange **Squared Bias** falling, blue **Variance** rising, and purple **Mean Sq Error** (`MSE`, squared error against true advantage) dipping into a shallow basin. Setting $\\lambda = 0$ recovers TD(0); $\\lambda = 1$ yields unbiased Monte Carlo (`Variance = 0.853`). At $\\lambda = 0.50$ shown now, the dashed green line sits inside that calm basin. Next, we plug advantages into a live policy.",
-      callout: "The decay knob lambda smoothly interpolates from low-variance TD(0) bootstrapping to unbiased high-variance Monte Carlo returns.",
+      callout: "The decay knob $\\lambda$ smoothly interpolates from low-variance TD(0) bootstrapping to unbiased high-variance Monte Carlo returns.",
       presetPatch: { view: "gae", gaeLambda: 0.5 }
     },
     {
       id: "intro-5",
       kicker: "Policy Gradients",
       title: "5. Actor-Critic Architectures",
-      body: "Slides 1 through 4 built value tables and low-variance advantage estimators. Now look at the newly switched **Actor-Critic** view showing how modern methods like **Proximal Policy Optimization (PPO)** train real policies. An **Actor-Critic** agent pairs a softmax **Actor** $\\pi_\\theta(a \\mid s)$ that selects actions with a **Critic** $V(s)$ that evaluates states.\n\nWhy does the Actor need a Critic? Pushing up action probabilities with raw positive returns reinforces even below-average moves and floods gradients with noise. Subtracting the Critic **baseline** $V(s_t)$ centers updates on **TD advantage** $\\delta_t$, rewarding only moves that beat expectations with zero expected bias. On the left, solid blue tracks return over `120` episodes (against orange dashed no-baseline learning) while purple traces policy entropy; on the right, bars show confidence, TD error, and gradient variance. This connects value theory to control in [Lab 0.7](#lab=pid-lqr-mpc-mppi) and [Lab 0.12](#lab=diffphys-control-vs-ppo-rl).",
+      body: "Slides 1 through 4 built value tables and low-variance advantage estimators. Now look at the newly switched **Actor-Critic** view showing how methods like **Proximal Policy Optimization (PPO)** train real policies. An **Actor-Critic** agent pairs a softmax **Actor** $\\pi_\\theta(a \\mid s)$ that selects actions with a **Critic** $V(s)$ that evaluates states, updating weights via $\\theta \\leftarrow \\theta + \\alpha_\\theta \\delta_t \\nabla_\\theta \\log \\pi_\\theta(a_t \\mid s_t)$ with Actor step size $\\alpha_\\theta$.\n\nWhy does the Actor need a Critic? Pushing up action probabilities with raw positive returns reinforces even below-average moves and floods gradients with noise. Subtracting the Critic **baseline** $V(s_t)$ centers updates on **TD advantage** $\\delta_t$, rewarding only moves that beat expectations with zero expected bias. On the left, solid blue tracks return over `120` episodes (against orange dashed no-baseline learning) while purple traces policy entropy; right bars show confidence, TD error, and gradient variance, bridging to control in [Lab 0.7](#lab=pid-lqr-mpc-mppi) and [Lab 0.12](#lab=diffphys-control-vs-ppo-rl).",
       callout: "Centering policy gradients with a learned Critic baseline reinforces unexpected upside while slashing gradient noise without bias.",
       presetPatch: { view: "ac", actorLr: 0.08, criticLr: 0.15, useBaseline: true }
     }
@@ -399,17 +399,17 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
     {
       id: "step-1",
       title: "Value Iteration & Bellman Contraction",
-      body: "Let us watch Bellman backups propagate reward information across the slippery `4x4` warehouse floor from Slide 1. Right now Value Iteration has run only `2` synchronous sweeps across the grid. Almost every open tile still sits near zero, the bottom-left start value is stuck at `-0.076`, and the purple log10 **Bellman residual** curve on the right remains high at `0.5630` because the `+1.0` charging dock signal has barely spread past its immediate neighbors.\n\nBecause each synchronous sweep updates every tile using the best expected payoff over the `0.8 / 0.1 / 0.1` slip probabilities, repeating sweeps carries the goal value steadily around the dark slate walls. Increase the number of Value Iteration sweeps until the Bellman residual collapses below `0.01` and the start-cell value settles cleanly near its optimal fixed point (`0.275` or higher).",
-      tryPrompt: "Run enough synchronous Value Iteration sweeps that the `+1.0` dock value wraps around the walls, driving the Bellman residual below `0.01` and stabilizing the start cell.",
+      body: "Slide 1 introduced synchronous Bellman optimality backups on the slippery `4x4` warehouse floor (`0.8` intended, `0.1` left, `0.1` right, `-0.04` step cost). Right now Value Iteration has run only `2` sweeps: the bottom-left start cell sits negative at `-0.076`, and the purple log10 **Bellman residual** on the right stands high at `0.5630`.\n\nA newcomer sees that negative start value and claims the `-0.04` battery penalty makes navigating around the dark slate walls permanently unprofitable under $\\gamma = 0.90$. Test whether that negative start value is genuine or merely an unconverged iterate by driving the Bellman residual below `0.01`.",
+      tryPrompt: "Test whether the negative start value at `2` sweeps is permanent or merely unconverged by driving the Bellman residual below `0.01` in MDP Grid view.",
       presetPatch: { view: "mdp", gamma: 0.9, valueIterSteps: 2, wallBlocked: true },
       visibleControls: ["view", "valueIterSteps", "gamma", "wallBlocked"],
       visibleLayers: ["mdp-grid"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "You just watched the Banach contraction property of the Bellman optimality operator in action. Every full synchronous backup shrinks the maximum distance to the unique optimal value table $V^*$ by at least factor $\\gamma = 0.9$. Repeating backups feeds the `+1.0` reward around the dark walls while routing greedy blue arrows safely past the `-1.0` hazard until cell updates vanish.",
+      whyExplanation: "You just falsified the claim and watched the Banach contraction property of the Bellman optimality operator in action. Every synchronous sweep propagates values one hop further around the walls while shrinking worst-case error $\\|V_k - V^*\\|_\\infty$ by at least factor $\\gamma = 0.9$. Once the residual drops below `0.01`, the `+1.0` charging dock wraps cleanly around the dark obstacles, lifting the start value to `+0.275` or higher while routing blue greedy arrows safely past the `-1.0` hazard. The engineering tradeoff is that high $\\gamma$ slows each sweep's contraction rate.",
       takeaway: "Repeating Bellman optimality backups contracts worst-case value error geometrically by factor gamma until optimal values and greedy arrows stabilize.",
       goal: {
-        prompt: "Converge the MDP grid values so the Bellman residual drops below `0.01` and the optimal policy settles across the warehouse.",
-        hint: "Increase the Value Iteration Steps slider and watch the purple log10 residual curve plunge downward while the start-cell value climbs toward `0.275`.",
+        prompt: "Converge Value Iteration in MDP Grid view until the Bellman residual falls below `0.01`.",
+        hint: "If the `+1.0` charging dock lies six moves around the wall from the start tile, why can `2` synchronous sweeps not propagate its value all the way back to the start yet?",
         check: (sim: LabR2Sim) => sim.view === "mdp" && sim.valueIterSteps >= 12,
         progressText: (sim: LabR2Sim) => {
           const res = computeMdpBellmanAndGae({ gamma: sim.gamma, valueIterSteps: sim.valueIterSteps, wallBlocked: sim.wallBlocked });
@@ -423,41 +423,41 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
         citations: ["sutton2018rl"]
       },
       microCheck: {
-        question: "Why does running more synchronous Value Iteration sweeps guarantee that the `4x4` grid values converge to a single unique table $V^*$ rather than oscillating forever?",
+        question: "With $\\gamma = 0.9$, your latest Value Iteration sweep reports a Bellman residual of $\\Delta_k = \\|V_k - V_{k-1}\\|_\\infty = 0.01$. A student claims the remaining distance to the true optimum $\\|V_k - V^*\\|_\\infty$ therefore cannot exceed `0.01`. What is wrong with their claim, and what is the true worst-case bound?",
         options: [
-          "Extra sweeps gradually reduce the slippery `0.1` sideways transition noise to zero",
-          "Each Bellman optimality backup is a $\\gamma$-contraction in infinity norm, shrinking worst-case error by at least factor $\\gamma$ every sweep",
-          "Value Iteration deletes the discount factor $\\gamma$ after the first ten sweeps",
-          "Every open cell turns into a terminal goal state once its value becomes positive"
+          "The student is right: one-step change $\\Delta_k$ always upper-bounds total remaining error.",
+          "Future sweeps still accumulate a geometric tail $\\gamma + \\gamma^2 + \\dots = \\frac{\\gamma}{1 - \\gamma}$, so worst-case remaining error can be up to $\\frac{0.9}{0.1}(0.01) = 0.09$.",
+          "Because $\\gamma = 0.9 < 1$, remaining error shrinks to $\\gamma \\Delta_k = 0.009$.",
+          "Bellman residuals cannot bound $\\|V_k - V^*\\|_\\infty$ because the operator is nonlinear."
         ],
         correctIndex: 1,
-        hint: "Think about what happens to the maximum gap $\\|T^* V - V^*\\|_\\infty$ after applying the Bellman backup when $\\gamma < 1$.",
-        explanation: "Because $\\gamma < 1$, the Bellman optimality operator satisfies $\\|T^* U - T^* V\\|_\\infty \\le \\gamma \\|U - V\\|_\\infty$. By the Banach fixed-point theorem, repeated sweeps are guaranteed to converge to the unique optimal value table $V^*$."
+        hint: "Sum the geometric bound $\\sum_{m=1}^{\\infty} \\gamma^m \\Delta_k$ on all remaining future sweeps when $\\gamma = 0.9$; how many times larger than $\\Delta_k$ is that sum?",
+        explanation: "By the triangle inequality and $\\gamma$-contraction, $\\|V_k - V^*\\|_\\infty \\le \\sum_{m=1}^{\\infty} \\gamma^m \\|V_k - V_{k-1}\\|_\\infty = \\frac{\\gamma}{1 - \\gamma} \\Delta_k$. At $\\gamma = 0.9$, $\\frac{\\gamma}{1-\\gamma} = 9$, so a `0.01` residual only certifies error within `0.09`."
       }
     },
     {
       id: "step-2",
       title: "Discount Factor Horizon & Policy Extraction",
-      body: "Step 1 showed how `20` sweeps converge the table, yet convergence alone does not make a robot far-sighted. Look at the grid right now under a short-horizon discount: even after `20` full sweeps, the robot's effective planning horizon $1 / (1 - \\gamma)$ is only `2` steps. Because the `+1.0` charging dock lies six moves around the dark slate walls, its discounted value vanishes below the `-0.04` living cost, leaving the bottom-left start cell negative (`-0.064`).\n\nExpand the robot's planning horizon until distant future rewards survive the detour around the walls, turning the start cell clearly positive (above `0.15`) and aligning the blue greedy arrows into a coherent route toward the charging dock.",
-      tryPrompt: "Lengthen the robot's planning horizon in MDP Grid view so the distant `+1.0` dock propagates around the walls and lifts the start-cell value above `0.15`.",
+      body: "Step 1 converged the grid in `20` sweeps, yet convergence alone does not make a robot far-sighted. Look at the grid right now under $\\gamma = 0.50$: even with the Bellman residual already at `0.0000`, the bottom-left start tile sits negative at `-0.064`.\n\nA teammate inspects that converged table and claims that with the dark slate wall blocking the shortcut and a `-0.04` battery cost per step, no choice of discount $\\gamma < 1$ can make the bottom-left start cell clearly profitable (above `+0.15`). Keeping the wall obstacle intact, test whether you can falsify their claim.",
+      tryPrompt: "Keeping the wall obstacle blocked in MDP Grid view, falsify the teammate's claim by finding a converged discount regime where the start-cell value exceeds `+0.15`.",
       presetPatch: { view: "mdp", gamma: 0.5, valueIterSteps: 20, wallBlocked: true },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Horizon",
           title: "Myopic vs Far-Sighted Policies",
-          body: "In Step 1, you ran enough sweeps to reach the exact fixed point $V^*$ for a fixed discount factor. Now examine how $\\gamma$ itself changes what the robot cares about. Along a six-step detour with a `-0.04` living penalty per move, a reward six steps away is multiplied by $\\gamma^6$. When $\\gamma$ is small, $\\gamma^6$ shrinks nearly to zero, so the `-0.04` living cost overwhelms the goal and produces a **myopic** (short-sighted) robot.\n\nLengthening the **effective planning horizon** $1 / (1 - \\gamma)$ lets distant payoffs travel across the corridor without decaying away. Notice the practical engineering tradeoff too: as $\\gamma$ approaches `1`, the robot plans further ahead, yet Value Iteration contracts slightly more slowly per sweep because the contraction rate equals $\\gamma$ itself.",
-          callout: "Expanding the planning horizon allows distant rewards to survive multi-step detours around obstacles."
+          body: "In Step 1, you ran enough sweeps to reach the exact fixed point $V^*$ for a fixed discount factor. Now examine how $\\gamma$ itself changes what the robot values. Along a six-step detour with a `-0.04` living penalty per move, a reward six steps away is scaled by $\\gamma^6$. When $\\gamma$ is small, $\\gamma^6$ shrinks nearly to zero, so the `-0.04` living cost overwhelms the dock and produces a **myopic** (short-sighted) policy.\n\nThe **effective planning horizon** $1 / (1 - \\gamma)$ governs how far future payoffs travel before decaying away. Notice the practical engineering tradeoff too: as $\\gamma$ approaches `1`, the robot plans further ahead, yet Value Iteration contracts more slowly per sweep because the contraction factor equals $\\gamma$ itself.",
+          callout: "Effective planning horizon $1 / (1 - \\gamma)$ controls whether distant rewards survive multi-step detours around obstacles."
         }
       ],
       visibleControls: ["view", "gamma", "valueIterSteps", "wallBlocked"],
       visibleLayers: ["mdp-grid"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "You just shifted the robot from a myopic regime into a far-sighted planning regime. Raising $\\gamma$ slows the geometric attenuation $\\gamma^k$ across multi-step paths, so the `+1.0` charging dock stays larger than accumulated `-0.04` step penalties all the way back to the bottom-left start tile. Greedy policy extraction then follows that rising value gradient cleanly around the wall.",
+      whyExplanation: "You just refuted the teammate's claim by shifting the robot from a myopic regime into a far-sighted planning regime. At $\\gamma = 0.50$, a reward six moves away shrinks to $0.5^6 \\approx 0.016$, which cannot overcome six `-0.04` living penalties. Raising $\\gamma$ to `0.85` or higher stretches the effective horizon $1/(1-\\gamma)$ from `2` steps to nearly `7+` steps and lifts $\\gamma^6$ to `0.377+`, turning the start cell clearly positive (`+0.160` or higher) and aligning greedy arrows cleanly around the wall. The tradeoff is slower contraction per sweep as $\\gamma \\to 1$.",
       takeaway: "Discount factor gamma sets the effective planning horizon, deciding whether distant rewards survive multi-step detours and living penalties.",
       goal: {
-        prompt: "Expand the planning horizon in MDP Grid view until the start-cell value climbs above `0.15`.",
-        hint: "Increase the Discount Gamma slider (or drag the handle on the canvas) so $\\gamma^6$ stays large enough for the `+1.0` goal to reach the bottom-left corner.",
+        prompt: "Keeping the wall blocked in MDP Grid view, reach a discount regime where the start-cell value climbs above `0.15`.",
+        hint: "Along a six-step detour to a `+1.0` dock, how does the discounted payoff $\\gamma^6$ compare against accumulated `-0.04` step penalties as the effective horizon $1/(1-\\gamma)$ changes?",
         check: (sim: LabR2Sim) => {
           const res = computeMdpBellmanAndGae({ gamma: sim.gamma, valueIterSteps: sim.valueIterSteps, wallBlocked: sim.wallBlocked });
           return sim.view === "mdp" && sim.gamma >= 0.85 && res.optimalStartValue > 0.15;
@@ -473,41 +473,41 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
         citations: ["sutton2018rl"]
       },
       microCheck: {
-        question: "A warehouse robot pays `-0.04` battery cost per step and must detour six tiles around a wall to reach a `+1.0` dock. What happens when you raise discount $\\gamma$ closer to `1.0`?",
+        question: "An engineer doubles a robot's effective planning horizon $H_{\\mathrm{eff}} = 1/(1-\\gamma)$ from `5` steps ($\\gamma = 0.80$) to `10` steps ($\\gamma = 0.90$). How do both the discounted weight $\\gamma^6$ of a 6-step goal and Value Iteration's per-sweep contraction change?",
         options: [
-          "Future rewards decay far less over six steps, allowing the distant `+1.0` payoff to propagate across the whole maze",
-          "Every open tile value collapses immediately to zero because the living penalty dominates",
-          "Every tile becomes an absorbing terminal goal state",
-          "The slippery `0.1` sideways transition odds vanish automatically"
+          "The 6-step goal weight $\\gamma^6$ more than doubles (from `0.262` to `0.531`), while Value Iteration contracts more slowly per sweep because `0.90 > 0.80`.",
+          "The 6-step goal weight halves because doubling the horizon dilutes immediate rewards.",
+          "Both the 6-step goal weight and the Value Iteration convergence speed double together.",
+          "The 6-step goal weight stays unchanged because $\\gamma$ only scales terminal states."
         ],
         correctIndex: 0,
-        hint: "Compare $0.5^6$ versus $0.9^6$ when multiplying a `+1.0` reward six moves away.",
-        explanation: "At $\\gamma = 0.5$, a reward six steps away shrinks to $0.5^6 \\approx 0.016$, whereas at $\\gamma = 0.9$ it retains $0.9^6 \\approx 0.531$. Raising $\\gamma$ lengthens the planning horizon so distant goals guide early moves."
+        hint: "Compare $0.80^6$ versus $0.90^6$, and recall which parameter equals the per-sweep contraction factor $\\|T^* U - T^* V\\|_\\infty / \\|U - V\\|_\\infty$?",
+        explanation: "Raising $\\gamma$ from `0.80` to `0.90` boosts $\\gamma^6$ from $0.262$ to $0.531$, making distant goals far more influential. Simultaneously, each Bellman sweep reduces remaining error by only `10%` instead of `20%`, creating a classic horizon-versus-convergence tradeoff."
       }
     },
     {
       id: "step-3",
       title: "GAE Lambda Bias-Variance Tradeoff",
-      body: "Steps 1 and 2 solved values using an exact slip model. Now move into the **GAE Curve** view to study advantage estimation from `40` noisy trial rollouts (`H = 8` steps each) when the critic $V(s)$ is imperfect. On the left, orange plots **Squared Bias**, blue plots **Variance**, and purple plots total **Mean Sq Error** (`MSE`, equal to squared bias plus variance) across $\\lambda \\in [0, 1]$, with a dashed green marker at your current setting.\n\nRight now the estimator sits at pure one-step TD(0), where critic imperfections leave noticeable orange `Squared Bias` (`0.037`). Move the GAE decay control into the calm middle bias-variance compromise zone where multi-step residuals noticeably trim critic bias while variance stays moderate before the steep right-hand climb.",
-      tryPrompt: "In GAE Curve view, tune the multi-step blending knob into the balanced interior basin where squared bias falls below pure TD(0) without triggering the right-hand variance explosion.",
+      body: "Steps 1 and 2 solved values using an exact slip model. Now inspect the **GAE Curve** view, which estimates advantages from `40` noisy rollouts (`H = 8` steps each) using an imperfect critic $V(s)$. Orange plots **Squared Bias**, blue plots **Variance**, and purple plots total **Mean Sq Error** (`MSE = Bias^2 + Variance`) across $\\lambda \\in [0, 1]$.\n\nAt pure one-step TD(0) ($\\lambda = 0$), blue variance sits low at `0.198` while critic error leaves orange `Squared Bias = 0.037`. A colleague claims that because TD(0) keeps variance tiny, moving away from $\\lambda = 0$ can only worsen total error without meaningfully cutting bias. Explore the curve to test that claim and locate the balanced interior regime where squared bias clearly drops while total MSE stays restrained before the steep right-hand climb.",
+      tryPrompt: "Test the pure-TD(0) claim in GAE Curve view by locating an interior multi-step regime where critic bias declines below TD(0) without triggering the right-hand variance surge.",
       presetPatch: { view: "gae", gaeLambda: 0.0 },
       bridgePages: [
         {
           id: "bridge-3",
           kicker: "GAE",
           title: "Blending Multi-Step TD Residuals",
-          body: "Why not stay at pure one-step TD(0) forever? Whenever the learned critic $V(s)$ is slightly inaccurate on the next state, one-step TD(0) copies that error directly into the advantage estimate as **bootstrap bias** (`0.037` to `0.044` squared bias near the left edge here). That bias is a critic approximation artifact, not noise from the environment.\n\nIncreasing the GAE decay weight $\\lambda$ mixes in two-step, three-step, and deeper **TD residuals** $\\delta_{t+l} = r_{t+l} + \\gamma V(s_{t+l+1}) - V(s_{t+l})$ weighted by $(\\gamma \\lambda)^l$. Real observed rewards cancel out local critic glitches, steadily pulling the orange squared-bias curve downward. The tradeoff is visible in blue: summing more future stochastic rewards gradually lifts variance toward the right edge.",
-          callout: "Blending consecutive TD residuals with an intermediate lambda trims critic bias while keeping trajectory noise contained."
+          body: "Whenever a learned critic $V(s)$ is slightly inaccurate on the next state, one-step TD(0) copies that error directly into the advantage estimate as **bootstrap bias** (`0.037` squared bias at $\\lambda = 0$ here). That bias is a critic approximation artifact, not noise from the environment.\n\n**Generalized Advantage Estimation (GAE)** mixes one-step, two-step, and deeper **TD residuals** $\\delta_{t+l} = r_{t+l} + \\gamma V(s_{t+l+1}) - V(s_{t+l})$ with exponential weights $(\\gamma \\lambda)^l$. Real observed rewards wash out local critic glitches while future stochasticity gradually adds variance. Next, test whether pure TD(0) or an interior blend offers the better compromise.",
+          callout: "Blending consecutive TD residuals with $\\lambda$ lets real observed rewards cancel critic bias while exponentially damping distant noise."
         }
       ],
       visibleControls: ["view", "gaeLambda"],
       visibleLayers: ["gae-chart"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "You just located the interior bias-variance sweet spot of Generalized Advantage Estimation. Geometrically weighting multi-step TD residuals replaces part of the imperfect critic's guess with real observed rewards, pulling orange squared bias down from its TD(0) plateau. Because distant noisy rewards still decay exponentially by $(\\gamma \\lambda)^l$, blue variance stays restrained instead of blowing up.",
+      whyExplanation: "You just located the interior bias-variance compromise basin of GAE. Geometrically weighting multi-step TD residuals by $(\\gamma \\lambda)^l$ replaces part of the imperfect critic's guess with real observed rewards, pulling orange squared bias downward from its TD(0) plateau. Because distant stochastic rewards still decay exponentially, blue variance remains contained (`MSE` stays moderate) instead of blowing up. The honest tradeoff is critic dependence: an accurate critic allows smaller $\\lambda$ with minimal bias, while a noisy early critic needs moderate $\\lambda$.",
       takeaway: "Intermediate GAE lambda values balance critic bootstrap bias against multi-step reward variance inside a stable low-error basin.",
       goal: {
-        prompt: "Position the GAE estimator inside the balanced interior bias-variance compromise zone in GAE Curve view.",
-        hint: "Drag the green lambda handle (or adjust GAE Lambda) toward the middle of the horizontal axis where orange squared bias is declining and purple MSE remains under `0.32`.",
+        prompt: "Locate the balanced interior bias-variance compromise zone in GAE Curve view.",
+        hint: "How do real multi-step rewards weighted by $(\\gamma\\lambda)^l$ trade critic bootstrap bias against accumulated rollout variance as $\\lambda$ moves into the interior of `[0, 1]`?",
         check: (sim: LabR2Sim) => sim.view === "gae" && sim.gaeLambda >= 0.4 && sim.gaeLambda <= 0.7,
         progressText: (sim: LabR2Sim) => {
           const res = computeMdpBellmanAndGae({ gamma: sim.gamma, gaeLambda: sim.gaeLambda });
@@ -520,41 +520,41 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
         citations: ["schulman2016gae"]
       },
       microCheck: {
-        question: "Why do practitioners in PPO robotics training prefer an intermediate GAE $\\lambda$ over pure TD(0) ($\\lambda = 0$) or pure Monte Carlo ($\\lambda = 1$)?",
+        question: "Suppose an oracle hands you the *exact* true state value function $V(s) = V^\\pi(s)$ with zero approximation error on a stochastic environment. Which GAE parameter $\\lambda \\in [0, 1]$ now minimizes total MSE of the advantage estimator $\\hat{A}_t$?",
         options: [
-          "An intermediate $\\lambda$ drives both bias and variance identically to zero",
-          "It blends real multi-step rewards with critic bootstrapping, trimming critic bias while capping the variance explosion of long rollouts",
-          "It eliminates the need to train any critic network $V(s)$",
-          "It changes the physical environment dynamics to be deterministic"
+          "$\\lambda = 1.0$, because Monte Carlo returns always minimize MSE regardless of critic accuracy.",
+          "$\\lambda = 0.0$ (pure TD(0)), because when $V = V^\\pi$ has zero error, $\\delta_t = r_t + \\gamma V^\\pi(s_{t+1}) - V^\\pi(s_t)$ is already strictly unbiased and has the lowest possible variance.",
+          "$\\lambda = 0.5$, because bias and variance must always be weighted equally.",
+          "All $\\lambda \\in [0, 1]$ yield the exact same variance whenever $V = V^\\pi$."
         ],
         correctIndex: 1,
-        hint: "Look at the purple MSE curve (`Bias Sq + Variance`) across the middle versus the two edges of the GAE chart.",
-        explanation: "Because total MSE equals squared bias plus variance, an intermediate $\\lambda$ captures the best of both worlds: multi-step rewards wash out local critic errors while exponential decay $(\\gamma\\lambda)^l$ suppresses distant reward noise."
+        hint: "Check $\\mathbb{E}[r_t + \\gamma V^\\pi(s_{t+1}) - V^\\pi(s_t) \\mid s_t, a_t]$ when $V = V^\\pi$; does TD(0) still have any bootstrap bias left?",
+        explanation: "Bootstrap bias exists solely because the learned critic $V$ deviates from $V^\\pi$. If $V = V^\\pi$ exactly, then $\\mathbb{E}[\\delta_t \\mid s_t, a_t] = Q^\\pi(s_t, a_t) - V^\\pi(s_t) = A^\\pi(s_t, a_t)$ is completely unbiased at $\\lambda = 0$, while avoiding all variance from noisy future steps $t+1, t+2, \\dots$."
       }
     },
     {
       id: "step-4",
       title: "Monte Carlo Variance Explosion",
-      body: "Step 3 kept GAE inside the calm interior basin. Now test the extreme edge: what happens if you insist on wiping out critic bootstrap bias completely? Starting near the left side of the GAE Curve view (`Bias Sq = 0.043`, `Variance = 0.195`, `MSE = 0.238`), push the GAE blending control into the near-unbiased **Monte Carlo limit** on the far right.\n\nWatch the right-hand bars closely as you enter that regime: orange `Squared Bias` collapses nearly to zero (`0.001` or `0.000`), confirming that critic bias disappears. At the exact same moment, blue `Variance` and purple `Mean Sq Error` soar past `0.50` (hitting `0.853` at full Monte Carlo), revealing why unbiased raw returns still cripple policy-gradient sample efficiency.",
-      tryPrompt: "Push the GAE estimator into its unbiased Monte Carlo regime until orange Squared Bias virtually vanishes and blue Variance dominates total MSE.",
+      body: "Step 3 kept GAE inside the balanced interior zone. Starting back near the left side of the **GAE Curve** view (`Bias Sq = 0.043`, `Variance = 0.195`, `MSE = 0.238`), consider a strong claim made by an engineer: because any bootstrap bias points gradients in the wrong direction, driving orange `Squared Bias` all the way to zero must always achieve the lowest total `Mean Sq Error`.\n\nTest that claim directly on the live GAE curve by finding the near-unbiased regime where orange `Squared Bias` virtually vanishes, and compare the resulting `Variance` and `Mean Sq Error` against the `0.238` starting point.",
+      tryPrompt: "Falsify the 'zero bias means lowest MSE' claim in GAE Curve view by reaching the near-unbiased regime where Squared Bias virtually vanishes.",
       presetPatch: { view: "gae", gaeLambda: 0.2 },
       bridgePages: [
         {
           id: "bridge-4",
           kicker: "Monte Carlo",
-          title: "Unbiased Returns with Maximum Variance",
-          body: "In Step 3, intermediate decay kept distant stochastic rewards quiet. What happens mathematically when you push $\\lambda$ all the way to `1.0`? Every intermediate critic term inside the GAE sum cancels its neighbor cleanly in a **telescoping sum**: $-\\gamma^l V(s_{t+l})$ cancels $+\\gamma^l V(s_{t+l})$ step after step.\n\nAll that survives is the pure **Monte Carlo advantage** $G_t - V(s_t)$, which has zero systematic bias from intermediate critic mistakes. Yet removing all decay means every random reward fluctuation across all `H = 8` steps enters at full strength, causing episode-to-episode variance to compound rapidly and overwhelm total MSE.",
-          callout: "At the Monte Carlo limit, telescoping cancels intermediate critic errors completely while letting full-trajectory noise explode."
+          title: "Telescoping Cancellation at the Unbiased Limit",
+          body: "In Step 3, intermediate $\\lambda$ decayed distant TD residuals before noise compounded. What happens algebraically when $\\lambda$ approaches `1.0`? Every intermediate critic term inside $\\sum_{l=0}^{\\infty} \\gamma^l (r_{t+l} + \\gamma V(s_{t+l+1}) - V(s_{t+l}))$ pairs up and cancels its neighbor in a **telescoping sum**: $+\\gamma^l V(s_{t+l})$ cancels $-\\gamma^l V(s_{t+l})$ step after step.\n\nAll that survives is the **Monte Carlo advantage** $G_t - V(s_t)$, removing systematic bias from intermediate critic errors completely. Next, test whether eliminating critic bias at this limit actually improves total MSE on our stochastic `H = 8` rollouts.",
+          callout: "At the Monte Carlo limit, telescoping cancels every intermediate critic guess $V(s_{t+l})$ out of the advantage sum."
         }
       ],
       visibleControls: ["view", "gaeLambda"],
       visibleLayers: ["gae-chart"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "You just triggered the exact variance spike that makes vanilla Monte Carlo policy gradients noisy on multi-step tasks. Near the right edge of the spectrum, the decay factor $(\\gamma\\lambda)^l$ barely fades across the rollout, so intermediate critic guesses telescope out and drive bias to near zero. Unfortunately, summing eight independent noisy rewards causes their variances to add up, inflating total MSE more than threefold.",
-      takeaway: "Eliminating critic bias at the Monte Carlo limit lets stochastic rewards compound across the entire horizon, maximizing estimator variance.",
+      whyExplanation: "You just falsified the claim that zero bias guarantees minimum MSE. Near $\\lambda = 1.0$, the decay factor $(\\gamma \\lambda)^l$ barely attenuates across the rollout, so intermediate critic guesses telescope out and drive orange `Squared Bias` to `0.001` or `0.000`. Yet retaining every random reward fluctuation across all `H = 8` steps lets variances add up, launching blue `Variance` and purple `Mean Sq Error` past `0.50` (up to `0.853`, more than triple the `0.238` baseline). That variance spike is why vanilla Monte Carlo policy gradients require massive batch sizes on long-horizon tasks.",
+      takeaway: "Eliminating critic bias at the Monte Carlo limit lets stochastic rewards compound across the entire horizon, maximizing estimator variance and total MSE.",
       goal: {
-        prompt: "Enter the near-unbiased Monte Carlo regime in GAE Curve view so Squared Bias drops near zero while Variance dominates MSE.",
-        hint: "Move GAE Lambda (or the green handle) all the way toward the far right edge of the chart until Squared Bias approaches `0.000` and Variance exceeds `0.50`.",
+        prompt: "Reach the near-unbiased Monte Carlo regime in GAE Curve view where Squared Bias drops near zero and inspect the resulting MSE.",
+        hint: "In $\\hat{A}_t^{\\mathrm{GAE}(\\gamma,\\lambda)} = \\sum_{l=0}^{\\infty} (\\gamma\\lambda)^l \\delta_{t+l}$, what setting of $\\lambda$ causes adjacent $+\\gamma^l V(s_{t+l})$ and $-\\gamma^l V(s_{t+l})$ terms to telescope out completely?",
         check: (sim: LabR2Sim) => sim.view === "gae" && sim.gaeLambda >= 0.9,
         progressText: (sim: LabR2Sim) => {
           const res = computeMdpBellmanAndGae({ gamma: sim.gamma, gaeLambda: sim.gaeLambda });
@@ -567,41 +567,41 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
         citations: ["schulman2016gae", "schulman2017ppo"]
       },
       microCheck: {
-        question: "Why does setting $\\lambda = 1.0$ inside GAE remove bias from an imperfect critic $V(s)$ yet cause total MSE to spike sharply on stochastic tasks?",
+        question: "In a `3`-step finite rollout ending at a terminal state ($V(s_3) = 0$), expand $\\hat{A}_0^{\\mathrm{GAE}(\\gamma, 1)} = \\delta_0 + \\gamma\\delta_1 + \\gamma^2\\delta_2$. Which critic terms survive after telescoping?",
         options: [
-          "Setting $\\lambda = 1.0$ multiplies bootstrap bias by the horizon length $H$",
-          "Intermediate critic terms telescope out cleanly, leaving zero bias, but every noisy reward over the full rollout adds into the return variance",
-          "Setting $\\lambda = 1.0$ forces the discount factor $\\gamma$ to equal `1.0`",
-          "Setting $\\lambda = 1.0$ freezes the policy so no new episodes can be sampled"
+          "Only $-V(s_0)$ survives, leaving $(r_0 + \\gamma r_1 + \\gamma^2 r_2) - V(s_0) = G_0 - V(s_0)$ with zero dependence on $V(s_1)$ or $V(s_2)$.",
+          "All three critic guesses $V(s_0)$, $V(s_1)$, and $V(s_2)$ add together constructively.",
+          "Only $\\gamma^2 V(s_2)$ survives, leaving pure one-step bootstrapping at the final tick.",
+          "All reward terms $r_0, r_1, r_2$ cancel out, leaving zero variance."
         ],
-        correctIndex: 1,
-        hint: "Write out $\\delta_t + \\gamma\\delta_{t+1} + \\gamma^2\\delta_{t+2}$ and notice which $V(s_{t+l})$ terms cancel.",
-        explanation: "At $\\lambda = 1.0$, adjacent $+\\gamma^l V(s_{t+l})$ and $-\\gamma^l V(s_{t+l})$ terms cancel identically, removing intermediate critic bias. However, retaining every stochastic reward across the whole trajectory maximizes sample variance."
+        correctIndex: 0,
+        hint: "Write out $(r_0 + \\gamma V(s_1) - V(s_0)) + \\gamma(r_1 + \\gamma V(s_2) - V(s_1)) + \\gamma^2(r_2 - V(s_2))$; which $V(s_k)$ terms cancel identically?",
+        explanation: "The $+\\gamma V(s_1)$ in $\\delta_0$ cancels $-\\gamma V(s_1)$ in $\\gamma\\delta_1$, and $+\\gamma^2 V(s_2)$ cancels $-\\gamma^2 V(s_2)$ in $\\gamma^2\\delta_2$. Only the exact discounted return minus the starting state baseline $G_0 - V(s_0)$ remains."
       }
     },
     {
       id: "step-5",
       title: "Actor-Critic TD Advantage Baseline",
-      body: "Steps 3 and 4 revealed how variance cripples advantage estimation. Now switch to the **Actor-Critic** view to see that variance hit a live learning policy over `120` episodes on a 4-state, 3-action decision task. Right now the Critic baseline is disabled: the solid blue curve shows raw no-baseline returns struggling to `4.20`, while the right panel flags a huge `TD Advantage |Err|` (`5.08`) and noisy `Grad Variance Proxy` (`1.68`). The orange dashed curve previews what a baseline-stabilized learner achieves.\n\nActivate the state-value baseline so the softmax Actor centers every gradient step on the Critic's TD advantage $\\delta_t$. Watch the solid blue return curve climb smoothly to `4.60` while `Grad Variance Proxy` plunges by nearly thirtyfold down to `0.06`.",
-      tryPrompt: "Enable the Critic value baseline in Actor-Critic view to center policy updates on TD advantage and slash gradient variance.",
+      body: "Steps 3 and 4 revealed how estimator variance shapes advantage quality. Now inspect a live softmax policy learning over `120` episodes in **Actor-Critic** view on a `4`-state, `3`-action task. At this baseline (`No Baseline`), solid blue returns stall at `4.20`, `TD Advantage |Err|` sits at `5.08`, and `Grad Variance Proxy` spikes to `1.68`.\n\nA skeptical student argues that subtracting a learned state value $V(s_t)$ from positive returns will weaken the reward signal and bias or slow down policy learning. Test their hypothesis on the live `120`-episode learning curve and compare both final return and `Grad Variance Proxy` with and without a Critic baseline.",
+      tryPrompt: "Test the skeptic's hypothesis in Actor-Critic view by switching to baseline-centered TD advantage updates and comparing final return and gradient variance.",
       presetPatch: { view: "ac", actorLr: 0.08, criticLr: 0.15, useBaseline: false },
       bridgePages: [
         {
           id: "bridge-5",
           kicker: "Actor-Critic",
           title: "Variance Reduction via Learned Baselines",
-          body: "In raw **REINFORCE** (policy gradient with no baseline), every action taken during a positive-return episode gets pushed upward, even a sloppy move that scored worse than usual. Because all returns share a large positive offset, gradient estimates swing wildly from episode to episode.\n\nSubtracting a state-only **baseline** $V(s_t)$ centers every update on the **TD advantage** $\\delta_t = r_t + \\gamma V(s_{t+1}) - V(s_t)$: better-than-expected actions receive a positive push, and worse-than-expected actions receive a negative push. Remarkably, this introduces zero systematic bias because the expected gradient of any state-only offset sums identically to zero ($\\sum_a \\nabla_\\theta \\pi_\\theta(a \\mid s) b(s) = b(s) \\nabla_\\theta 1 = 0$). On the left, the purple trace also tracks policy entropy over the `120` episodes as the Actor sharpens its choices.",
+          body: "In raw **REINFORCE** (policy gradient without a baseline), every action taken during a positive-return episode gets pushed upward, even a sloppy move that scored worse than usual. Because all returns share a large positive offset, gradient estimates swing wildly from episode to episode.\n\nSubtracting a state-only **baseline** $V(s_t)$ centers every update on the **TD advantage** $\\delta_t = r_t + \\gamma V(s_{t+1}) - V(s_t)$: better-than-expected actions receive a positive push, and worse-than-expected actions receive a negative push. Remarkably, any state-only offset contributes zero expected gradient ($\\sum_a \\nabla_\\theta \\pi_\\theta(a \\mid s) b(s) = b(s) \\nabla_\\theta 1 = 0$). Next, test that zero-bias variance trick on the live Actor-Critic learner.",
           callout: "Subtracting a state-value baseline leaves the expected policy gradient untouched while dramatically calming update noise."
         }
       ],
       visibleControls: ["view", "useBaseline", "actorLr", "criticLr"],
       visibleLayers: ["ac-chart"],
       focusHandles: ["sim-handle"],
-      whyExplanation: "You just verified the zero-bias variance-reduction trick at the heart of Actor-Critic and PPO training. Replacing uncentered raw returns with the Critic's TD advantage $\\delta_t$ strips out the large state-dependent reward offset from every softmax update. Good moves get positive reinforcement, poor moves get negative feedback, gradient variance drops twenty-eight-fold (`1.68` to `0.06`), and final episode return climbs cleanly.",
+      whyExplanation: "You just refuted the skeptic's claim and verified the variance-reduction foundation of Actor-Critic and PPO. Subtracting the state-only Critic baseline $V(s_t)$ strips the large positive offset out of raw returns without changing the expected gradient direction (since $\\sum_a \\nabla_\\theta \\pi_\\theta(a \\mid s) V(s) = V(s) \\nabla_\\theta 1 = 0$). Better-than-average moves now get positive reinforcement while below-average moves get pushed down, slashing `Grad Variance Proxy` twenty-eight-fold (`1.68` to `0.06`) and lifting final return from `4.20` to `4.60`. The systems tradeoff is maintaining a second Critic network that tracks a moving policy.",
       takeaway: "Subtracting a learned Critic baseline centers policy updates on unexpected advantage, cutting gradient variance dramatically with zero expected bias.",
       goal: {
-        prompt: "Activate the TD Critic baseline in Actor-Critic view to stabilize learning and cut gradient variance.",
-        hint: "Turn on the Critic Baseline toggle and watch the purple Grad Variance Proxy bar plunge while the blue return curve rises.",
+        prompt: "Test baseline-centered TD advantage updates in Actor-Critic view to evaluate their effect on gradient variance and final return.",
+        hint: "If raw returns are all positive, which state-only baseline option centers every gradient update around zero without biasing $\\mathbb{E}[\\nabla_\\theta \\log \\pi_\\theta(a \\mid s)]$?",
         check: (sim: LabR2Sim) => sim.view === "ac" && sim.useBaseline === true,
         progressText: (sim: LabR2Sim) => `View: ${sim.view === "ac" ? "Actor-Critic" : sim.view}, Critic Baseline: ${sim.useBaseline ? "Active" : "Off"}`
       },
@@ -611,16 +611,16 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
         citations: ["sutton2018rl", "schulman2016gae"]
       },
       microCheck: {
-        question: "Why can an Actor-Critic learner subtract a state-dependent Critic baseline $V(s_t)$ from its return estimate without biasing the expected policy gradient direction?",
+        question: "Encouraged by how well subtracting $V(s_t)$ reduced variance, an engineer proposes subtracting an *action-dependent* baseline $b(s_t, a_t)$ instead. Why does an action-dependent baseline break the standard policy-gradient unbiasedness proof?",
         options: [
-          "Because for any function $b(s)$ that does not depend on action $a$, $\\sum_a \\pi_\\theta(a \\mid s)\\, b(s)\\, \\nabla_\\theta \\log \\pi_\\theta(a \\mid s) = b(s)\\, \\nabla_\\theta \\sum_a \\pi_\\theta(a \\mid s) = 0$",
-          "Because subtracting $V(s_t)$ sets the Critic step size to zero during training",
-          "Because baselines convert stochastic softmax policies into deterministic lookup tables",
-          "Because subtracting $V(s_t)$ cancels all environment rewards so every state yields zero return"
+          "Because $b(s, a)$ cannot be pulled outside the sum $\\sum_a b(s, a) \\nabla_\\theta \\pi_\\theta(a \\mid s)$, so the subtracted expectation generally does NOT equal zero and injects bias.",
+          "Because action-dependent baselines always increase variance to infinity.",
+          "Because softmax probabilities $\\pi_\\theta(a \\mid s)$ no longer sum to `1` when $b$ depends on $a$.",
+          "Because action-dependent baselines force the Critic learning rate $\\alpha_v$ to zero."
         ],
         correctIndex: 0,
-        hint: "Rewrite $\\pi_\\theta \\nabla_\\theta \\log \\pi_\\theta$ as $\\nabla_\\theta \\pi_\\theta$ and pull $b(s)$ outside the sum over actions $a$.",
-        explanation: "Because probabilities over all actions sum to the constant `1`, the gradient of that sum is identically `0`. Multiplying by any state-only baseline $b(s)$ keeps the expected contribution zero, cutting variance without introducing bias."
+        hint: "Try repeating the proof $\\sum_a \\pi_\\theta(a \\mid s) b(\\cdot) \\nabla_\\theta \\log \\pi_\\theta(a \\mid s) = \\sum_a b(\\cdot) \\nabla_\\theta \\pi_\\theta(a \\mid s)$; which step fails if $b$ depends on $a$?",
+        explanation: "The zero-bias proof relies on factoring $b(s)$ outside the sum over actions so $\\sum_a \\nabla_\\theta \\pi_\\theta(a \\mid s) = \\nabla_\\theta(1) = 0$. If $b(s, a)$ varies with $a$, it stays trapped inside the sum and generally produces a nonzero bias term unless compensated explicitly."
       }
     }
   ],
@@ -628,78 +628,78 @@ export const labR2MdpBellmanTdGae: LabDefinition<LabR2Sim> = {
   masteryQuiz: [
     {
       id: "quiz-1",
-      title: "Bellman Contraction Guarantee",
+      title: "Contraction Rate Across Discount Regimes",
       kicker: "Theory",
-      question: "A warehouse planner starts Value Iteration from an arbitrary random table $V_0(s)$ instead of all zeros. Why does it still converge to the exact same optimal value function $V^*$?",
+      question: "Because Value Iteration satisfies $\\|V_k - V^*\\|_\\infty \\le \\gamma^k \\|V_0 - V^*\\|_\\infty$, compare how many synchronous sweeps are guaranteed to shrink initial error by `100x` ($\\gamma^k \\le 0.01$) at $\\gamma = 0.50$ versus $\\gamma = 0.95$.",
       options: [
-        "Because the Bellman optimality operator is a $\\gamma$-contraction in supremum norm, so it possesses a single unique fixed point from any starting table",
-        "Because all transition probabilities sum to zero after the first sweep",
-        "Because Value Iteration always reaches exact convergence in exactly one sweep per cell",
-        "Because every reward in an MDP must be strictly positive"
+        "Both need the exact same `10` sweeps because grid size (`4x4`) fixes the iteration count.",
+        "`7` sweeps suffice at $\\gamma = 0.50$ ($0.5^7 \\approx 0.0078$), whereas `90` sweeps are required at $\\gamma = 0.95$ ($0.95^{90} \\approx 0.0099$).",
+        "`90` sweeps are required at $\\gamma = 0.50$, whereas `7` sweeps suffice at $\\gamma = 0.95$.",
+        "Neither converges in finite sweeps unless the starting table $V_0$ is initialized to all zeros."
       ],
-      correctIndex: 0,
-      hint: "Recall the Banach fixed-point theorem when $\\gamma < 1$.",
-      explanation: "Any contraction mapping on a complete metric space has a unique fixed point that attracts every starting estimate exponentially at rate $\\gamma^k$, regardless of whether $V_0$ starts at zero or random values."
+      correctIndex: 1,
+      hint: "Solve $\\gamma^k \\le 0.01$ via $k \\ge \\ln(0.01) / \\ln(\\gamma)$ for $\\gamma = 0.50$ versus $\\gamma = 0.95$; how dramatically does $k$ grow near `1`?",
+      explanation: "Taking logs gives $k \\ge \\ln(0.01)/\\ln(\\gamma)$: at $\\gamma = 0.50$, $-4.605 / -0.693 \\approx 6.64$ (`7` sweeps), whereas at $\\gamma = 0.95$, $-4.605 / -0.0513 \\approx 89.8$ (`90` sweeps). Longer horizons buy far-sighted policies at the direct price of slower Value Iteration contraction."
     },
     {
       id: "quiz-2",
-      title: "Planning Horizon & Discounting",
-      kicker: "Horizon",
-      question: "In an infinite-horizon warehouse task with a `-0.04` step penalty, an engineer lowers discount $\\gamma$ from `0.92` to `0.50` and notices the robot stops bothering to navigate around the wall to reach the `+1.0` dock. What mathematical shift explains this?",
+      title: "Numerical Stochastic Bellman Backup",
+      kicker: "Dynamics",
+      question: "On our slippery grid (`0.8` intended, `0.1` left, `0.1` right, `-0.04` living reward, $\\gamma = 0.9$), action `Up` moves into a cell valued `+0.80` (intended), stays in a cell valued `+0.50` (left slip), or enters the `-1.0` hazard (right slip). What is the backed-up value of choosing `Up`?",
       options: [
-        "Lowering $\\gamma$ increased the physical slip probability from `0.1` to `0.5`",
-        "Lowering $\\gamma$ forced the policy to use Monte Carlo returns instead of Bellman backups",
-        "Lowering $\\gamma$ shrank the effective planning horizon $1 / (1 - \\gamma)$ to `2` steps, attenuating the six-step goal reward below accumulated living penalties",
-        "Lowering $\\gamma$ made the Bellman operator diverge to infinity"
+        "`+0.491`, from $-0.04 + 0.9\\,(0.8 \\times 0.80 + 0.1 \\times 0.50 + 0.1 \\times (-1.0))$",
+        "`+0.680`, because Bellman optimality takes the max over the three slip outcomes instead of the expectation",
+        "`+0.590`, because the living cost `-0.04` and discount $\\gamma = 0.9$ cancel out",
+        "`-0.040`, because any nonzero risk of hitting `-1.0` forces the action value negative"
       ],
-      correctIndex: 2,
-      hint: "Compute the effective horizon $1 / (1 - \\gamma)$ and compare $\\gamma^6$ at both discount values.",
-      explanation: "At $\\gamma = 0.50$, the effective horizon is only `2` steps and a reward six moves away decays by $0.5^6 \\approx 0.016$. The distant dock can no longer outweigh step penalties, making the policy myopic."
+      correctIndex: 0,
+      hint: "Compute the probability-weighted expectation $\\sum_{s'} P(s' \\mid s, a) V(s')$, multiply by $\\gamma = 0.9$, and add the `-0.04` step reward; what value do you get?",
+      explanation: "The expected next-state value is $0.8(0.80) + 0.1(0.50) + 0.1(-1.0) = 0.64 + 0.05 - 0.10 = 0.59$. Discounting by $\\gamma = 0.9$ gives `0.531`, and adding the `-0.04` living reward yields `+0.491`."
     },
     {
       id: "quiz-3",
-      title: "Hazard Awareness Under Slippery Transitions",
-      kicker: "Dynamics",
-      question: "Why does the optimal arrow next to the red `-1.0` hazard pit sometimes point away from the shortest geometric path to the green dock on a slippery floor (`0.8` intended, `0.1` left, `0.1` right)?",
+      title: "Time-Limit Truncation Bug in GAE Backward Scans",
+      kicker: "Systems",
+      question: "In a PPO rollout buffer running the backward scan $\\hat{A}_t = \\delta_t + \\gamma\\lambda(1 - d_t)\\hat{A}_{t+1}$, an engineer sets termination mask $d_t = 1$ (zeroing $V(s_{t+1})$) whenever an episode hits an arbitrary `1{,}000`-step clock timeout. Why is this a classic RL systems bug?",
       options: [
-        "Because deterministic dynamic programming cannot handle four-way grids",
-        "Because Bellman backups average over all probable next cells weighted by $P(s' \\mid s, a)$, penalizing moves whose `10%` sideways slip lands in the hazard",
-        "Because living rewards turn positive near walls and hazards",
-        "Because greedy policy extraction picks the action with the highest variance"
+        "Setting $d_t = 1$ forces GAE to divide by zero inside the backward loop.",
+        "Setting $d_t = 1$ turns the backward scan from $O(T)$ into $O(T^2)$ complexity.",
+        "Treating an artificial time-limit truncation as a true terminal state pretends future rewards abruptly vanish after step `1{,}000`, biasing value targets instead of bootstrapping off $V(s_{t+1})$.",
+        "Setting $d_t = 1$ deletes the Critic baseline from every earlier step in the rollout."
       ],
-      correctIndex: 1,
-      hint: "Check how the expected backup $\\sum_{s'} P(s' \\mid s, a) V(s')$ treats a `10%` chance of slipping into `-1.0`.",
-      explanation: "Stochastic Bellman backups weight every possible successor by its transition odds. Even a `10%` chance of slipping into `-1.0` subtracts `0.10` expected value immediately, steering the optimal policy along safer detours."
+      correctIndex: 2,
+      hint: "Does the physical environment really end with zero future value at an artificial step cap, or would the robot keep earning rewards if the clock had not stopped?",
+      explanation: "Only true absorbing terminal states have $V(s_{t+1}) = 0$. Zeroing the bootstrap value at an artificial timeout tells the critic that surviving to step `1{,}000` is suddenly worthless, corrupting value estimates near the horizon."
     },
     {
       id: "quiz-4",
-      title: "TD(0) Bootstrapping Tradeoff",
-      kicker: "Estimators",
-      question: "How does one-step TD(0) estimation differ fundamentally from full Monte Carlo estimation when learning state values from noisy robot episodes?",
+      title: "Reward Shift Invariance: With vs Without a Baseline",
+      kicker: "Policy Gradients",
+      question: "Suppose you add a constant `+100` bonus to every single step reward in a fixed-length episodic task. How do raw no-baseline REINFORCE and baseline-centered Actor-Critic each respond to that shift?",
       options: [
-        "TD(0) is strictly unbiased but suffers from infinite sample variance",
-        "TD(0) must wait until the episode terminates before performing any update",
-        "Monte Carlo ignores observed environment rewards and relies solely on the critic table",
-        "TD(0) updates immediately using the critic's own next-state guess $V(s_{t+1})$, trading initial bootstrap bias for much lower variance"
+        "Both become completely invariant because adding `+100` never changes gradient variance.",
+        "Actor-Critic diverges because $V(s_t)$ cannot represent values larger than `+10`.",
+        "Raw REINFORCE cuts its variance because every return is now strictly positive.",
+        "Raw REINFORCE suffers a massive variance explosion from the huge `+100` offset multiplying $\\nabla_\\theta \\log \\pi_\\theta$, whereas a converged Critic baseline $V(s_t)$ absorbs the constant offset inside $G_t - V(s_t)$ and keeps updates centered."
       ],
       correctIndex: 3,
-      hint: "Ask what makes TD(0) able to update after a single step and where its orange squared bias comes from.",
-      explanation: "TD(0) bootstraps off $r_t + \\gamma V(s_{t+1})$, avoiding the noise of summing an entire future trajectory at the cost of inheriting any error currently present in $V(s_{t+1})$."
+      hint: "In $(G_t - b(s_t))\\nabla_\\theta \\log \\pi_\\theta$, what happens to a constant $+100$ shift when $b(s_t) = 0$ versus when $b(s_t) = V(s_t)$?",
+      explanation: "Adding a constant shifts both $G_t$ and true $V(s_t)$ by the exact same amount. Without a baseline, that huge constant multiplies $\\nabla_\\theta \\log \\pi_\\theta$ and blows up gradient variance; with a learned Critic baseline, the constant cancels inside the advantage $G_t - V(s_t)$."
     },
     {
       id: "quiz-5",
-      title: "GAE Exponential Weighting & Baselines",
+      title: "Two-Timescale Step Sizes & Entropy Collapse",
       kicker: "Advantage",
-      question: "In Generalized Advantage Estimation $\\hat{A}_t^{\\mathrm{GAE}} = \\sum_{l=0}^{\\infty} (\\gamma \\lambda)^l \\delta_{t+l}$, what does raising $\\lambda$ from `0.0` toward `1.0` physically do to the estimator?",
+      question: "In online Actor-Critic training, why do practitioners typically keep the Critic step size larger than the Actor step size ($\\alpha_v > \\alpha_\\theta$) and monitor policy entropy $H[\\pi(\\cdot \\mid s)]$?",
       options: [
-        "It directly multiplies the Actor's learning rate by $\\lambda$",
-        "It puts heavier weight on deeper multi-step TD residuals, steadily reducing critic bootstrap bias while admitting more multi-step reward variance",
-        "It removes the discount factor $\\gamma$ so distant rewards never decay",
-        "It disables the state-value baseline $V(s_t)$ so policy gradients become biased"
+        "Because the Critic tracks a moving policy target and must adapt fast enough to supply accurate TD advantages, while tracking entropy catches premature collapse onto a suboptimal action.",
+        "Because setting $\\alpha_v > \\alpha_\\theta$ forces policy entropy to equal `0` on episode `1`.",
+        "Because the Actor cannot update its softmax weights unless $\\alpha_\\theta = 0$.",
+        "Because larger $\\alpha_v$ converts Actor-Critic into an exact discrete Bellman solver."
       ],
-      correctIndex: 1,
-      hint: "Trace how $(\\gamma \\lambda)^l$ behaves for $l = 1, 2, 3, \\dots$ as $\\lambda$ moves from `0` to `1`.",
-      explanation: "Parameter $\\lambda$ exponentially decays future TD residuals. At $\\lambda = 0$ only $\\delta_t$ survives (TD(0)); raising $\\lambda$ includes longer reward horizons that wash out critic errors at the cost of higher variance."
+      correctIndex: 0,
+      hint: "What happens to the quality of TD advantages $\\delta_t$ if the Actor changes its policy much faster than the Critic can update $V(s)$, and what does zero policy entropy mean?",
+      explanation: "If the Actor outruns the Critic, $V(s)$ lags behind the current policy and feeds noisy, stale TD advantages back into the Actor. Setting $\\alpha_v > \\alpha_\\theta$ lets $V(s)$ track $\\pi_\\theta$ reliably, while monitoring entropy ensures the Actor keeps exploring until values stabilize."
     }
   ],
 

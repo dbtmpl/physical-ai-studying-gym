@@ -282,40 +282,40 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
       id: "intro-1",
       kicker: "Graphical Models",
       title: "Why Pixelwise Masks Need Spatial Coherence",
-      body: "Imagine a warehouse robot reaching into a cluttered bin to pick up a coffee mug. If its vision mask breaks into scattered confetti holes, the fingers can pinch empty air or slam into the bin wall. Scoring each pixel in isolation using a **unary data cost** $\\psi_u(y_i)$ leaves salt-and-pepper speckles whenever lighting flickers, a **pixel-classifier estimation artifact** rather than holes in the real mug. To enforce smooth regions, graphical models from [Lab M.5](#lab=graphical-models-dsep-belief-prop) add a **pairwise Potts penalty** $\\lambda \\cdot \\mathbb{I}[y_i \\ne y_j]$ between adjacent pixels, where $\\mathbb{I}$ equals `1` on disagreement and `0` on agreement while $\\lambda$ sets smoothing strength.\n\nLook at this screen right now. On the left (or top), two $10 \\times 10$ masks compare noisy blue **Unary** guesses (`41%` IoU, where Intersection over Union divides overlapping foreground pixels by combined foreground pixels) against purple **ICM** refinement above the draggable lambda handle. Because $\\lambda = 0$ right now, pairwise smoothing is inactive and the right (or bottom) energy plot stays flat at `0.1`. Next, we add edge-aware weighting so smoothing cleans speckles without blurring crisp object borders.",
-      callout: "Unary evidence scores each pixel alone; pairwise Potts penalties reward neighboring pixels that agree.",
+      body: "Imagine a warehouse robot reaching into a cluttered bin to pick up a coffee mug whose segmentation mask breaks into scattered confetti holes. Scoring each pixel label $y_i \\in \\{0, 1\\}$ independently via a **unary data cost** $\\psi_u(y_i)$ leaves salt-and-pepper speckles whenever lighting flickers, a **pixel-classifier estimation artifact** rather than holes in the real mug. Pairwise graphical models ([Lab M.5](#lab=graphical-models-dsep-belief-prop)) enforce coherent regions by minimizing a **Potts energy** $E(y) = \\sum_i \\psi_u(y_i) + \\lambda \\sum_{(i,j)} \\mathbb{I}[y_i \\ne y_j]$, where $\\mathbb{I}[y_i \\ne y_j]$ equals `1` on neighbor disagreement and `0` on agreement while $\\lambda \\ge 0$ sets spatial smoothing strength.\n\nOn the left panel, two $10 \\times 10$ masks compare noisy blue **Unary** predictions (`41%` IoU, where Intersection over Union divides overlapping foreground pixels by combined foreground pixels) against purple **ICM** refinement. Because $\\lambda = 0$ right now, neighbor smoothing is inactive, every speckle survives, and the right energy curve stays flat at `0.1`. Next, we add contrast-aware weights so smoothing clears speckles without blurring crisp object borders.",
+      callout: "Unary terms score pixels independently; the Potts penalty $\\lambda \\mathbb{I}[y_i \\ne y_j]$ penalizes isolated neighbor disagreements.",
       presetPatch: { view: "potts", pottsLambda: 0.0, bilateralSigma: 0.25 }
     },
     {
       id: "intro-2",
       kicker: "Edge Preservation",
       title: "Bilateral Weights Keep Boundaries Sharp",
-      body: "Slide 1 added a neighbor penalty to remove scattered speckles, yet uniform smoothing creates a new problem: it also tries to erase real object corners and thin handles. **Bilateral weighting** fixes this by scaling each neighbor penalty with $w_{ij} = \\exp(-(I_i - I_j)^2 / (2\\sigma^2))$, where $\\Delta I = I_i - I_j$ is the brightness jump between pixels $i$ and $j$ and $\\sigma$ controls contrast sensitivity. Across a flat mug interior where brightness barely changes, $w_{ij}$ stays close to `1` and wipes out isolated errors; across a sharp border where brightness jumps, $w_{ij}$ drops near `0` so the boundary stays crisp.\n\nTo minimize this combined energy on the discrete grid, **Iterated Conditional Modes (ICM)** sweeps through pixels one by one for five passes, flipping any pixel whose opposite label lowers total energy. On screen right now at $\\lambda = 1.6$, the purple energy curve on the right (or bottom) drops sharply from `87.0` to `7.9` and **Refined IoU** climbs from `41%` to `100%`. The tradeoff is speed versus optimality: ICM runs rapidly but can settle in local minima, whereas exact graph cuts find global optima on binary energies. Next, we move from static pixel smoothing to interactive promptable segmentation.",
-      callout: "Bilateral contrast weights clear noisy interiors while turning smoothing off across sharp intensity edges.",
+      body: "Slide 1 added a uniform neighbor penalty to remove scattered speckles, yet uniform smoothing also erodes true object corners and thin handles. **Bilateral weighting** fixes this by scaling each neighbor edge with $w_{ij} = \\exp(-(I_i - I_j)^2 / (2\\sigma^2))$, producing the energy $E(y) = \\sum_i \\psi_u(y_i) + \\lambda \\sum_{(i,j)} w_{ij} \\mathbb{I}[y_i \\ne y_j]$, where $I_i - I_j$ is the brightness jump between adjacent pixels and $\\sigma$ sets contrast sensitivity. Inside a uniform mug interior ($I_i \\approx I_j$), $w_{ij} \\approx 1$ wipes out isolated speckles; across a sharp border, $w_{ij} \\to 0$ keeps the boundary crisp.\n\nTo minimize $E(y)$ on the discrete grid, **Iterated Conditional Modes (ICM)** sweeps pixels sequentially for five passes, flipping any label that strictly lowers total energy. At $\\lambda = 1.6$ and $\\sigma = 0.25$ on screen, the right purple energy curve drops from `87.0` to `7.9` and **Refined IoU** climbs from `41%` to `100%`. The tradeoff is speed versus optimality: ICM runs in linear passes but can settle in local minima, whereas $s$-$t$ graph cuts find global minima on binary submodular energies. Next, we move from static denoising to promptable segmentation.",
+      callout: "Bilateral weights $w_{ij} = \\exp(-\\Delta I^2/(2\\sigma^2))$ denoise flat interiors while turning smoothing off across high-contrast borders.",
       presetPatch: { view: "potts", pottsLambda: 1.6, bilateralSigma: 0.25 }
     },
     {
       id: "intro-3",
       kicker: "Prompt Ambiguity",
       title: "One Click Fits Three Nested Masks in SAM",
-      body: "Slides 1 and 2 cleaned noisy labels when foreground and background were already defined, yet robots often need to segment an arbitrary part on command. Building on Vision Transformer encoders from [Lab V.1](#lab=detr-set-prediction-dinov2-open-vocab), **Segment Anything (SAM)** lets a person or planner tap a single pixel to pull out an object mask. Here is the fascinating geometric puzzle: tapping once on a shirt pocket lands inside three valid nested regions at the exact same time, namely the pocket (**Sub-part**), the whole shirt (**Whole Object**), and the entire torso (**Full Background**).\n\nIf a model forced one single output, it would blur those three valid boundaries into an unusable smudge. Instead, SAM predicts three nested mask hypotheses together alongside confidence probabilities. Look at the left (or top) bars right now for one positive click $p^+ = (0.48, 0.48)$: probability spreads evenly across Sub-part (`34.9%`), Whole Object (`36.7%`), and Full Background (`28.4%`), keeping posterior Shannon entropy high at `1.58` bits (near $\\log_2 3 \\approx 1.585$ bits). On the right (or bottom), a 12-frame video trace (`f0` to `f11`) previews tracking with memory OFF. Next, we see how one extra click resolves that ambiguity instantly.",
-      callout: "A single positive click sits inside multiple nested object scales at once, keeping mask posterior entropy near its maximum.",
+      body: "Slides 1 and 2 cleaned noisy labels for a fixed foreground class, yet embodied robots must often segment an arbitrary part on command. Building on Vision Transformer encoders from [Lab V.1](#lab=detr-set-prediction-dinov2-open-vocab), **Segment Anything (SAM)** turns a single pixel tap into candidate object masks, confronting a fundamental geometric ambiguity: tapping once on a shirt pocket lands inside three valid nested regions at once, namely **Sub-part** (pocket), **Whole Object** (shirt), and **Full Background** (torso).\n\nForcing a single-head predictor to fit conflicting scales averages them into a blurry smudge. Instead, SAM emits three nested hypotheses with probabilities $P(m_k)$, whose uncertainty is measured by Shannon entropy $H(P) = -\\sum_{k=1}^3 P(m_k)\\log_2 P(m_k)$ (bounded above by $\\log_2 3 \\approx 1.585$ bits). On the left panel for one positive click $p^+ = (0.48, 0.48)$, probability spreads across Sub-part (`34.9%`), Whole Object (`36.7%`), and Full Background (`28.4%`), keeping entropy high at `1.58` bits, while the right panel previews 12-frame tracking (`f0` to `f11`) with memory OFF. Next, we see how one exclusion click collapses that entropy.",
+      callout: "A single positive click sits inside three valid nested scales at once, keeping mask entropy near $\\log_2 3 \\approx 1.58$ bits.",
       presetPatch: { view: "sam_mem", samHasNegClick: false, memoryBankEnabled: false }
     },
     {
       id: "intro-4",
       kicker: "Disambiguation",
       title: "Negative Clicks Collapse Mask Entropy",
-      body: "Slide 3 left SAM genuinely uncertain across three nested scales because a single positive click gives no clue where the desired boundary should stop. **Bayesian prompt disambiguation** solves this cleanly with one exclusion cue. Placing a single **negative click** $p^- = (0.62, 0.48)$ outside the intended Sub-part yet inside both Whole Object and Full Background tells the decoder that neither larger region can be right.\n\nEach candidate mask's prior probability gets multiplied by its point-constraint likelihood before renormalizing. On the left (or top) panel right now, adding that single negative click crashes posterior Shannon entropy from `1.58` bits down to `0.13` bits, locking green **Sub-part** at `98.5%` while Whole Object (`0.9%`) and Full Background (`0.7%`) vanish. Notice the right (or bottom) video chart, however: **Memory Bank** is still OFF, so when an occluder blocks the target starting at frame `f4`, tracking IoU sinks to `15%` at `f6` and recovers only to `53%` by `f11`. Next, we see how streaming video memory bridges multi-frame occlusions.",
-      callout: "One negative exclusion click penalizes conflicting outer scales and collapses posterior entropy onto the target sub-part.",
+      body: "Slide 3 left SAM uncertain across three nested scales because a single positive click gives no signal about where the desired boundary should terminate. **Bayesian prompt disambiguation** updates candidate probabilities via $P(m \\mid p^+, p^-) \\propto P(m)\\,\\ell(p^+ \\in m)\\,\\ell(p^- \\notin m)$, where $P(m)$ is the mask prior, $\\ell(p^+ \\in m)$ rewards masks covering the positive point, and $\\ell(p^- \\notin m)$ heavily penalizes any outer mask covering an excluded **negative click** $p^- = (0.62, 0.48)$.\n\nOn the left panel, placing that single negative click outside Sub-part yet inside Whole Object and Full Background crashes posterior Shannon entropy from `1.58` bits down to `0.13` bits, locking green **Sub-part** at `98.5%` while Whole Object (`0.9%`) and Full Background (`0.7%`) vanish. Look at the right 12-frame video trace, however: with **Memory Bank** still OFF, an occluder starting at frame `f4` drags tracking IoU down to `15%` at `f6`, recovering only to `53%` by `f11`. Next, we see how streaming video memory overcomes multi-frame occlusions.",
+      callout: "Bayesian updating with one negative click $p^-$ prunes enclosing outer masks and collapses posterior entropy onto the target part.",
       presetPatch: { view: "sam_mem", samHasNegClick: true, memoryBankEnabled: false }
     },
     {
       id: "intro-5",
       kicker: "Temporal Tracking",
       title: "SAM 2 Streaming Memory Recovers After Occlusion",
-      body: "Slide 4 locked onto the exact sub-part in a single static photo, but real robots operate over continuous video where people, arms, or pillars pass in front of the camera. Naive video trackers chain each frame directly from the immediately preceding prediction ($t - 1 \\to t$). Once an occluder blocks the target, that frame-to-frame chain overwrites its object template with occluder pixels, causing **template drift**, a **tracker memory artifact** rather than the real object disappearing.\n\nLook at the right (or bottom) 12-frame IoU trace (`f0` to `f11`), where red shading marks four blocked frames (`f4` to `f7`). The orange **No Mem** curve drops to `10%` at `f7` and limps back only to `44%` by `f11`. **SAM 2** fixes this with a bounded **streaming memory bank** $\\mathcal{M}_{0:t-1}$: cross-attention matches the current frame query $Q = f_t$ against clean pre-occlusion keyframes stored in $K, V$, snapping the blue curve back to `89%` IoU (`90%` across a 3-frame gap). The systems tradeoff is bounded GPU memory and cross-attention compute for storing keyframes. Next, you will take the controls across all three mechanisms.",
-      callout: "Cross-attending against stored pre-occlusion keyframes lets SAM 2 recover object identity swiftly once a barrier passes.",
+      body: "Slide 4 locked onto the exact sub-part in one static frame, but robots track moving targets across continuous video where arms or pillars block the camera. Chaining each frame solely from the previous prediction ($t - 1 \\to t$) overwrites the object template with barrier pixels during occlusion, causing **template drift**, a **tracker memory artifact** rather than the real object disappearing. **SAM 2** breaks this single-step chain with a bounded **streaming memory bank** $\\mathcal{M}_{0:t-1}$, conditioning current frame features via cross-attention $f_t^{\\text{cond}} = \\text{CrossAttn}(Q = f_t,\\; K,V = \\mathcal{M}_{0:t-1})$ against clean pre-occlusion keyframes.\n\nOn the right 12-frame IoU trace (`f0` to `f11`), red shading marks four blocked frames (`f4` to `f7`). The orange **No Mem** trace sinks to `10%` at `f7` and recovers only to `44%` by `f11`, whereas blue memory-bank cross-attention snaps back to `89%` IoU (`90%` across a 3-frame gap). The systems tradeoff is bounded GPU memory and cross-attention latency for retaining keyframes. Next, you will put all three mechanisms to the test directly.",
+      callout: "Cross-attending frame $f_t$ against stored pre-occlusion keyframes $\\mathcal{M}_{0:t-1}$ restores tracking rapidly once a barrier clears.",
       presetPatch: { view: "sam_mem", samHasNegClick: true, memoryBankEnabled: true, occlusionFrames: 4 }
     }
   ],
@@ -323,17 +323,17 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
   steps: [
     {
       id: "step-1",
-      title: "Denoise Unary Speckles with Potts ICM",
-      body: "Let us test the graphical-model denoising from Slides 1 and 2 directly on the $10 \\times 10$ pixel grid. On the left (or top), the noisy blue **Unary** mask suffers `18%` random speckles (a pixel-classifier estimation artifact) that drag initial IoU down to `41%`. Right beside it sits the purple **ICM** output after five coordinate-descent sweeps. Currently, the pairwise Potts smoothness penalty is switched off at `0.0`, so the purple grid copies every speckle verbatim and the right (or bottom) energy curve sits flat at `0.1`.\n\nIncrease pairwise smoothness using the bottom handle or slider until bilateral Potts regularization clears every isolated speckle while keeping the object's sharp outer edge intact. Watch the purple energy curve descend monotonically across iterations on the right (or bottom) as Refined IoU climbs cleanly to `100%`.",
-      tryPrompt: "Increase pairwise spatial regularization in the Potts ICM view until coordinate descent clears the speckles and drives Refined IoU to 100%.",
+      title: "Test Potts ICM Against Unary Speckles",
+      body: "Slides 1 and 2 introduced the bilateral Potts energy $E(y) = \\sum_i \\psi_u(y_i) + \\lambda \\sum_{(i,j)} w_{ij} \\mathbb{I}[y_i \\ne y_j]$. On the left panel, the noisy blue **Unary** $10 \\times 10$ mask suffers `18%` random classifier speckles (an estimation artifact) that hold Initial IoU at `41%`. Right beside it sits the purple **ICM** output after five coordinate-descent sweeps; at $\\lambda = 0.0$ and $\\sigma = 0.25$, every speckle survives and the right energy curve stays flat at `0.1`.\n\nA student inspects this baseline and argues that because the contrast width $\\sigma = 0.25$ is already tuned to the object's sharp edge, tuning $\\sigma$ alone should clear the speckles during ICM sweeps without adding any pairwise Potts penalty. Test that claim on screen and find a regularization regime where ICM removes all isolated speckles and lifts Refined IoU to `100%` while preserving crisp edges.",
+      tryPrompt: "Falsify the student's claim in the Potts ICM view by finding a regularization regime where coordinate descent clears all speckles and restores `100%` Refined IoU with sharp borders.",
       presetPatch: { view: "potts", pottsLambda: 0.0, bilateralSigma: 0.25 },
       visibleControls: ["view", "pottsLambda", "bilateralSigma"],
       focusHandles: ["sim-handle"],
-      takeaway: "Bilateral Potts regularization clears isolated classifier speckles while contrast weights protect sharp object edges.",
-      whyExplanation: "You just watched Iterated Conditional Modes minimize a bilateral Markov Random Field energy. At each cell, ICM compares foreground versus background cost while holding neighboring labels fixed. An isolated speckle surrounded by uniform interior pixels pays a large neighbor mismatch penalty and flips immediately, while pixels across the high-contrast object border stay decoupled because $\\exp(-\\Delta I^2 / 2\\sigma^2)$ shrinks near zero there.",
+      takeaway: "Nonzero bilateral Potts coupling $\\lambda$ clears isolated classifier speckles while contrast weights $w_{ij}$ protect sharp object boundaries.",
+      whyExplanation: "You just refuted the $\\sigma$-only claim and watched ICM descend a bilateral Markov Random Field energy. When $\\lambda = 0$, the entire pairwise term $\\lambda w_{ij} \\mathbb{I}[y_i \\ne y_j]$ vanishes identically regardless of $\\sigma$, leaving every pixel independent and keeping speckles frozen. Once $\\lambda \\ge 1.2$, an isolated interior speckle disagrees with all four uniform-intensity neighbors ($w_{ij} \\approx 1$) and pays a steep mismatch penalty, so ICM flips it immediately and drives energy down monotonically to `100%` Refined IoU, while across the high-contrast border $w_{ij} = \\exp(-\\Delta I^2/(2\\sigma^2)) \\approx 0$ protects the edge. The tradeoff is choosing $\\sigma$: making $\\sigma$ much larger than the edge jump turns bilateral smoothing into uniform blurring.",
       goal: {
-        prompt: "Eliminate the noisy unary speckles in Potts ICM view to recover a clean, coherent foreground mask while preserving sharp object edges.",
-        hint: "Drag the handle rightward or raise Potts Lambda above its zero baseline while watching the energy trace drop and the refined grid clear.",
+        prompt: "Falsify the $\\sigma$-only claim by recovering a speckle-free foreground mask (`100%` Refined IoU) with crisp edges in Potts ICM view.",
+        hint: "In $E(y) = \\sum_i \\psi_u(y_i) + \\lambda \\sum_{(i,j)} w_{ij} \\mathbb{I}[y_i \\ne y_j]$, why does changing $\\sigma$ have zero effect on isolated speckles while $\\lambda = 0$?",
         check: (sim: LabV2Sim) => sim.view === "potts" && sim.pottsLambda >= 1.2,
         progressText: (sim: LabV2Sim) => `Potts Lambda = ${sim.pottsLambda.toFixed(1)}`
       },
@@ -343,40 +343,40 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
         citations: ["boykov2001graphcuts"]
       },
       microCheck: {
-        question: "Suppose you raise Bilateral Sigma $\\sigma$ to a very large value while keeping Potts Lambda high. What artifact appears on the refined mask?",
+        question: "An object interior has brightness `0.85` and the background has brightness `0.20` (edge jump $\\Delta I = 0.65$). Suppose you raise bilateral contrast width from $\\sigma = 0.25$ to $\\sigma = 3.0$ while keeping $\\lambda$ large. What happens to the edge weight $w_{ij}$ and the refined mask?",
         options: [
-          "Pairwise neighbor weights drop to zero everywhere so speckles never get removed.",
-          "The bilateral exponential stays near `1` even across sharp intensity borders, causing smoothing to bleed across true object edges.",
-          "ICM stops descending monotonically and starts increasing total energy each sweep.",
-          "Unary pixel evidence automatically doubles on foreground cells."
+          "The edge weight $w_{ij}$ drops closer to `0`, making boundaries even sharper while leaving interior speckles untouched.",
+          "Because $\\Delta I^2/(2\\sigma^2) \\approx 0.023 \\approx 0$, $w_{ij}$ rises from `0.034` to `0.98` across the true border, turning bilateral smoothing into uniform smoothing that erodes crisp corners.",
+          "ICM stops descending monotonically and oscillates because $w_{ij}$ becomes negative when $\\sigma > 1$.",
+          "The unary term $\\psi_u(y_i)$ scales up by $\\sigma^2$ and cancels the pairwise Potts penalty."
         ],
         correctIndex: 1,
-        hint: "Evaluate $\\exp(-\\Delta I^2 / (2\\sigma^2))$ when $\\sigma$ becomes much larger than any edge jump $\\Delta I$.",
-        explanation: "When $\\sigma$ is huge, $\\Delta I^2 / (2\\sigma^2) \\approx 0$ even across sharp edges, turning bilateral weighting into uniform smoothing that erodes crisp boundaries and fine corners."
+        hint: "How does $\\exp(-0.65^2 / (2 \\cdot 0.25^2))$ compare against $\\exp(-0.65^2 / (2 \\cdot 3.0^2))$ across the object boundary?",
+        explanation: "At $\\sigma = 0.25$, $w_{ij} \\approx 0.034$ decouples foreground from background across the edge. At $\\sigma = 3.0$, $w_{ij} \\approx 0.98$ treats the sharp border almost like a flat interior, causing Potts smoothing to bleed across edges and round off corners."
       }
     },
     {
       id: "step-2",
-      title: "Resolve SAM Hierarchy with a Negative Click",
-      body: "Step 1 cleaned noisy pixels using local brightness edges on a fixed grid. Now switch into the **SAM & Memory** view to confront hierarchical prompt ambiguity. On the left (or top) panel, a single positive inclusion click $p^+ = (0.48, 0.48)$ falls inside three valid nested scales at once: green **Sub-part** (`34.9%`), blue **Whole Object** (`36.7%`), and orange **Full Background** (`28.4%`), keeping Shannon entropy near its maximum at `1.58` bits.\n\nInstead of forcing the decoder to guess or average incompatible boundaries, supply an exclusion cue that rules out the enclosing outer scales. Watch posterior entropy collapse sharply toward zero as Sub-part captures nearly all probability mass (`98.5%`).",
-      tryPrompt: "In the SAM & Memory view, disambiguate the nested three-mask hierarchy so posterior entropy collapses and Sub-part claims nearly all probability mass.",
+      title: "Resolve Nested SAM Prompt Ambiguity",
+      body: "Step 1 cleaned noisy pixels when foreground and background were already defined. Now in the **SAM & Memory** view, the left panel shows SAM's posterior over three nested regions for a single positive click $p^+ = (0.48, 0.48)$: green **Sub-part** (`34.9%`), blue **Whole Object** (`36.7%`), and orange **Full Background** (`28.4%`), holding Shannon entropy near its `1.585`-bit ceiling at `1.58` bits.\n\nAn annotator argues that placing a clean positive point squarely in the center of the Sub-part already provides enough geometric evidence for Sub-part to claim `> 90%` probability. Inspect the live near-uniform posterior, then find a prompt configuration that collapses posterior entropy below `0.20` bits so Sub-part locks in cleanly.",
+      tryPrompt: "In the SAM & Memory view, collapse the nested three-mask posterior entropy below `0.20` bits so Sub-part dominates.",
       presetPatch: { view: "sam_mem", samHasNegClick: false, memoryBankEnabled: false, occlusionFrames: 3 },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Interactive Prompting",
           title: "Turning Clicks into Log-Likelihood Updates",
-          body: "In Step 1, brightness contrast separated a single object from background on a static grid. Real scenes stack nested parts inside larger objects: clicking once on a car door hits the door, the whole car, and the entire street behind it simultaneously. Averaging those scales produces a blurry mask that matches none of them.\n\n**SAM** preserves all valid scales by treating point prompts as **Bayesian likelihood updates** over candidate masks $m$. A positive inclusion click $p^+$ boosts every mask containing that point, while a negative exclusion click $p^-$ applies likelihood $\\ell(p^- \\notin m)$ that heavily penalizes any outer mask covering the excluded pixel. Next, you will add that exclusion click and watch posterior entropy collapse.",
-          callout: "Positive clicks include matching hypotheses; negative clicks prune conflicting enclosing scales."
+          body: "Step 1 used local brightness contrast to clean a static binary mask. Real scenes stack nested parts inside enclosing objects: clicking once on a car door hits the door, the whole car, and the entire scene simultaneously, so forcing a single-mask predictor would average incompatible boundaries into a blur.\n\n**SAM** preserves all valid scales by scoring candidate masks $m$ via **Bayesian likelihood updates**, $P(m \\mid p^+, p^-) \\propto P(m)\\,\\ell(p^+ \\in m)\\,\\ell(p^- \\notin m)$. Positive inclusion points boost every mask containing $p^+$, whereas exclusion points penalize any outer mask covering $p^-$. Next, you will test whether one positive click suffices to isolate a sub-part and what constraint collapses the remaining entropy.",
+          callout: "Positive clicks reward containing hypotheses; negative exclusion clicks prune enclosing outer scales."
         }
       ],
       visibleControls: ["view", "samHasNegClick"],
       focusHandles: ["sim-handle"],
-      takeaway: "A single negative exclusion prompt sharply collapses SAM mask posterior entropy by ruling out enclosing outer scales.",
-      whyExplanation: "You just applied Bayesian prompt disambiguation to a nested object hierarchy. Multiplying each candidate's prior score by the exclusion likelihood at $p^- = (0.62, 0.48)$ severely penalizes both Whole Object and Full Background because both contain that excluded point, while Sub-part avoids it and absorbs `98.5%` of the normalized posterior.",
+      takeaway: "A single negative exclusion click placed between nested boundaries sharply collapses SAM mask entropy onto the inner sub-part.",
+      whyExplanation: "You just demonstrated Bayesian prompt disambiguation on a nested part hierarchy. Because $p^+ = (0.48, 0.48)$ lies inside all three nested regions simultaneously, its inclusion likelihood $\\ell(p^+ \\in m)$ boosts all three equally and leaves entropy at `1.58` bits. Supplying a negative click at $p^- = (0.62, 0.48)$ inside Whole Object and Full Background but outside Sub-part applies a steep exclusion penalty to both enclosing masks, collapsing entropy to `0.13` bits and concentrating `98.5%` posterior mass on Sub-part. The practical cost is one extra user or planner cue to specify scale.",
       goal: {
-        prompt: "Resolve the single-click SAM ambiguity so posterior entropy collapses below `0.20` bits and Sub-part locks in as the dominant mask.",
-        hint: "A positive click alone hits all three nested scales. Enable the negative exclusion prompt control to rule out the two larger outer masks.",
+        prompt: "Collapse SAM posterior entropy below `0.20` bits so Sub-part locks in as the dominant mask hypothesis.",
+        hint: "Since $p^+ = (0.48, 0.48)$ falls inside all three nested masks, what kind of point constraint $\\ell(p^- \\notin m)$ penalizes Whole Object and Full Background while sparing Sub-part?",
         check: (sim: LabV2Sim) => sim.view === "sam_mem" && sim.samHasNegClick === true,
         progressText: (sim: LabV2Sim) => `Neg Click = ${sim.samHasNegClick ? "ON" : "OFF"}`
       },
@@ -386,40 +386,40 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
         citations: ["kirillov2023sam"]
       },
       microCheck: {
-        question: "Why does SAM output three separate nested masks for a single click instead of training a single mask head with pixelwise cross-entropy?",
+        question: "A student proposes simplifying SAM by outputting only ONE mask per single click and training with standard pixelwise cross-entropy, arguing the network will learn whichever scale is most frequent. Why does this design degrade mask sharpness?",
         options: [
-          "A single-mask head would average across conflicting valid scales (sub-part vs whole object) during training, yielding blurry uncertain boundaries.",
-          "Vision Transformers can only emit tensors whose channel count is a multiple of three.",
-          "Positive point prompts cannot be encoded unless paired with three separate cameras.",
-          "Potts smoothness forces every image to contain exactly three semantic classes."
+          "Pixelwise cross-entropy cannot backpropagate gradients through Vision Transformer patch embeddings.",
+          "When identical single clicks are labeled as sub-parts on some images and whole objects on others, the Bayes-optimal single prediction averages both scales into blurry uncertain boundaries.",
+          "A single-mask head always sets posterior entropy to `0.00` bits by outputting an empty all-zero mask.",
+          "Single-mask decoders cannot accept negative exclusion clicks during interactive refinement."
         ],
-        correctIndex: 0,
-        hint: "Ask what happens to a unimodal predictor when the same click label sometimes means a door and sometimes means the whole car.",
-        explanation: "With one click, multiple nested masks are genuinely valid. Predicting three ranked hypotheses and supervising the best match (winner-takes-all) prevents the decoder from averaging incompatible boundaries together."
+        correctIndex: 1,
+        hint: "What is the minimum-cross-entropy single prediction when a conditional target distribution $P(m \\mid p^+)$ is split across two valid boundaries?",
+        explanation: "Under genuine part-whole ambiguity, the Bayes-optimal unimodal predictor outputs the marginal mean probability across conflicting scales, blurring edges. Predicting three nested masks and applying winner-takes-all loss keeps each hypothesis sharp."
       }
     },
     {
       id: "step-3",
-      title: "Recover Object Identity with a Memory Bank",
-      body: "Step 2 pinned down the exact sub-part on a single static frame. Now examine the right (or bottom) 12-frame video tracking plot (`f0` to `f11`, IoU from `0%` to `100%`). Red shading marks a solid barrier passing in front of the target starting at frame `f4`. Notice that template loss after occlusion is a **tracker memory artifact**, not the object vanishing from the room.\n\nRight now, temporal memory conditioning is inactive, so the blue tracking curve overlaps the orange memoryless baseline, sinking to `15%` at `f6` and recovering only to `53%` by `f11`. Activate temporal keyframe conditioning across a multi-frame occlusion (at least three blocked frames) so the blue curve jumps back cleanly toward `90%` IoU once the barrier clears.",
-      tryPrompt: "In the SAM & Memory view, keep a multi-frame occlusion active while restoring high post-occlusion tracking IoU through temporal memory conditioning.",
+      title: "Test Post-Occlusion Recovery Under Video Memory",
+      body: "Step 2 pinned down the exact sub-part on a single frame. Now inspect the right 12-frame video tracking plot (`f0` to `f11`, IoU from `0%` to `100%`), where red shading marks a `3`-frame barrier passing in front of the target starting at frame `f4`. Notice that losing the target afterward is a **tracker memory artifact**, not the object disappearing.\n\nA robotics engineer looking at the current baseline (`15%` IoU at `f6`, recovering only to `53%` by `f11`) argues that once the barrier clears at frame `f7`, frame-to-frame propagation ($t - 1 \\to t$) alone should recover `~90%` IoU without keeping any older frames. Keep a multi-frame occlusion (`3+` blocked frames) active and test what architectural mechanism restores rapid post-occlusion recovery toward `90%` IoU.",
+      tryPrompt: "Keeping a multi-frame occlusion (`3+` blocked frames) active in the SAM & Memory view, restore rapid post-occlusion tracking recovery toward `90%` IoU.",
       presetPatch: { view: "sam_mem", samHasNegClick: true, memoryBankEnabled: false, occlusionFrames: 3 },
       bridgePages: [
         {
           id: "bridge-3",
           kicker: "Video Tracking",
           title: "Why Single-Frame Propagation Drifts",
-          body: "Step 2 isolated an object cleanly in one frame, yet embodied robots track moving parts across continuous video where arms or shelves routinely block the lens. A naive tracker propagates the mask strictly from frame $t - 1$ to frame $t$. The instant an occluder enters, frame $t - 1$ contains the barrier instead of the target, so each blocked tick compounds template drift.\n\n**SAM 2** breaks that fragile single-step chain with a bounded **streaming memory bank** $\\mathcal{M}_{0:t-1}$. Instead of trusting only the previous frame, each new frame feature $Q = f_t$ runs cross-attention over clean pre-occlusion keyframes stored as keys and values $K, V$. Next, you will turn memory conditioning on across a multi-frame blockage and compare recovery curves.",
-          callout: "Streaming keyframe memory keeps uncorrupted object references available when a multi-frame occlusion clears."
+          body: "Step 2 isolated an object cleanly in one static image, yet robots must track moving objects across video where arms, people, or shelves block the lens. A Markov tracker chaining each mask strictly from frame $t - 1$ overwrites its sole object representation with barrier pixels the moment occlusion begins, compounding template drift tick after tick.\n\n**SAM 2** breaks that fragile single-step chain using a bounded **streaming memory bank** $\\mathcal{M}_{0:t-1}$, computing $f_t^{\\text{cond}} = \\text{CrossAttn}(Q = f_t,\\; K,V = \\mathcal{M}_{0:t-1})$ over clean historical keyframes. Next, you will test whether single-frame propagation can bounce back after a multi-frame occlusion or what restores clean re-identification.",
+          callout: "Streaming keyframe memory preserves uncorrupted object appearances across multi-frame occlusions."
         }
       ],
       visibleControls: ["view", "memoryBankEnabled", "occlusionFrames"],
       focusHandles: ["sim-handle"],
-      takeaway: "Cross-attending to stored pre-occlusion keyframes lets SAM 2 snap tracking IoU back rapidly once an occluder leaves view.",
-      whyExplanation: "You just contrasted single-frame Markov propagation against cross-frame keyframe memory. Without a memory bank, every occluded frame corrupts the sole template carried forward, leaving the orange trace stuck near `53%` after the barrier passes. Enabling memory attention lets the query at frame `f7` match directly against clean appearances saved before `f4`, re-identifying the target and restoring `90%` IoU within two frames.",
+      takeaway: "Cross-attending against stored pre-occlusion keyframes lets SAM 2 re-identify the target and snap IoU back once an occluder clears.",
+      whyExplanation: "You just falsified the single-frame recovery claim and contrasted Markov propagation against streaming keyframe memory. Without a memory bank, three occluded frames (`f4` to `f6`) decay template similarity multiplicatively to `15%`, so frame `f7` compares the reappearing object against a corrupted barrier template and crawls back only to `53%` by `f11`. Enabling the memory bank lets $Q = f_t$ cross-attend directly to clean pre-occlusion keys stored before `f4`, re-identifying the object and restoring `90%` IoU within two frames. The systems tradeoff is bounding the FIFO memory queue so cross-attention stays constant-time on long streams.",
       goal: {
-        prompt: "Recover strong post-occlusion tracking IoU across a multi-frame blockage (3+ blocked frames) by enabling temporal memory conditioning.",
-        hint: "Keep the red occlusion span at three frames or longer and switch on the Memory Bank toggle so the blue curve separates cleanly above the orange drift trace.",
+        prompt: "Keep at least `3` occluded frames active while restoring rapid post-occlusion tracking recovery toward `90%` IoU.",
+        hint: "If frame `f7` attends only to corrupted frame `f6`, why does IoU stall near `53%`, and what stored reference lets the tracker re-identify the target without shortening the occlusion?",
         check: (sim: LabV2Sim) => sim.view === "sam_mem" && sim.memoryBankEnabled === true && sim.occlusionFrames >= 3,
         progressText: (sim: LabV2Sim) => `Memory = ${sim.memoryBankEnabled ? "ON" : "OFF"}, Span = ${sim.occlusionFrames}f`
       },
@@ -429,16 +429,16 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
         citations: ["ravi2024sam2"]
       },
       microCheck: {
-        question: "Why does SAM 2 bound its streaming memory bank to a fixed FIFO queue of recent frames plus prompted keyframes instead of storing every past frame forever?",
+        question: "A team proposes replacing SAM 2's bounded FIFO memory queue (`N = 7` recent frames plus prompted keyframes) with an unbounded bank storing every past frame of a 10-minute `30`-FPS robot video. What systems bottleneck breaks real-time control?",
         options: [
-          "Storing older frames would erase the positive point prompt from frame zero.",
-          "Attending to an unbounded video history grows compute and VRAM linearly with video length, breaking real-time streaming latency.",
-          "Cross-attention can mathematically accept at most two key frames.",
-          "Bilateral Potts weights become negative after twelve video frames."
+          "Storing older frames mathematically violates submodularity and prevents cross-attention from normalizing weights.",
+          "With `18,000` stored frames, cross-attention compute and KV memory grow linearly $O(T)$ with video duration $T$, blowing past real-time latency and GPU VRAM budgets.",
+          "Unbounded memory forces SAM 2 to re-run the ViT image encoder on every historical frame at each tick.",
+          "Older keyframes automatically overwrite the initial prompted keyframe after `12` frames."
         ],
         correctIndex: 1,
-        hint: "Think about what happens to cross-attention memory and latency over a 10-minute robot video stream.",
-        explanation: "A bounded FIFO memory queue combined with high-confidence prompted keyframes keeps per-frame cross-attention cost constant in time while retaining clean pre-occlusion appearances."
+        hint: "How do the key-value tensor size $|\\mathcal{M}_{0:t-1}|$ and per-frame cross-attention cost scale as frame count $T$ reaches `18,000`?",
+        explanation: "Cross-attending every spatial token of frame $t$ against $T$ stored memory frames scales as $O(T)$ in both VRAM and FLOPs per tick. Bounding the queue to a fixed FIFO window plus prompted keyframes locks per-frame latency to $O(1)$."
       }
     }
   ],
@@ -446,73 +446,73 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
   masteryQuiz: [
     {
       id: "q1",
-      title: "Potts Smoothness Term",
-      question: "A pixelwise segmentation network produces isolated foreground speckles inside a smooth background wall. How does adding a pairwise Potts term clean them up?",
+      title: "Energy Drop of Flipping an Isolated Speckle",
+      question: "Inside a uniform background region ($w_{ij} = 1$ on all four 4-connected edges), a single pixel is mislabeled foreground (`1`) with unary penalty $\\psi_u(1) = 0.05$ vs $\\psi_u(0) = 0.35$. What is the minimum Potts weight $\\lambda$ needed for ICM to flip that speckle to background (`0`)?",
       options: [
-        "It raises the overall brightness of foreground pixels until speckles blend into the wall.",
-        "It adds an energy penalty whenever adjacent pixels disagree, making isolated single-pixel flips expensive compared to matching their four neighbors.",
-        "It deletes the unary likelihood term so every pixel takes the same global label.",
-        "It stores previous video frames in a streaming cross-attention queue."
+        "$\\lambda > 0.30$, because one disagreeing edge must exceed the `0.30` unary difference.",
+        "$\\lambda > 0.075$, because flipping removes four disagreeing edges ($4\\lambda > 0.35 - 0.05 = 0.30$).",
+        "$\\lambda > 1.20$, because four disagreeing edges divide the unary gap by `4`.",
+        "No positive $\\lambda$ can flip it because $\\psi_u(1) < \\psi_u(0)$."
       ],
       correctIndex: 1,
-      hint: "Count how many disagreeing neighbor edges surround one isolated speckle pixel.",
-      explanation: "An isolated speckle disagrees with all four surrounding neighbors, incurring four Potts penalties; flipping it to match its neighborhood drops total energy immediately."
+      hint: "For an isolated speckle surrounded by four `0` neighbors, when does the total energy change $\\Delta E = (\\psi_u(0) - \\psi_u(1)) - 4\\lambda$ become strictly negative?",
+      explanation: "Keeping the speckle costs $0.05 + 4\\lambda$; flipping it to `0` agrees with all four neighbors and costs $0.35$. Flipping strictly lowers energy whenever $0.35 < 0.05 + 4\\lambda$, i.e., $\\lambda > 0.30 / 4 = 0.075$."
     },
     {
       id: "q2",
-      title: "Bilateral Edge Weight",
-      question: "Why does a bilateral CRF multiply the Potts penalty by $\\exp(-(I_i - I_j)^2 / (2\\sigma^2))$ instead of using one constant smoothness weight across the whole image?",
+      title: "Bilateral Edge-Stopping Pathology",
+      question: "A segmentation pipeline sets bilateral contrast width $\\sigma$ smaller than the camera's random sensor noise on flat surfaces ($\\sigma \\ll \\sigma_{\\text{noise}}$). What failure mode appears even when Potts $\\lambda$ is large?",
       options: [
-        "To blur sharp object edges smoothly across high-contrast boundaries.",
-        "To guarantee that ICM runs in a single iteration without checking neighbors.",
-        "To weaken smoothing across sharp intensity jumps so object borders stay crisp while flat interiors still denoise.",
-        "To force the energy function to become strictly linear in pixel coordinates."
+        "Object boundaries blur completely because $w_{ij} \\approx 1$ everywhere.",
+        "ICM immediately converges to the global minimum in a single pass.",
+        "Tiny random brightness fluctuations inside flat interiors drive $w_{ij} = \\exp(-\\Delta I^2/(2\\sigma^2)) \\approx 0$, turning off smoothing everywhere and leaving speckles uncorrected.",
+        "Negative bilateral weights appear and invert foreground and background labels."
       ],
       correctIndex: 2,
-      hint: "Compare the exponential factor inside a flat region ($\\Delta I \\approx 0$) versus across a sharp edge (large $\\Delta I$).",
-      explanation: "When adjacent pixels have similar brightness inside an object, the weight stays near `1` and removes noise; across a sharp contrast border, the weight drops toward `0`, allowing labels to switch cleanly."
+      hint: "What happens to $\\exp(-\\Delta I^2/(2\\sigma^2))$ on flat interiors when noise $\\Delta I$ is several times larger than $\\sigma$?",
+      explanation: "Bilateral $\\sigma$ must sit between interior noise scale and true edge contrast. If $\\sigma$ is smaller than pixel noise, $\\Delta I / \\sigma \\gg 1$ everywhere, collapsing $w_{ij} \\to 0$ and disabling denoising even on flat interiors."
     },
     {
       id: "q3",
-      title: "SAM Negative Prompts",
-      question: "After placing one positive click on a robot gripper jaw, SAM reports high entropy spread across Jaw (`35%`), Full Arm (`37%`), and Robot+Table (`28%`). What happens when you add a negative click on the arm wrist?",
+      title: "Information Gain of Negative Click Placement",
+      question: "Three nested SAM masks (`Sub-part` $\\subset$ `Whole Object` $\\subset$ `Full Background`) share roughly equal posterior probability after one positive click inside `Sub-part`. Where should you place a single negative click $p^-$ to isolate `Whole Object` (excluding `Sub-part` is NOT wanted; you want `Whole Object` over `Full Background`)?",
       options: [
-        "The exclusion likelihood sharply penalizes Full Arm and Robot+Table while sparing Jaw, collapsing posterior entropy onto the jaw mask.",
-        "Posterior entropy rises further because two clicks always create more ambiguity than one.",
-        "The positive click on the jaw is cancelled so all three probabilities become zero.",
-        "SAM switches from mask decoding to 1D Potts coordinate descent."
+        "Outside `Whole Object` but inside `Full Background`, ruling out `Full Background` while keeping `Whole Object` and `Sub-part` valid (further disambiguated by a positive click in `Whole Object \\ Sub-part`).",
+        "Inside `Sub-part`, because excluding the innermost region automatically selects `Whole Object`.",
+        "Outside `Full Background`, because points outside all three masks maximize entropy drop.",
+        "Directly on top of the existing positive click $p^+$ to double its weight."
       ],
       correctIndex: 0,
-      hint: "Check which of the three nested hypotheses contain the excluded wrist pixel.",
-      explanation: "Because the negative click lies inside Full Arm and Robot+Table but outside Jaw, Bayesian likelihood updating suppresses the two larger masks and concentrates probability on Jaw."
+      hint: "Which candidate masks contain a pixel placed in the ring between `Whole Object` and `Full Background`?",
+      explanation: "A negative click penalizes every mask containing it. Placing $p^-$ inside `Full Background \\ Whole Object` eliminates `Full Background` without penalizing `Whole Object`, whereas clicking inside `Sub-part` would penalize all three enclosing masks."
     },
     {
       id: "q4",
-      title: "SAM 2 Temporal Memory",
-      question: "During a kitchen manipulation video, a person walks in front of a tracked bowl for four frames. Why does SAM 2 recover high IoU far faster than a frame-to-frame mask propagator?",
+      title: "Why Occlusion Scoring Protects SAM 2 Memory",
+      question: "Suppose SAM 2's streaming memory bank writes every single frame unconditionally into $\\mathcal{M}_{0:t-1}$, without an occlusion head suppressing writes during a `6`-frame barrier crossing. What failure can occur once the barrier leaves?",
       options: [
-        "SAM 2 discards all mask predictions whenever any pixel changes color.",
-        "SAM 2 freezes the camera frame rate until the occluder leaves the kitchen.",
-        "SAM 2 ignores the current video frame and replays the mask from frame zero verbatim.",
-        "SAM 2 cross-attends the current frame against uncorrupted pre-occlusion keyframes stored in its streaming memory bank."
+        "The ViT backbone loses positional encodings across all `6` frames.",
+        "Cross-attention keys become non-differentiable when the target disappears.",
+        "The FIFO queue remains empty because occluded frames have zero pixel intensity.",
+        "Barrier frames flush out clean recent target appearances in the bounded FIFO queue, diluting keyframe matches and slowing or misdirecting re-identification."
       ],
       correctIndex: 3,
-      hint: "Compare chaining from the occluded frame $t - 1$ against querying clean historical features.",
-      explanation: "Frame-to-frame propagation overwrites its template with occluder pixels during the four-frame gap, whereas SAM 2 queries clean historical keyframes from before the blockage to re-identify the bowl immediately."
+      hint: "If a bounded FIFO memory holds only `N` recent frames and `6` consecutive barrier frames overwrite it, what remains in the queue at frame `f10`?",
+      explanation: "Unconditional writes fill the bounded FIFO memory with occluder features, pushing out clean pre-occlusion appearances. SAM 2's occlusion score token suppresses corrupting memory writes when the object is absent, preserving clean keys for rapid recovery."
     },
     {
       id: "q5",
-      title: "ICM Coordinate Descent",
-      question: "How does Iterated Conditional Modes (ICM) minimize a discrete Potts energy, and what is its main optimization tradeoff?",
+      title: "Binary Graph Cuts vs Multi-Label ICM",
+      question: "An engineer notes that ICM coordinate descent got stuck in a suboptimal local minimum on a binary (`K = 2`) bilateral Potts grid and asks whether any exact polynomial-time alternative exists, and whether it generalizes identically to `K = 10` semantic classes.",
       options: [
-        "It evaluates all $2^{100}$ labelings exhaustively, guaranteeing the global minimum in exponential time.",
-        "It greedily updates one pixel at a time to lower local energy, giving fast monotonic descent that can stop at local minima.",
-        "It adds random Gaussian noise to pixel labels each sweep so energy fluctuates upward.",
-        "It converts discrete foreground labels into continuous optical flow vectors."
+        "No exact polynomial solver exists even for `K = 2`; both binary and multi-label Potts energies are NP-hard.",
+        "For binary `K = 2` with nonnegative weights $w_{ij} \\ge 0$, the energy is submodular and globally solvable in polynomial time via $s$-$t$ min-cut/max-flow; for `K >= 3`, exact minimization is NP-hard and uses approximations like $\\alpha$-expansion or ICM.",
+        "Exact $s$-$t$ graph cuts solve any `K`-class Potts energy globally in $O(|\\mathcal{V}|)$ time regardless of $K$.",
+        "ICM is guaranteed to find the global minimum for `K = 2` after five passes, so graph cuts are only needed for `K = 10`."
       ],
       correctIndex: 1,
-      hint: "ICM is a fast local coordinate-descent scheme rather than a global max-flow solver.",
-      explanation: "ICM sequentially picks the lower-energy label for each pixel given fixed neighbors, ensuring rapid monotonic energy decrease, though unlike global graph cuts it can settle in a local optimum."
+      hint: "Why does Boykov-Veksler-Zabih's submodularity theorem give an exact polynomial solver for $K = 2$ while $K \\ge 3$ becomes NP-hard?",
+      explanation: "Nonnegative binary Potts potentials satisfy submodularity ($\\psi_p(0,0) + \\psi_p(1,1) \\le \\psi_p(0,1) + \\psi_p(1,0)$), admitting exact polynomial global minimization via $s$-$t$ min-cut. For $K \\ge 3$, exact minimization is NP-hard (multiway cut), requiring $\\alpha$-expansion or local ICM."
     }
   ],
 
@@ -520,81 +520,81 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
     {
       id: "dd-intro-1",
       slideId: "intro-1",
-      title: "Pairwise Markov Random Fields and the Potts Energy",
+      title: "Pairwise Markov Random Fields, Gibbs Equivalence, and MAP Energy",
       category: "theory",
-      markdown: "In a pairwise Markov Random Field (MRF) over a pixel grid $\\mathcal{V}$ with 4-connected neighborhood $\\mathcal{E}$, the joint posterior $P(y \\mid I) \\propto \\exp(-E(y))$ turns MAP segmentation into minimizing a Gibbs energy $E(y)$. The unary term $\\psi_u(y_i) = -\\log P(y_i \\mid I_i)$ captures local pixel evidence, while the Potts interaction $\\lambda \\mathbb{I}[y_i \\neq y_j]$ penalizes boundary length. Setting $\\lambda = 0$ assumes conditional independence across pixels, leaving salt-and-pepper classifier errors uncorrected.",
+      markdown: "By the Hammersley-Clifford theorem, any strictly positive Markov Random Field over a 4-connected pixel graph $(\\mathcal{V}, \\mathcal{E})$ factors as a Gibbs distribution $P(y \\mid I) = Z(I)^{-1} \\exp(-E(y))$. Maximizing the posterior $P(y \\mid I)$ avoids computing the intractable partition function $Z(I)$ and reduces directly to minimizing $E(y) = \\sum_i \\psi_u(y_i) + \\sum_{(i,j)} \\psi_p(y_i, y_j)$. Setting $\\lambda = 0$ assumes conditional independence across pixels; an isolated speckle surrounded by four matching neighbors incurs $4\\lambda$ penalty once $\\lambda > 0$, flipping whenever $4\\lambda > \\psi_u(0) - \\psi_u(1)$.",
       formula: "P(y \\mid I) = \\frac{1}{Z(I)}\\exp\\!\\left(-\\sum_{i \\in \\mathcal{V}} \\psi_u(y_i) - \\sum_{(i,j) \\in \\mathcal{E}} \\psi_p(y_i, y_j)\\right)",
       citations: ["boykov2001graphcuts", "bishop2006prml"]
     },
     {
       id: "dd-intro-2",
       slideId: "intro-2",
-      title: "Submodular Graph Cuts vs Local ICM Optimization",
+      title: "Submodular Graph Cuts, NP-Hard Multi-Label Extensions, and ICM",
       category: "theory",
-      markdown: "Boykov, Veksler, and Zabih (2001) proved that binary Potts energies with nonnegative contrast-sensitive weights $w_{ij} \\ge 0$ are submodular and can be minimized globally in low-order polynomial time via $s$-$t$ min-cut / max-flow. For multi-label segmentation ($K > 2$), the exact problem becomes NP-hard, motivating $\\alpha$-expansion moves or fast coordinate-descent methods like Iterated Conditional Modes (ICM), which sweep pixels deterministically in $O(|\\mathcal{V}|)$ per pass at the cost of local-minimum sensitivity.",
+      markdown: "Boykov, Veksler, and Zabih (2001) proved that binary Potts energies with nonnegative contrast weights $w_{ij} \\ge 0$ satisfy the submodularity inequality $\\psi_p(0,0) + \\psi_p(1,1) \\le \\psi_p(0,1) + \\psi_p(1,0)$ and map exactly to an $s$-$t$ min-cut / max-flow problem solvable globally in polynomial time. For $K \\ge 3$ labels, exact MAP inference reduces to the NP-hard multiway cut problem, motivating move-making algorithms ($\\alpha$-expansion) or deterministic coordinate descent (ICM), which runs in $O(|\\mathcal{V}|)$ per sweep with monotonic descent but can stall on contiguous multi-pixel noise blocks.",
       formula: "w_{ij} = \\exp\\!\\left(-\\frac{\\|I_i - I_j\\|_2^2}{2\\sigma^2}\\right), \\qquad \\psi_p(0,0) + \\psi_p(1,1) \\le \\psi_p(0,1) + \\psi_p(1,0)",
       citations: ["boykov2001graphcuts"]
     },
     {
       id: "dd-intro-3",
       slideId: "intro-3",
-      title: "Segment Anything (SAM) Ambiguity-Aware Multi-Mask Decoding",
+      title: "SAM Winner-Takes-All Multi-Mask Decoding and IoU Calibration",
       category: "architecture",
-      markdown: "Kirillov et al. (2023) decouple heavy ViT image encoding from a lightweight two-way prompt-to-image mask decoder running in milliseconds. To handle single-click part-whole ambiguity without regressing blurry averages, SAM predicts three nested masks (sub-part, part, whole) plus IoU confidence heads and backpropagates loss strictly through the single hypothesis with lowest error (minimum-over-hypotheses training), preserving sharp, multimodal structural boundaries.",
+      markdown: "Kirillov et al. (2023) amortize heavy ViT image encoding once per image so a lightweight two-way prompt-image decoder runs in milliseconds per click. To avoid blurry conditional-mean collapse when a single click matches multiple valid scales (sub-part, part, whole), SAM emits three mask logits and backpropagates focal + Dice loss strictly through the single hypothesis closest to ground truth (minimum-over-hypotheses / winner-takes-all). A dedicated IoU regression head ranks the three candidates so downstream callers can pick the most confident scale automatically.",
       formula: "\\mathcal{L}_{\\text{ambig}} = \\min_{k \\in \\{1,2,3\\}} \\left(\\mathcal{L}_{\\text{focal}}(\\hat{m}_k, m^*) + \\mathcal{L}_{\\text{dice}}(\\hat{m}_k, m^*)\\right)",
       citations: ["kirillov2023sam", "dosovitskiy2021vit"]
     },
     {
       id: "dd-intro-4",
       slideId: "intro-4",
-      title: "Bayesian Likelihood Updates and Information Gain of Exclusion Prompts",
+      title: "Bayesian Likelihood Updates and Optimal Active Click Selection",
       category: "theory",
-      markdown: "Treating prompt clicks as noisy observations over candidate segmentation hypotheses yields $P(m \\mid p^+, p^-) \\propto P(m)\\,\\ell(p^+ \\in m)\\,\\ell(p^- \\notin m)$. An informative negative click placed inside the symmetric difference $m_{\\text{outer}} \\setminus m_{\\text{inner}}$ maximizes conditional entropy reduction $H(m \\mid p^+) - H(m \\mid p^+, p^-)$, steering interactive annotation loops toward the exact pixel that cuts the remaining hypothesis set cleanly.",
+      markdown: "Modeling interactive clicks as noisy likelihoods over mask hypotheses gives $P(m \\mid p^+, p^-) \\propto P(m)\\,\\ell(p^+ \\in m)\\,\\ell(p^- \\notin m)$. The expected entropy drop from querying pixel $p$ equals conditional mutual information $I(m; y_p \\mid p^+) = H(m \\mid p^+) - \\mathbb{E}[H(m \\mid p^+, y_p)]$, which is maximized inside the symmetric difference $m_{\\text{outer}} \\setminus m_{\\text{inner}}$ where hypotheses disagree maximally. Active annotation tools exploit this information-gain map to guide human labelers directly to the highest-leverage corrective pixel.",
       formula: "\\Delta H = H(m \\mid p^+) - H(m \\mid p^+, p^-) = I(m;\\, p^- \\mid p^+)",
       citations: ["kirillov2023sam", "bishop2006prml"]
     },
     {
       id: "dd-intro-5",
       slideId: "intro-5",
-      title: "SAM 2 Streaming Memory Architecture and Occlusion Recovery",
+      title: "SAM 2 Streaming Memory Architecture, Occlusion Gating, and Latency",
       category: "systems",
-      markdown: "Ravi et al. (2024) extend promptable image segmentation to real-time video by inserting a memory-attention block between a hierarchical Hiera image encoder and the mask decoder. A bounded FIFO memory bank stores encoded features from the $N$ most recent frames alongside prompted keyframes and an occlusion score token. When the target disappears behind a barrier, the occlusion head suppresses corrupting writes into memory, preserving clean keys so cross-attention restores full mask IoU upon reappearance.",
+      markdown: "Ravi et al. (2024) extend promptable segmentation to video by placing a memory-attention stack between a hierarchical Hiera encoder and the mask decoder. A bounded FIFO bank holds the $N$ most recent frames alongside prompted keyframes and an explicit occlusion score token. Crucially, gating memory updates with the occlusion head stops barrier frames from flushing clean target appearances out of the FIFO window, keeping per-frame cross-attention constant-time $O(1)$ in video length while achieving rapid post-occlusion re-identification above `40` FPS.",
       formula: "\\mathcal{M}_t = \\text{FIFO}_N\\!\\left(\\{m_{t-1}, \\dots, m_{t-N}\\}\\right) \\cup \\mathcal{M}_{\\text{prompt}}",
       citations: ["ravi2024sam2", "vaswani2017attention"]
     },
     {
       id: "dd-step-1",
       slideId: "step-1",
-      title: "Selecting Lambda and Sigma: Denoising vs Over-Smoothing",
+      title: "Coupled Scale Selection of Lambda and Sigma in Bilateral CRFs",
       category: "systems",
-      markdown: "In bilateral CRF post-processing (including dense Gaussian CRFs used atop early semantic segmentation nets), $\\lambda$ and $\\sigma$ govern distinct physical scales. Raising $\\lambda$ strengthens spatial regularization across all edges proportionally, while $\\sigma$ sets the brightness contrast threshold at which edge stopping activates. If $\\sigma$ is set smaller than sensor camera noise, even interior flat pixels look like edges and speckles survive; if $\\sigma$ is set larger than the foreground-background contrast, true boundaries wash out.",
+      markdown: "In bilateral CRF refinement (including dense Gaussian CRFs atop early CNN backbones), $\\lambda$ and $\\sigma$ govern orthogonal regimes: $\\lambda$ scales global smoothness relative to unary evidence, whereas $\\sigma$ sets the contrast cutoff between interior noise and object boundaries. Computing the local flip criterion $\\Delta E_i = (\\psi_u(1) - \\psi_u(0)) + \\lambda \\sum_{j \\in \\mathcal{N}(i)} w_{ij}(1 - 2y_j)$ shows both failure edges: $\\sigma < \\sigma_{\\text{noise}}$ collapses $w_{ij} \\to 0$ everywhere (leaving speckles), while $\\sigma > \\Delta I_{\\text{edge}}$ pushes $w_{ij} \\to 1$ across borders (bleeding masks across corners).",
       formula: "\\Delta E_i = \\left(\\psi_u(1) - \\psi_u(0)\\right) + \\lambda \\sum_{j \\in \\mathcal{N}(i)} w_{ij}\\,(1 - 2 y_j)",
       citations: ["boykov2001graphcuts"]
     },
     {
       id: "dd-bridge-2",
       slideId: "bridge-2",
-      title: "Prompt Encoders: Positional Embeddings for Points, Boxes, and Masks",
+      title: "Prompt Encoders: Fourier Coordinates and Two-Way Cross-Attention",
       category: "architecture",
-      markdown: "SAM converts sparse user cues into transformer tokens by summing random Fourier positional encodings of normalized $(x, y)$ coordinates with learned type embeddings distinguishing positive foreground clicks, negative background clicks, and top-left/bottom-right box corners. Dense mask prompts pass through strided convolutions and add directly to the image feature map. Two-way cross-attention then updates both prompt tokens and image embeddings jointly before dot-product mask generation.",
+      markdown: "SAM converts sparse user cues into transformer tokens by adding random Fourier positional encodings of normalized $(x, y)$ coordinates to learned type embeddings distinguishing positive foreground clicks, negative background clicks, and bounding-box corners, while dense mask prompts pass through strided convolutions directly onto the image grid. Two-way cross-attention updates both prompt tokens and image embeddings jointly before inner-product mask decoding, allowing negative prompts to suppress conflicting outer scales globally across the image in a single forward pass.",
       formula: "e_{\\text{prompt}}(p, c) = \\text{PE}(x_p, y_p) + e_{\\text{type}}(c), \\qquad c \\in \\{\\text{pos}, \\text{neg}, \\text{box}_1, \\text{box}_2\\}",
       citations: ["kirillov2023sam"]
     },
     {
       id: "dd-step-2",
       slideId: "step-2",
-      title: "Evaluating Interactive Segmentation Efficiency via NoC Metrics",
+      title: "Benchmarking Interactive Efficiency via NoC@85 and NoC@90",
       category: "systems",
-      markdown: "Interactive segmentation systems are benchmarked by Number of Clicks (NoC@85 and NoC@90), counting how many corrective positive or negative clicks are needed to push mask IoU past `85%` or `90%`. Because SAM's multi-mask head already proposes nested sub-part and whole-object hypotheses on click one, a single strategically placed negative click typically eliminates ambiguity in one step rather than requiring repeated boundary tracing.",
+      markdown: "Interactive segmentation pipelines are evaluated by Number of Clicks (NoC@85 and NoC@90), measuring the mean corrective clicks required to push mask IoU past `85%` or `90%`. Because a single positive click leaves entropy near $\\log_2 3 \\approx 1.585$ bits over nested hierarchies, SAM's multi-mask head proposes all three plausible scales immediately; one exclusion click placed inside the largest error region collapses $H(P)$ near zero, slashing NoC@90 compared to unimodal click-refinement networks that must trace borders pixel by pixel.",
       formula: "H(P) = -\\sum_{k=1}^{3} P(m_k \\mid p^+, p^-) \\log_2 P(m_k \\mid p^+, p^-)",
       citations: ["kirillov2023sam"]
     },
     {
       id: "dd-bridge-3",
       slideId: "bridge-3",
-      title: "Compounding Error in Markov Mask Propagation",
+      title: "Compounding Error and Irreversible Drift in Markov Mask Propagation",
       category: "theory",
-      markdown: "When a video tracker conditions frame $t$ solely on frame $t - 1$, segmentation accuracy follows a Markov chain whose error accumulates multiplicatively across occlusions or motion blur. Once the predicted mask latches onto an occluding foreground object for even two frames, the appearance prototype drifts away from the original object, making recovery after reappearance slow or impossible without re-prompting or long-horizon memory.",
+      markdown: "Conditioning frame $t$ solely on frame $t - 1$ reduces video tracking to a first-order Markov chain $P(M_t \\mid I_t, M_{t-1})$. Whenever an occluder blocks the target for $L$ consecutive frames, template overlap decays multiplicatively ($\\sim \\gamma^L$) as barrier pixels overwrite the object prototype. Once similarity falls below the re-acquisition basin, the tracker locks onto the occluder or background permanently; breaking the Markov bottleneck requires long-horizon memory keys unaffected by transient occlusions.",
       formula: "P(M_t \\mid I_{0:t}) \\approx P(M_t \\mid I_t, M_{t-1}) \\quad \\text{(drifts when } I_{t-1} \\text{ is occluded)}",
       citations: ["ravi2024sam2"]
     },
@@ -603,7 +603,7 @@ export const labV2PottsMaskSamTemporalMemory: LabDefinition<LabV2Sim> = {
       slideId: "step-3",
       title: "Cross-Attention Memory Scaling and Object Pointers in SAM 2",
       category: "systems",
-      markdown: "Conditioning every spatial token of frame $t$ against $K$ stored memory frames via full cross-attention scales as $O(K \\cdot (HW)^2 d)$ unless spatial resolution is kept compact. SAM 2 pairs compact spatial memory maps with lightweight 1D object pointer vectors extracted from each frame's mask decoder output, letting the tracker match both fine spatial detail and high-level semantic identity across occlusions while running above `40` FPS on modern GPUs.",
+      markdown: "Full cross-attention between $HW$ spatial query tokens of frame $t$ and $K$ stored memory frames costs $O(K \\cdot (HW)^2 d)$ unless spatial maps are downsampled. SAM 2 resolves this systems tradeoff by combining stride-16 spatial memory grids with compact 1D object pointer tokens extracted from each frame's decoder output, preserving both fine spatial correspondence and global semantic identity across occlusions while capping KV cache size for streaming deployment above `40` FPS.",
       formula: "\\text{Attn}(Q_t, K_{\\mathcal{M}}, V_{\\mathcal{M}}) = \\text{softmax}\\!\\left(\\frac{Q_t K_{\\mathcal{M}}^{\\top}}{\\sqrt{d_k}}\\right) V_{\\mathcal{M}}",
       citations: ["ravi2024sam2", "vaswani2017attention"]
     }

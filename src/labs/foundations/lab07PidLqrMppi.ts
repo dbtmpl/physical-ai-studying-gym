@@ -461,7 +461,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       id: "intro-1-setup",
       kicker: "Control Theory",
       title: "1. Steering a Frictionless Thruster Under Force Limits",
-      body: "Imagine guiding an air-hockey puck or free-floating spacecraft across frictionless ice from **Start** $x_0$ to **Goal** $g$. Because there is zero ice friction to slow the puck down, every push changes velocity permanently, and the real thrusters can never exceed a hard hardware ceiling $u_{\\max}$. At any moment, the **tracking error** $e = g - x$ measures how far the puck sits from the target.\n\nOn screen right now is a top-down 2D arena tracing a `3.6`-second trajectory simulated with 4th-order Runge-Kutta (**RK4**) dynamics. The solid orange path and moving marker show a reactive feedback controller steering the puck toward the goal while obeying real physical inertia and the thrust limit $u_{\\max}$. Pulling blindly toward the goal without braking makes the puck fly straight past it. Over the next slides, we build from single-axis feedback and sensor-delay limits to coupled multi-axis balancing and receding-horizon obstacle avoidance.",
+      body: "Imagine guiding an air-hockey puck or free-floating spacecraft across frictionless ice from **Start** $x_0$ to **Goal** $g$. Its 2D position $\\mathbf{x}$ obeys Newton's double-integrator law $\\ddot{\\mathbf{x}} = \\operatorname{clip}_{u_{\\max}}(\\mathbf{u}) / m$, where $m$ is mass, $\\mathbf{u}$ is commanded thrust capped at hardware ceiling $u_{\\max}$, and $\\mathbf{e} = \\mathbf{g} - \\mathbf{x}$ is the **tracking error**.\n\nOn screen right now is a top-down 2D arena tracing a `3.6`-second trajectory integrated accurately with 4th-order Runge-Kutta (**RK4**) so every overshoot reflects real inertial physics rather than solver drift. The solid orange path shows a reactive feedback controller steering the puck toward Goal; because there is zero ice friction to bleed velocity, pulling blindly toward Goal makes the puck fly straight past it. Over the next slides, we build from single-axis feedback and latency limits to coupled multi-axis balancing and receding-horizon obstacle avoidance.",
       callout:
         "The orange path shows the puck steering from Start $x_0$ to Goal $g$ across frictionless ice under physical inertia and thrust cap $u_{\\max}$.",
       presetPatch: {
@@ -487,7 +487,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       id: "intro-2-pid-levers",
       kicker: "Feedback & Saturation",
       title: "2. Present, Past, and Future Error: P, I, D & Anti-Windup",
-      body: "Slide 1 introduced tracking error $e = g - x$ on a frictionless puck. A classical **PID** controller turns that error into thrust by summing three distinct physical terms. **Proportional** thrust ($K_p e$) acts like an invisible spring pulling harder when error is large, setting speed via the **natural frequency** $\\omega_n = \\sqrt{K_p}$. **Derivative** thrust ($K_d \\dot{e}$) acts like a shock absorber braking velocity before overshoot, setting smoothness through the **damping ratio** $\\zeta = K_d / (2\\sqrt{K_p})$ (where $\\zeta \\approx 0.7$ settles briskly with minimal bounce). **Integral** thrust ($K_i \\int e\\,dt$) accumulates past error to erase stubborn steady offsets.\n\nNow notice a real hardware limit on screen: lowering the thrust ceiling to $u_{\\max} = 4.0$ clips the motors during long slews (check the saturation count in the top badge). Without protection, the integral term keeps banking up unused error charge while the thruster sits pinned at $u_{\\max}$, causing severe overshoot called **integrator windup**. **Back-calculation anti-windup** drains that excess charge whenever thrust saturates. Next, we see what breaks even a well-damped loop when sensor measurements arrive late.",
+      body: "Slide 1 introduced tracking error $e = g - x$ on a frictionless puck. A classical **PID** controller sums three physical terms into $u_{\\mathrm{raw}} = K_p e + K_i I + K_d \\dot{e}$: **Proportional** stiffness $K_p e$ sets response speed via **natural frequency** $\\omega_n = \\sqrt{K_p}$, **Derivative** braking $K_d \\dot{e}$ damps bounce via **damping ratio** $\\zeta = K_d / (2\\sqrt{K_p})$ (settling briskly near $\\zeta \\approx 0.7$), and **Integral** state $I = \\int e\\,dt$ eliminates steady offset.\n\nNow notice a real hardware limit on screen: lowering the thrust ceiling to $u_{\\max} = 4.0$ clips the motors during long slews. Without protection, $I$ keeps banking unused error while the thruster sits pinned at $u_{\\max}$, causing severe overshoot called **integrator windup**. **Back-calculation anti-windup**, $\\dot{I} = e + k_{\\mathrm{aw}}(u_{\\mathrm{sat}} - u_{\\mathrm{raw}})$, drains excess integral charge whenever thrust saturates. Next, we see what breaks even a well-damped loop when sensor readings arrive late.",
       callout:
         "Low damping $\\zeta$ makes the orange path swing past the goal, while low $u_{\\max}$ clips thrust and requires anti-windup to prevent runaway integral overshoot.",
       presetPatch: {
@@ -513,7 +513,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       id: "intro-3-delay",
       kicker: "Feedback Latency",
       title: "3. Why Sensor and Compute Lag Makes Good Loops Oscillate",
-      body: "Slide 2 tuned PID assuming position and velocity arrive instantaneously. On real robots, cameras, communication buses, and neural estimators always introduce pure **feedback delay** $\\tau_d$ (measured in milliseconds). Imagine pushing someone on a playground swing half a cycle (`180°`) late: a corrective brake meant to slow the swing arrives just in time to push it faster, pumping energy into growing oscillations.\n\nA semicircular **PID Delay Stability Margin** gauge has now opened on the right, spanning from `-180°` (the left instability wall) to `0°` (right). **Crossover frequency** $\\omega_c$ (rad/s) is the speed where corrective pushes match puck motion, and **phase margin** $\\varphi_m$ (the green arc) is the safety cushion above `-180°` at zero delay. Every millisecond of delay steals $\\omega_c \\tau_d$ radians of margin, pushing the gauge needle leftward until the loop turns unstable at critical delay $\\tau_{\\text{crit}} = \\varphi_m / \\omega_c$. On screen right now, `175` ms of lag has crossed `-180°` and driven the orange puck into wild ringing. Next, we see what breaks straight-line feedback even with zero delay.",
+      body: "Slide 2 tuned PID assuming position and velocity arrive instantaneously. On real robots, cameras, communication buses, and neural estimators always introduce pure **feedback delay** $\\tau_d$ (measured in milliseconds); like pushing a playground swing half a cycle (`180°`) late, a delayed brake arrives in time to push the puck faster.\n\nA semicircular **PID Delay Stability Margin** gauge has now opened on the right, spanning from `-180°` (the left instability wall) to `0°` (right). **Crossover frequency** $\\omega_c$ (rad/s) is the speed where open-loop gain crosses unity, and **phase margin** $\\varphi_m$ (the green arc) is the angular cushion above `-180°` at zero delay. Pure delay subtracts $\\omega_c \\tau_d$ radians, leaving effective margin $\\phi_{\\mathrm{eff}} = \\varphi_m - \\omega_c \\tau_d$ and turning the loop unstable past $\\tau_{\\text{crit}} = \\varphi_m / \\omega_c$. On screen right now, `175` ms of lag has crossed `-180°` and driven the orange puck into sustained ringing. Next, we see what breaks straight-line feedback even at zero delay.",
       callout:
         "The right gauge runs from `-180°` (instability wall) to `0°`: once delay lag $\\omega_c \\tau_d$ consumes the green arc $\\varphi_m$, negative feedback flips destabilizing.",
       presetPatch: {
@@ -539,7 +539,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       id: "intro-4-control-map",
       kicker: "Planning Ahead",
       title: "4. When Straight-Line Feedback Hits Real Obstacles",
-      body: "Slides 1 through 3 studied steering in open space, where pulling straight toward Goal works cleanly once damping and latency are respected. Now place a solid circular red **Obstacle** directly between Start and Goal. On screen right now, three controllers compete side by side. Dashed orange **PID** and solid blue **LQR** (optimal linear feedback) both compute thrust purely from current state error relative to the goal, so both drive straight into the red hazard.\n\nOnly the solid green trajectory curves smoothly around the obstacle, surrounded by a fan of thin candidate preview paths. That green curve comes from **Model Predictive Control (MPC)**, which simulates future moves over a look-ahead horizon, penalizes collisions, executes only the first safe command, and re-plans every tick. In the guided steps ahead, you will test PID damping under actuator clipping, trigger delay-margin instability, balance a coupled 4-state inverted pendulum with exact Riccati LQR, and tune 64-rollout sampling MPPI around moving obstacles.",
+      body: "Slides 1 through 3 studied steering in open space, where pulling straight toward Goal works cleanly once damping and latency are respected. Now place a solid circular red **Obstacle** directly between Start and Goal. On screen right now, dashed orange **PID** and solid blue **LQR** (optimal linear feedback) compute thrust solely from current state error relative to the goal, so both drive straight into the red hazard.\n\nOnly the solid green trajectory curves cleanly around the obstacle, surrounded by a fan of candidate preview paths from **Model Predictive Control (MPC)**. At each tick, MPC minimizes a finite-horizon cost $\\sum_{t=0}^{H-1} (c_{\\mathrm{goal}} + c_{\\mathrm{obs}} + \\mathbf{u}_t^\\top R\\mathbf{u}_t)$ over future action sequences, executes only the first safe command, and re-plans. In the guided steps ahead, you will test PID damping under actuator saturation, probe delay-margin instability, balance a coupled 4-state inverted pendulum with exact Riccati LQR, and tune 64-rollout sampling MPPI around moving obstacles.",
       callout:
         "Orange PID and blue LQR pull blindly through the red obstacle, while green receding-horizon planning simulates alternative futures and detours cleanly.",
       presetPatch: {
@@ -699,9 +699,9 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
     {
       id: "pid-damping-antiwindup",
       title: "2D Thruster PID & Actuator Saturation",
-      body: "Right now the thruster starts with plenty of headroom and relatively weak velocity braking, so the orange puck swings visibly past the goal with low damping ratio $\\zeta = K_d / (2\\sqrt{K_p})$. Remember how the three PID gains work together: proportional stiffness $K_p$ pulls toward Goal, integral gain $K_i$ removes lingering steady error, and derivative braking $K_d$ damps bounce before overshoot. In the Live Inspector, the red dashed line marks the hardware force ceiling $u_{\\max}$, where back-calculation anti-windup subtracts $k_{\\mathrm{aw}}(u_{\\mathrm{sat}} - u_{\\mathrm{raw}})$ whenever the thruster clips.\n\nTest both physical constraints at once: tighten the **Actuator Limit** so the thrust trace visibly saturates against the red dashed ceiling during the slew, AND tune the PID gains into a well-damped, crisp-settling regime. Drag `Start x₀` or `Goal g` to force longer slews and watch anti-windup keep overshoot controlled.",
+      body: "Slide 2 introduced the damping ratio $\\zeta = K_d / (2\\sqrt{K_p})$ and back-calculation anti-windup under hardware thrust cap $u_{\\max}$. Right now, the thruster starts with high headroom ($u_{\\max} = 8.0$) and weak braking ($K_p = 14.0$, $K_d = 1.8$, $\\zeta \\approx 0.24$), so the orange puck swings visibly past Goal while the effort curve stays below the red dashed ceiling.\n\nAn engineer sees that overshoot and conjectures that restricting the hardware thrust limit $u_{\\max}$ alone will stop the puck from overshooting without retuning the PID damping ratio. Put that conjecture to the test: find a constrained hardware regime where thrust visibly saturates against the red ceiling AND the loop settles cleanly in a well-damped regime (drag `Start x₀` or `Goal g` to test longer slews).",
       tryPrompt:
-        "Tighten the actuator force ceiling so thrust visibly saturates during the slew, while simultaneously tuning the PID gains into a crisp, well-damped regime.",
+        "Test whether thrust clipping alone stops overshoot, and find a visibly saturated hardware regime where the PID loop settles in a crisp, well-damped state.",
       presetPatch: {
         plantMode: "thruster2d",
         kp: 14.0,
@@ -725,8 +725,8 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       showInspectorInGuided: true,
       goal: {
         prompt:
-          "Put the thruster into visible hardware saturation while tuning the loop into a well-damped, low-overshoot regime.",
-        hint: "Lower the Actuator Limit enough to clip the orange effort trace against the red ceiling, and raise Derivative braking $K_d$ (or soften $K_p$) so damping ratio $\\zeta$ reaches the well-damped zone near `0.65` or higher.",
+          "Operate the thruster under visible hardware saturation while establishing a well-damped, low-overshoot PID regime.",
+        hint: "In $\\zeta = K_d / (2\\sqrt{K_p})$, how do $K_d$ and $K_p$ shape damping into the well-damped zone while a tighter force cap $u_{\\max}$ brings the orange thrust trace onto the red saturation ceiling?",
         check: (sim, params) => {
           const uMax = Number(params.uMax ?? 8.0);
           const comp = getComp(sim, params);
@@ -740,7 +740,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       takeaway:
         "Derivative gain $K_d$ governs damping ratio $\\zeta$, while back-calculation anti-windup prevents integral overshoot during hardware thrust saturation.",
       whyExplanation:
-        "Balancing hardware force limits against velocity braking captures the two physical realities of every actuator loop. Bleeding off integral error whenever raw commands exceed $u_{\\max}$ prevents stored overshoot energy, while matching $K_d$ to $2\\sqrt{K_p}$ lifts $\\zeta$ toward `0.7` so the puck stops cleanly without ringing.",
+        "Your experiment disproved the cap-only conjecture: tightening $u_{\\max}$ clips peak acceleration yet leaves the puck oscillating unless $\\zeta = K_d / (2\\sqrt{K_p})$ is brought into the well-damped zone near `0.7`. Meanwhile, back-calculation anti-windup $\\dot{I} = e + k_{\\mathrm{aw}}(u_{\\mathrm{sat}} - u_{\\mathrm{raw}})$ prevents stored integral error from launching the puck past Goal once motors unclip. The honest engineering tradeoff: large $K_d$ amplifies high-frequency velocity sensor noise, whereas lowering $K_p$ slows initial rise time.",
       camera: { scale: 1.12, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize: Damping Ratio & Anti-Windup",
@@ -752,9 +752,9 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
     {
       id: "delay-phase-margin",
       title: "Feedback Delay Instability: ωc τd ≥ φm",
-      body: "Step 1 tuned PID with almost zero measurement lag (`20` ms). Now the semicircular **PID Delay Stability Margin** gauge opens on the right, spanning from `-180°` (left instability wall) to `0°` (right). In real robotics, sensor readout, network transport, and neural vision inference all insert pure loop delay $\\tau_d$. At crossover frequency $\\omega_c$, the green arc shows your un-delayed **phase margin** $\\varphi_m$ before corrective thrust flips `180°` out of phase.\n\nEach additional millisecond of lag subtracts $\\omega_c \\tau_d$ radians from that cushion, rotating the needle leftward toward `-180°`. Notice also how stiffening **PID Proportional** $K_p$ raises $\\omega_c$, shrinking your allowable delay budget $\\tau_{\\text{crit}} = \\varphi_m / \\omega_c$. Explore the controls to push the closed loop across its stability wall and watch sustained oscillations take over the arena.",
+      body: "Step 1 tuned PID with almost zero measurement lag (`20` ms). Now the semicircular **PID Delay Stability Margin** gauge opens on the right (`-180°` instability wall on the left to `0°` on the right), starting comfortably stable at $\\tau_d = 30\\text{ ms}$ and $K_p = 18.0$ with a clear green phase-margin cushion $\\varphi_m$.\n\nA robotics engineer observes that stable `30` ms trajectory and claims that as long as derivative braking $K_d$ stays strictly positive (`3.4`), adding extra sensor latency $\\tau_d$ or stiffening proportional gain $K_p$ can only slow or sharpen settling, never trigger sustained instability. Put that claim to the test on the arena and phase-margin gauge.",
       tryPrompt:
-        "Erode the entire green phase-margin cushion on the right gauge until the needle crosses `-180°` and feedback delay triggers growing oscillations.",
+        "Falsify the 'positive damping always stabilizes' claim by finding a delay and stiffness regime where the closed loop crosses its instability boundary.",
       presetPatch: {
         plantMode: "thruster2d",
         kp: 18.0,
@@ -777,8 +777,8 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       resetSimOnEnter: true,
       goal: {
         prompt:
-          "Drive the PID feedback loop past its critical delay boundary so phase lag consumes the full phase margin and triggers instability.",
-        hint: "Increase Feedback Delay (or stiffen Proportional gain $K_p$ to raise crossover speed $\\omega_c$) until the effective `PID Margin` drops to `0°` or below.",
+          "Drive the delayed PID feedback loop past its critical boundary so phase lag consumes the full phase margin and triggers instability.",
+        hint: "In $\\phi_{\\mathrm{eff}} = \\varphi_m - \\omega_c \\tau_d$, how do pure delay $\\tau_d$ and crossover frequency $\\omega_c$ (which rises with stiffness $K_p$) combine to push the gauge needle past `-180°`?",
         check: (sim, params) => getComp(sim, params).pidMargin.unstable,
         progressText: (sim, params) => {
           const m = getComp(sim, params).pidMargin;
@@ -787,22 +787,22 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       },
       microCheck: {
         question:
-          "At gain crossover frequency $\\omega_c$ with un-delayed phase margin $\\varphi_m$ (in radians), what condition on pure feedback delay $\\tau_d$ drives the closed loop unstable?",
+          "A robot loop runs stably at camera latency $\\tau_d = 80\\text{ ms}$ with crossover frequency $\\omega_c = 5\\text{ rad/s}$ and un-delayed phase margin $\\varphi_m = 0.60\\text{ rad}$. An engineer stiffens the controller so $\\omega_c$ doubles to $10\\text{ rad/s}$ (keeping $\\varphi_m = 0.60\\text{ rad}$ and $\\tau_d = 80\\text{ ms}$) to get faster tracking. What happens to stability?",
         options: [
-          "$\\omega_c \\tau_d \\ge \\varphi_m$, because delay lag consumes the entire angular cushion down to `-180°`.",
-          "$\\omega_c \\tau_d \\ge \\pi + \\varphi_m$, because delay must add an extra half-cycle past `-180°`.",
-          "$\\tau_d \\ge \\zeta / \\omega_n$ regardless of crossover frequency $\\omega_c$.",
-          "Any positive delay $\\tau_d > 0\\text{ ms}$ causes immediate instability no matter how large $\\varphi_m$ is."
+          "The loop turns unstable because delay phase lag doubles to $\\omega_c \\tau_d = 0.80\\text{ rad} > \\varphi_m = 0.60\\text{ rad}$, crossing `-180°`.",
+          "The loop stays safely stable because $\\tau_d = 80\\text{ ms}$ did not increase.",
+          "The loop becomes twice as stable because higher crossover frequency $\\omega_c$ outruns the `80` ms latency.",
+          "Effective phase margin drops only to $0.20\\text{ rad}$ because delay lag scales as $\\sqrt{\\omega_c}\\,\\tau_d$."
         ],
         correctIndex: 0,
-        hint: "Remember that $\\varphi_m$ already measures how many radians of safety remain above `-180°` at $|L(j\\omega_c)| = 1$.",
+        hint: "Compute the delay phase lag $\\omega_c \\tau_d$ in radians (with $\\tau_d = 0.08\\text{ s}$) before and after doubling $\\omega_c$, then compare against $\\varphi_m = 0.60\\text{ rad}$?",
         explanation:
-          "Because un-delayed phase margin $\\varphi_m$ already equals the distance above `-180°` at gain crossover $\\omega_c$, pure time lag $\\omega_c \\tau_d$ reaches the Nyquist instability wall the moment $\\omega_c \\tau_d = \\varphi_m$."
+          "Before stiffening, $\\omega_c \\tau_d = 5 \\times 0.08 = 0.40\\text{ rad} < 0.60\\text{ rad}$, leaving a healthy `0.20` rad margin. Doubling $\\omega_c$ to $10\\text{ rad/s}$ doubles delay lag to $0.80\\text{ rad} > 0.60\\text{ rad}$, pushing phase past `-180°` and destabilizing the loop even at identical latency."
       },
       takeaway:
         "Pure feedback latency $\\tau_d$ subtracts $\\omega_c \\tau_d$ radians of phase margin, destabilizing the loop as soon as $\\omega_c \\tau_d \\ge \\varphi_m$.",
       whyExplanation:
-        "Once loop latency grew past $\\tau_{\\text{crit}} = \\varphi_m / \\omega_c$, corrective braking commands arrived half a cycle late and reinforced motion instead of damping it. That inverse relation also reveals a vital systems tradeoff: aggressive high-$\\omega_c$ loops respond fast yet tolerate much smaller vision or compute latency.",
+        "Crossing $\\tau_{\\text{crit}} = \\varphi_m / \\omega_c$ proved that positive derivative gain cannot save a loop whose phase lag exceeds `180°`: delayed braking pushes in phase with velocity and pumps energy into growing oscillations. The inverse law $\\tau_{\\text{crit}} = \\varphi_m / \\omega_c$ exposes a core robotics architecture tradeoff: stiff, fast inner loops tolerate far less latency, which is why torque control runs locally at kilohertz rates while slower vision-language policies run asynchronously above them.",
       camera: { scale: 1.08, nx: 0.62, ny: 0.48 },
       formalization: {
         label: "Formalize: Delay Phase Budget",
@@ -819,7 +819,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
           id: "bridge-pid-to-lqr",
           kicker: "Concept Bridge",
           title: "From Single-Axis PID to Coupled Multi-Axis DARE LQR Balance",
-          body: "Steps 1 and 2 tuned a single PID loop where thrust pushes directly along the same axis as error. Now imagine balancing a broomstick upright on your palm, modeled as a **Cart-Pole** system with four tightly coupled states: cart position $x$, cart speed $\\dot{x}$, pole tilt angle $\\theta$, and angular velocity $\\dot{\\theta}$. Accelerating the cart right tips the pole left, so hand-tuning separate PID loops becomes fragile.\n\n**LQR (Linear Quadratic Regulator)** solves all four states simultaneously. You choose a penalty weight $Q$ on state errors and a penalty weight $R$ on motor effort (held fixed at `0.25` here), and solving the **Discrete Algebraic Riccati Equation (DARE)** yields the exact optimal feedback gain matrix $K$ ($u = -Kx$) to equation residual $< 10^{-11}$. On the right panel, the unit circle plots the four purple closed-loop **Schur poles** $\\lambda_i$ of $A - BK$. Each pole is a per-step shrink factor: placing all four strictly inside the unit circle ($|\\lambda_i| < 1$) guarantees every wobble decays geometrically back to upright balance.",
+          body: "Steps 1 and 2 tuned a single PID loop where thrust pushes directly along the same axis as error. Balancing a broomstick upright on your palm is harder: this **Cart-Pole** plant couples four states (cart position $x$, cart speed $\\dot{x}$, pole tilt angle $\\theta$, and angular speed $\\dot{\\theta}$), so accelerating the cart right tips the pole left and makes independent PID loops fragile.\n\n**LQR (Linear Quadratic Regulator)** coordinates all four states simultaneously by minimizing $\\sum_t (\\mathbf{x}_t^\\top Q \\mathbf{x}_t + u_t^\\top R u_t)$ (with $R = 0.25$ fixed here). Solving the **Discrete Algebraic Riccati Equation (DARE)** to residual $< 10^{-11}$ yields the optimal state-feedback matrix $K$ ($u = -K\\mathbf{x}$). On the right unit circle, placing all four purple closed-loop **Schur poles** $\\lambda_i$ of $A - BK$ strictly inside $|\\lambda_i| < 1$ guarantees every perturbation decays geometrically. Next, you will test this coupled controller live.",
           callout:
             "A green bob confirms upright balance on the left while all four purple Schur poles sit strictly inside the unit circle $|\\lambda| < 1$ on the right.",
           presetPatch: {
@@ -842,9 +842,9 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
           camera: { scale: 1.08, nx: 0.54, ny: 0.50 }
         }
       ],
-      body: "Right now the workspace is still showing the `2D Thruster` view. Switch **Dynamics View** to the coupled inverted-pendulum plant to see the side-view sliding cart balancing an upright pole on the left while the right unit circle displays its four closed-loop **Schur poles** $\\lambda_i$ computed by the `4×4` discrete Riccati solver.\n\nOnce balanced, experiment with **LQR State Weight** $Q$ to see how penalizing state deviations more heavily pulls the purple poles closer to the origin for faster recovery (trading higher thrust effort against tighter tracking). You can also drag `Goal g` to slide the green dashed cart target $x_{\\text{ref}}$ or drag `Start x₀` to test how the coupled gain matrix $K$ catches the falling pole.",
+      body: "Right now the workspace starts on the flat `2D Thruster` plant, where the puck has no unstable upright equilibrium. Unlike that flat puck, an inverted pendulum possesses an open-loop pole strictly outside the unit circle ($|\\lambda| > 1$).\n\nA student doubts that a single static linear gain $u = -K\\mathbf{x}$ can catch a falling pole and track a moving cart target simultaneously without oscillating out of control. Engage the coupled inverted-pendulum plant to test whether the `4×4` Riccati solver pulls all four closed-loop Schur poles inside $|\\lambda| < 1$, then vary **LQR State Weight** $Q$ and drag `Goal g` or `Start x₀` to observe how pole placement trades tracking speed against motor effort.",
       tryPrompt:
-        "Switch to the coupled inverted-pendulum view, verify that the Riccati controller stabilizes all four poles inside the unit disk, and test sliding the cart target or tuning state weight $Q$.",
+        "Engage the coupled inverted-pendulum plant to test whether exact DARE feedback stabilizes all four states inside the unit circle, then probe how state weight $Q$ reshapes pole locations.",
       presetPatch: {
         plantMode: "thruster2d",
         kp: 10.0,
@@ -867,8 +867,8 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       resetSimOnEnter: true,
       goal: {
         prompt:
-          "Activate the Cart-Pole Riccati controller and verify upright balance with all four closed-loop Schur poles strictly inside the unit disk $|\\lambda| < 1$.",
-        hint: "Use the Dynamics View selector to switch to Cart-Pole DARE, then confirm `DARE max|λ|` stays strictly below `1.0`.",
+          "Activate the coupled Cart-Pole Riccati controller and verify upright Schur stability with all four closed-loop poles inside $|\\lambda| < 1$.",
+        hint: "Which **Dynamics View** tests the 4-state inverted pendulum, and where on the right complex unit circle must all four purple eigenvalues of $A - BK$ sit to guarantee decay?",
         check: (sim, params) =>
           String(params.plantMode ?? "thruster2d") === "cartpole" &&
           getComp(sim, params).cartPoleDare.stable,
@@ -880,22 +880,22 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       },
       microCheck: {
         question:
-          "For discrete closed-loop dynamics $\\mathbf{x}_{t+1} = (A - BK)\\mathbf{x}_t$, which eigenvalue condition guarantees that small perturbations decay back to equilibrium?",
+          "For a discrete-time closed-loop system $\\mathbf{x}_{t+1} = (A - BK)\\mathbf{x}_t$, a student sees one real eigenvalue at $\\lambda_1 = -0.85$ and another at $\\lambda_2 = +1.05$, and claims $\\lambda_1$ is unstable because it is negative while $\\lambda_2$ is safe because it is positive. What is wrong with their claim?",
         options: [
-          "All four eigenvalues lie strictly inside the unit circle: $\\max_i |\\lambda_i| < 1$.",
-          "All eigenvalues have real part strictly greater than one: $\\mathrm{Re}(\\lambda_i) > 1$.",
-          "The Riccati equation residual grows larger than `1.0`.",
-          "Every eigenvalue equals exactly $+1.0$ with zero imaginary part."
+          "Discrete stability depends on magnitude $|\\lambda_i| < 1$: $(-0.85)^t$ decays cleanly (with alternating sign), whereas $(+1.05)^t$ grows exponentially without bound.",
+          "Both $\\lambda_1$ and $\\lambda_2$ are stable because only complex eigenvalues with nonzero imaginary parts can blow up.",
+          "Only $\\mathrm{Re}(\\lambda_i) < 0$ matters in discrete time, just like continuous-time Laplace poles.",
+          "Every discrete-time LQR pole must equal exactly $+1.0$ to conserve energy."
         ],
         correctIndex: 0,
-        hint: "After $t$ discrete time steps, an eigenmode scales by $\\lambda_i^t$.",
+        hint: "Evaluate $\\lambda_1^t = (-0.85)^t$ versus $\\lambda_2^t = (+1.05)^t$ as discrete step count $t$ grows large: which magnitude shrinks toward zero and which diverges?",
         explanation:
-          "In discrete time, repeated updates multiply each eigenmode by $\\lambda_i^t$. Perturbations shrink geometrically toward zero if and only if every closed-loop pole satisfies $|\\lambda_i(A - BK)| < 1$; any pole outside the unit circle grows exponentially."
+          "In discrete time, modes evolve as $\\lambda_i^t$, so stability is the unit-disk Schur condition $|\\lambda_i| < 1$ rather than the left half-plane $\\mathrm{Re}(\\lambda) < 0$. Thus $\\lambda_1 = -0.85$ decays geometrically (alternating sign each tick), while $\\lambda_2 = +1.05$ blows up exponentially."
       },
       takeaway:
         "Solving the `4×4` Discrete Algebraic Riccati Equation yields an optimal coupled gain $K$ placing every closed-loop Schur pole inside $|\\lambda_i| < 1$.",
       whyExplanation:
-        "Moving to the inverted pendulum showed why matrix Riccati control beats ad-hoc single-axis tuning on coupled physics. By minimizing quadratic state error and effort simultaneously, the DARE solution automatically coordinates cart acceleration with pole lean so every discrete eigenmode decays inside the unit circle.",
+        "Activating the coupled Cart-Pole confirmed that one optimal gain matrix $K = (R + B^\\top P B)^{-1} B^\\top P A$ simultaneously coordinates cart position and upright lean, pulling every discrete pole strictly inside $|\\lambda_i| < 1$. Raising state weight $Q$ relative to $R$ draws poles closer to the origin for faster disturbance rejection at higher peak motor force. The honest tradeoff: DARE LQR relies on a linear approximation near $\\theta \\approx 0$ and ignores hard thrust limits or non-convex obstacles, which motivates sampling MPC next.",
       camera: { scale: 1.06, nx: 0.56, ny: 0.50 },
       formalization: {
         label: "Formalize: Discrete Algebraic Riccati Equation",
@@ -913,9 +913,9 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
           id: "bridge-lqr-to-mppi",
           kicker: "Concept Bridge",
           title: "Receding-Horizon MPC and Sampling-Based MPPI",
-          body: "Step 3's DARE LQR excels near a smooth linear equilibrium, yet real robots face **non-convex** hazards where safe routes split into separate corridors above and below a solid obstacle. Straight-line PID and LQR crash straight through the red disk. **Model Predictive Control (MPC)** solves this by planning a sequence of future actions over a look-ahead horizon, executing only the **first** move, re-measuring the state, and re-planning on the next tick.\n\n**MPPI (Model Predictive Path Integral)** runs MPC without requiring differentiable obstacle gradients. At every tick, an RK4 simulator rolls out $K = 64$ randomly perturbed thrust sequences, scores each rollout's goal miss plus collision penalty $S_k$, and blends the winning thrust perturbations using softmax weights $w_k \\propto \\exp(-(S_k - S_{\\min})/\\lambda)$. Here **temperature** $\\lambda$ sets how sharply the controller favors the lowest-cost safe rollouts: faint green curves carry high weight $w_k$, while faint gray curves were penalized for colliding. Notice how high $\\lambda = 3.2$ currently blurs safe and colliding trajectories together.",
+          body: "Step 3's DARE LQR excels near a smooth linear equilibrium, yet real robots face **non-convex** hazards where safe routes split into separate corridors above and below a solid obstacle. Straight-line PID and LQR crash straight through the red disk. **Model Predictive Control (MPC)** avoids this by optimizing a sequence of future moves over a look-ahead horizon, executing only the **first** command, re-measuring the state, and re-planning.\n\n**MPPI (Model Predictive Path Integral)** runs MPC without needing smooth obstacle gradients. Each tick, an RK4 simulator rolls out $K = 64$ randomly perturbed thrust sequences, scores each rollout's goal miss plus collision penalty $S_k$, and blends the perturbations using softmax weights $w_k \\propto \\exp(-(S_k - S_{\\min})/\\lambda)$, where **temperature** $\\lambda$ scales how sharply weights favor low-cost rollouts (high-weight paths draw green; penalized paths draw gray). Next, you will test how $\\lambda$ governs obstacle avoidance.",
           callout:
-            "Thin green curves carry high softmax weight $w_k$ while faint gray curves hit the obstacle; excessive temperature $\\lambda$ blends unsafe rollouts back in.",
+            "Thin green curves carry high softmax weight $w_k$ while faint gray curves hit the obstacle; temperature $\\lambda$ controls how sharply MPPI favors safe paths.",
           presetPatch: {
             plantMode: "thruster2d",
             kp: 8.5,
@@ -936,9 +936,9 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
           camera: { scale: 1.06, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "On screen right now, orange PID and blue LQR cut straight through the red Obstacle, while green MPPI starts overly diffuse at high temperature $\\lambda = 3.2$. Because dividing cost differences $(S_k - S_{\\min})$ by a large $\\lambda$ flattens the softmax weights, high-cost colliding rollouts still receive significant averaging weight and pull the blended path toward the hazard.\n\nSharpen the **MPPI Temp** $\\lambda$ weighting so the softmax average concentrates tightly onto the best collision-free corridor, guiding the green trajectory cleanly around the obstacle to the goal. Then drag the red **Obstacle** vertically above or below the centerline to watch all `64` RK4 preview rollouts immediately commit to the wider open passage.",
+      body: "On screen right now, orange PID and blue LQR cut straight through the red Obstacle, and at starting temperature $\\lambda = 3.2$ even green MPPI struggles to clear the hazard cleanly and reach Goal.\n\nA teammate sees colliding gray trajectories near the obstacle and argues that raising **MPPI Temp** $\\lambda$ even higher will encourage wider exploration and produce a cleaner detour. Put that claim to the test by exploring $\\lambda$ to find a regime where green MPPI clears the obstacle cleanly and settles closely onto Goal, then drag the red **Obstacle** vertically to observe real-time corridor switching.",
       tryPrompt:
-        "Sharpen the MPPI softmax weighting so the green trajectory stops blending colliding paths, detours cleanly around the red obstacle, and reaches the goal; then drag the obstacle vertically to test corridor switching.",
+        "Falsify the 'higher temperature detours better' claim by finding an MPPI temperature regime that clears the obstacle cleanly and settles onto Goal, then drag the obstacle vertically.",
       presetPatch: {
         plantMode: "thruster2d",
         kp: 8.5,
@@ -961,8 +961,8 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       resetSimOnEnter: true,
       goal: {
         prompt:
-          "Concentrate MPPI's softmax weights onto collision-free rollouts so the puck clears the obstacle and settles closely onto the goal.",
-        hint: "Lower MPPI Temp $\\lambda$ well below its diffuse starting value so high-cost colliding rollouts lose weight and `MPPI Err` falls below `0.25` with zero collision.",
+          "Find an MPPI softmax temperature regime that clears the red obstacle cleanly and guides the puck tightly onto the goal.",
+        hint: "In $w_k \\propto \\exp(-(S_k - S_{\\min}) / \\lambda)$, how does changing $\\lambda$ affect the blending weight given to high-cost colliding rollouts ($S_k \\gg S_{\\min}$) relative to the best safe detour?",
         check: (sim, params) => {
           const c = getComp(sim, params);
           return Number(params.mppiLambda ?? 3.2) <= 1.2 && !c.mppi.collided && c.mppi.finalErr < 0.25;
@@ -975,7 +975,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       takeaway:
         "Sampling-based MPPI handles non-convex obstacles and thrust limits through receding-horizon softmax weighting without needing smooth barrier gradients.",
       whyExplanation:
-        "Reducing softmax temperature $\\lambda$ exponentially suppressed colliding trajectories inside $w_k \\propto \\exp(-(S_k - S_{\\min})/\\lambda)$, letting the blended thrust commit cleanly to the lowest-cost safe side. Because MPPI evaluates parallel forward rollouts directly in physics simulation, it adapts instantly whenever the obstacle moves or hard actuator limits clip thrust.",
+        "Your experiment refuted the higher-temperature conjecture: lowering $\\lambda$ sharpens the exponential penalty inside $w_k \\propto \\exp(-(S_k - S_{\\min})/\\lambda)$, suppressing colliding rollouts so the blended thrust commits cleanly to the lowest-cost open corridor and adapts instantly when the obstacle moves. The honest systems tradeoff: setting $\\lambda$ excessively tiny collapses effective sample size ($\\mathrm{ESS} \\to 1$) onto a single noisy rollout and induces jitter, and simulating $K$ parallel rollouts per tick requires far more compute than microsecond PID or LQR.",
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize: MPPI Free-Energy Update",
@@ -989,19 +989,20 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
   masteryQuiz: [
     {
       id: "lab07-q1-antiwindup",
-      title: "Purpose of PID Anti-Windup",
+      title: "Diagnosing PID Integrator Windup",
       question:
-        "A heavy robot arm spends `2` seconds slewing toward a distant target while its motors remain pinned at maximum torque $u_{\\max}$. What fails if the PID loop has no anti-windup protection?",
+        "A heavy robot arm spends `2` seconds slewing toward a distant target while its motors remain pinned at maximum torque $u_{\\max}$. Why does a plain PID loop without back-calculation anti-windup suffer severe overshoot when it finally reaches Goal?",
       options: [
-        "Derivative gain $K_d$ reverses sign and accelerates the arm backward toward Start.",
-        "The integral state keeps accumulating large error while motors cannot push harder, storing excess charge that causes huge overshoot past Goal.",
-        "Phase margin $\\varphi_m$ grows to infinity whenever motor torque clips.",
-        "The discrete Riccati gain matrix $K$ resets all entries to zero."
+        "Proportional gain $K_p$ drops to zero during saturation, causing the arm to coast freely past Goal.",
+        "The integral state $I = \\int e\\,dt$ keeps accumulating large error while motors cannot push harder, storing excess charge that keeps driving torque past Goal even after error flips sign.",
+        "Derivative damping $K_d$ reverses sign under saturation and accelerates the arm forward.",
+        "Back-calculation anti-windup permanently disables $K_i$ after the first clipped step, leaving zero steady-state accuracy."
       ],
       correctIndex: 1,
-      hint: "Consider what the running sum $\\int e(t)\\,dt$ keeps banking during the long stretch when $u_{\\mathrm{sat}} < u_{\\mathrm{raw}}$.",
+      hint: "While $u_{\\mathrm{sat}}$ sits capped at $u_{\\max} < u_{\\mathrm{raw}}$ for `2` full seconds, what keeps happening to the running integral $\\int e(t)\\,dt$ without the $k_{\\mathrm{aw}}(u_{\\mathrm{sat}} - u_{\\mathrm{raw}})$ drain term?",
       explanation:
-        "While hardware sits saturated at $u_{\\max}$, extra integral command cannot move the arm any faster, yet the integrator keeps winding up. Once the arm finally reaches Goal, that banked charge keeps pushing past the target until back-calculation anti-windup drains $(u_{\\mathrm{sat}} - u_{\\mathrm{raw}})$.",
+        "During sustained saturation, extra integral command cannot accelerate the arm faster than $u_{\\max}$, yet the unprotected integrator keeps winding up. Once the arm crosses Goal, that banked charge takes a long time to unwind, causing huge overshoot unless back-calculation drains $(u_{\\mathrm{sat}} - u_{\\mathrm{raw}})$."
+      ,
       presetPatch: {
         plantMode: "thruster2d",
         kp: 14.0,
@@ -1022,17 +1023,18 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       id: "lab07-q2-delay-budget",
       title: "Computing Critical Feedback Delay",
       question:
-        "A PID feedback loop has un-delayed phase margin $\\varphi_m = 0.8\\text{ rad}$ and gain crossover frequency $\\omega_c = 8\\text{ rad/s}$. How much pure loop delay $\\tau_d$ consumes its entire phase margin?",
+        "A PID feedback loop has un-delayed phase margin $\\varphi_m = 0.80\\text{ rad}$ and gain crossover frequency $\\omega_c = 8.0\\text{ rad/s}$. How much pure loop delay $\\tau_d$ consumes its entire phase margin?",
       options: [
         "$\\tau_{\\text{crit}} = 6.4\\text{ s}$, obtained by multiplying $\\varphi_m$ by $\\omega_c$.",
-        "$\\tau_{\\text{crit}} = 10\\text{ ms}$, obtained by dividing $\\varphi_m$ by `80`.",
+        "$\\tau_{\\text{crit}} = 10\\text{ s}$, obtained by dividing $\\omega_c$ by $\\varphi_m$.",
         "$\\tau_{\\text{crit}} = 0.10\\text{ s} = 100\\text{ ms}$, obtained by solving $\\omega_c \\tau_d = \\varphi_m$.",
-        "$\\tau_{\\text{crit}} = 0.80\\text{ s}$, because crossover frequency $\\omega_c$ does not scale delay lag."
+        "$\\tau_{\\text{crit}} = 0.80\\text{ s}$, because pure time delay erodes `1` rad per second regardless of $\\omega_c$."
       ],
       correctIndex: 2,
-      hint: "Solve $\\tau_{\\text{crit}} = \\varphi_m / \\omega_c$ in consistent units (radians and radians per second).",
+      hint: "Setting effective phase margin $\\varphi_m - \\omega_c \\tau_{\\text{crit}} = 0$ in consistent units (rad and rad/s), what is $\\tau_{\\text{crit}} = \\varphi_m / \\omega_c$?",
       explanation:
-        "Pure time delay $\\tau_d$ erodes phase margin by $\\omega_c \\tau_d$ radians at gain crossover. Setting $\\omega_c \\tau_{\\text{crit}} = \\varphi_m$ yields $\\tau_{\\text{crit}} = 0.8 / 8 = 0.10\\text{ s}$ (`100` ms). Stiffer loops have larger $\\omega_c$ and tolerate even less delay.",
+        "Pure time delay $\\tau_d$ subtracts $\\omega_c \\tau_d$ radians of phase at gain crossover $\\omega_c$. Solving $8.0\\,\\tau_{\\text{crit}} = 0.80$ gives $\\tau_{\\text{crit}} = 0.10\\text{ s} = 100\\text{ ms}$; stiffer loops have larger $\\omega_c$ and tolerate even less lag."
+      ,
       presetPatch: {
         plantMode: "thruster2d",
         kp: 18.0,
@@ -1051,19 +1053,20 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
     },
     {
       id: "lab07-q3-lqr-qr-tradeoff",
-      title: "LQR State Weight Q vs Effort Weight R",
+      title: "LQR Scaling Invariance vs. Q/R Ratio",
       question:
-        "In a DARE LQR cart-pole controller, what changes physically when you sharply raise state-error weight $Q$ while keeping effort weight $R$ fixed?",
+        "An engineer doubles BOTH LQR weights simultaneously ($Q \\to 2Q$ and $R \\to 2R$) expecting the optimal Cart-Pole gain matrix $K$ to double, while a second engineer raises only $Q$ with $R$ fixed. What actually happens in each case?",
       options: [
-        "The cart stops applying thrust altogether and lets the pole fall gently.",
-        "All four closed-loop Schur poles move outside the unit circle $|\\lambda| > 1$.",
-        "Linear feedback automatically transforms into 64-rollout sampling MPPI.",
-        "The optimal gain $K$ grows more aggressive, pulling Schur poles closer to the origin for faster correction at the cost of higher peak thrust."
+        "Doubling both $Q$ and $R$ doubles gain $K$ and halves settling time.",
+        "Raising only $Q$ pushes all four closed-loop Schur poles outside the unit circle $|\\lambda| > 1$.",
+        "Doubling both $Q$ and $R$ cuts gain $K$ in half while raising $Q$ alone leaves $K$ unchanged.",
+        "Doubling both $Q$ and $R$ leaves $K$ completely unchanged (it only multiplies the total objective by `2`), whereas raising $Q$ relative to $R$ increases $K$ and pulls Schur poles inward at higher peak thrust."
       ],
       correctIndex: 3,
-      hint: "Look at the quadratic cost $\\sum (\\mathbf{x}_t^\\top Q \\mathbf{x}_t + \\mathbf{u}_t^\\top R \\mathbf{u}_t)$: raising $Q$ makes tracking error much more expensive than burning thrust.",
+      hint: "Factor the scalar `2` outside $J = \\sum_t (\\mathbf{x}_t^\\top (2Q) \\mathbf{x}_t + u_t^\\top (2R) u_t)$: does multiplying a cost function by a positive constant change its minimizer $u_t^* = -K\\mathbf{x}_t$?",
       explanation:
-        "Increasing the ratio $Q / R$ tells the Riccati solver that state deviations hurt far more than actuator effort. As a result, gain $K$ increases, pulling closed-loop poles inward toward the origin for snappier disturbance rejection while demanding larger peak motor forces.",
+        "Because $2J(\\mathbf{u})$ has the exact same minimizing policy as $J(\\mathbf{u})$, scaling $Q$ and $R$ together leaves $K$ identical (only $P$ doubles). Only changing the relative ratio $Q / R$ shifts the optimal tradeoff: raising $Q$ with $R$ fixed increases $K$, pulling Schur poles closer to the origin at the cost of higher peak thrust."
+      ,
       presetPatch: {
         plantMode: "cartpole",
         kp: 10.0,
@@ -1082,19 +1085,20 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
     },
     {
       id: "lab07-q4-mppi-temp",
-      title: "Effect of Softmax Temperature λ in MPPI",
+      title: "Quantitative Softmax Weighting in MPPI",
       question:
-        "Why does setting MPPI temperature $\\lambda$ too high (such as $\\lambda = 3.2$) pull the green trajectory dangerously close to or straight into the red Obstacle?",
+        "In 64-rollout MPPI, the best safe detour has cost $S_{\\min} = 10$ while a colliding rollout has cost $S_{\\text{hit}} = 20$. How does the colliding rollout's relative unnormalized weight $\\exp(-(S_{\\text{hit}} - S_{\\min})/\\lambda)$ compare at $\\lambda = 1.0$ versus $\\lambda = 10.0$?",
       options: [
-        "Large $\\lambda$ flattens $\\exp(-(S_k - S_{\\min})/\\lambda)$ weights, giving colliding rollouts nearly as much blending weight as clean detours.",
-        "Large $\\lambda$ deletes all obstacle collision terms from the cost function $S_k$.",
-        "Large $\\lambda$ disables RK4 physics integration inside the trajectory rollouts.",
-        "Large $\\lambda$ forces all `64` random thrust perturbations $\\delta\\mathbf{u}_k$ to zero."
+        "At $\\lambda = 1.0$ its weight is $e^{-10} \\approx 4.5 \\times 10^{-5}$ (virtually ignored), whereas at $\\lambda = 10.0$ its weight rises to $e^{-1} \\approx 0.37$, blending the colliding path heavily into the thrust command.",
+        "At $\\lambda = 1.0$ its weight is $e^{-1} \\approx 0.37$, whereas at $\\lambda = 10.0$ its weight drops to $e^{-10} \\approx 4.5 \\times 10^{-5}$.",
+        "Both temperatures give identical weight because subtracting $S_{\\min}$ cancels $\\lambda$ out of the softmax.",
+        "At $\\lambda = 10.0$ the weight turns negative, actively repelling the puck away from the obstacle."
       ],
       correctIndex: 0,
-      hint: "Evaluate $\\exp(-\\Delta S / \\lambda)$ as $\\lambda$ grows large compared to the cost gap $\\Delta S$.",
+      hint: "Substitute $\\Delta S = S_{\\text{hit}} - S_{\\min} = 10$ into $\\exp(-\\Delta S / \\lambda)$ for $\\lambda = 1.0$ versus $\\lambda = 10.0$?",
       explanation:
-        "Softmax weights decay with $(S_k - S_{\\min}) / \\lambda$. When $\\lambda$ is too large, even severe collision penalties become small after division by $\\lambda$, so unsafe rollouts receive non-trivial weight and drag the blended trajectory toward the obstacle.",
+        "With cost gap $\\Delta S = 10$, $\\lambda = 1.0$ suppresses the collision by $e^{-10} \\approx 0.000045$, keeping the blended command cleanly on safe paths. Raising $\\lambda$ to `10.0` shrinks $\\Delta S / \\lambda$ to `1`, giving colliding trajectories weight $e^{-1} \\approx 0.37$ and pulling the robot toward the hazard."
+      ,
       presetPatch: {
         plantMode: "thruster2d",
         kp: 8.5,
@@ -1113,19 +1117,20 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
     },
     {
       id: "lab07-q5-linear-vs-sampling",
-      title: "Choosing PID/LQR vs Sampling MPPI",
+      title: "Matching Control Architecture to Constraints",
       question:
-        "In which physical control scenario is sampling-based MPPI decisively better suited than classical PID or DARE LQR?",
+        "A robot must steer across a cluttered room with hard actuator limits $u_{\\max}$ and discontinuous obstacle collision penalties, using an onboard GPU that can simulate `64` rollouts per tick. Why does sampling MPPI outperform both PID and DARE LQR here, and what is its main tradeoff?",
       options: [
-        "Regulating a single frictionless linear spring around zero with no obstacles or force constraints.",
-        "Running with the lowest possible microsecond CPU footprint on a tiny 8-bit microcontroller.",
-        "Navigating around non-convex obstacles with discontinuous collision costs and hard actuator limits where straight-line feedback collides.",
-        "Controlling a system with `10`-second feedback lag and no forward dynamics model at all."
+        "MPPI guarantees infinite phase margin under arbitrary feedback latency $\\tau_d$ while using less CPU than PID.",
+        "MPPI linearizes obstacles into a `4×4` Riccati matrix so it never needs a forward dynamics simulator.",
+        "MPPI evaluates non-convex collision costs and hard thrust caps directly over parallel receding-horizon rollouts without needing smooth gradients, trading much higher compute per tick than PID or LQR.",
+        "MPPI requires zero dynamics model and discovers obstacle locations only after colliding with them."
       ],
       correctIndex: 2,
-      hint: "Compare how orange PID, blue LQR, and green MPPI behave in the arena when a solid obstacle blocks the straight path.",
+      hint: "Contrast what PID/LQR assume about the cost landscape (quadratic, unconstrained) against how MPPI evaluates non-convex obstacles and what hardware resource those `64` rollouts demand?",
       explanation:
-        "PID and LQR provide lightweight, optimal local feedback near smooth equilibria. Sampling-based MPPI shines when non-convex obstacles, discontinuous contact penalties, or hard force caps require evaluating parallel alternative futures over a receding horizon.",
+        "PID and DARE LQR optimize local quadratic tracking around an equilibrium and cut straight into non-convex obstacles. MPPI optimizes arbitrary discontinuous costs and hard actuator caps directly through parallel forward rollouts, at the cost of significantly higher per-step simulation compute and dependence on a reasonably accurate forward model."
+      ,
       presetPatch: {
         plantMode: "thruster2d",
         kp: 8.5,
@@ -1147,10 +1152,10 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
     {
       id: "dd-intro-1-setup",
       slideId: "intro-1-setup",
-      title: "Double-Integrator Plant Dynamics & Hard Actuator Saturation",
+      title: "Double-Integrator Plant Dynamics, Time-Optimal Bang-Bang & Saturation",
       category: "theory",
       markdown:
-        "A frictionless puck or spacecraft thruster in 2D obeys Newton's second law $\\ddot{\\mathbf{x}} = \\mathbf{u} / m$, a canonical double integrator with zero natural damping [@siciliano2009; @lynch2017]. Because physical thrusters cannot deliver infinite force, commands pass through a saturation nonlinearity $\\mathbf{u}_{\\mathrm{sat}} = \\operatorname{clip}_{u_{\\max}}(\\mathbf{u})$. Continuous trajectories are stepped accurately via 4th-order Runge-Kutta (RK4) [@hairer2006] so observed overshoots reflect real control dynamics rather than solver drift.",
+        "A frictionless 2D thruster obeys $\\ddot{\\mathbf{x}} = \\operatorname{clip}_{u_{\\max}}(\\mathbf{u}) / m$, a marginally stable double integrator with two open-loop poles at $s = 0$ [@siciliano2009; @lynch2017]. Under a hard thrust bound $|u| \\le u_{\\max}$, Pontryagin's maximum principle shows that the minimum-time maneuver is a **bang-bang** switching curve (full acceleration to the midpoint, then full reverse braking). Continuous dynamics are integrated with 4th-order RK4 [@hairer2006] so observed overshoots reflect real inertial control physics rather than numerical energy drift.",
       formula:
         "\\dot{\\mathbf{x}} = \\mathbf{v}, \\qquad \\dot{\\mathbf{v}} = \\frac{1}{m}\\,\\operatorname{clip}_{u_{\\max}}(\\mathbf{u}), \\qquad \\mathbf{e}(t) = \\mathbf{g} - \\mathbf{x}(t)",
       citations: ["siciliano2009", "lynch2017", "hairer2006"]
@@ -1158,10 +1163,10 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
     {
       id: "dd-intro-2-pid-levers",
       slideId: "intro-2-pid-levers",
-      title: "Second-Order PID Pole Placement and Back-Calculation Anti-Windup",
+      title: "Second-Order PID Pole Placement, Derivative Kick & Anti-Windup",
       category: "theory",
       markdown:
-        "On a unit-mass double integrator without integral action, PD feedback produces the classic second-order characteristic equation $s^2 + K_d s + K_p = 0$, linking natural frequency $\\omega_n = \\sqrt{K_p}$ and damping ratio $\\zeta = K_d / (2\\sqrt{K_p})$ [@siciliano2009; @hogan1985]. Adding integral gain $K_i$ eliminates steady disturbance offsets, yet risks integrator windup under $u_{\\max}$ clipping. Back-calculation feeds $k_{\\mathrm{aw}}(u_{\\mathrm{sat}} - u_{\\mathrm{raw}})$ back into the integrator state to unwind excess charge automatically.",
+        "On a unit-mass double integrator, PD feedback yields the characteristic polynomial $s^2 + K_d s + K_p = 0$, setting $\\omega_n = \\sqrt{K_p}$ and $\\zeta = K_d / (2\\sqrt{K_p})$ [@siciliano2009; @hogan1985]. Adding integral action $K_i$ increases system type to eliminate constant disturbance bias, yet introduces a third pole that reduces phase margin and risks windup under $u_{\\max}$ clipping. Production PID controllers pair back-calculation anti-windup $\\dot{I} = e + k_{\\mathrm{aw}}(u_{\\mathrm{sat}} - u_{\\mathrm{raw}})$ with a low-pass filtered derivative on measured velocity ($-K_d \\dot{x}$) to prevent **derivative kick** on step goal changes.",
       formula:
         "u_{\\mathrm{raw}} = K_p e + K_i I + K_d \\dot{e}, \\qquad \\dot{I} = e + k_{\\mathrm{aw}}(u_{\\mathrm{sat}} - u_{\\mathrm{raw}})",
       citations: ["siciliano2009", "hogan1985"]
@@ -1169,12 +1174,12 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
     {
       id: "dd-intro-3-delay",
       slideId: "intro-3-delay",
-      title: "Frequency-Domain Phase Lag From Pure Transport Delay",
+      title: "Infinite-Dimensional Spectrum of Pure Transport Delay exp(-s τd)",
       category: "systems",
       markdown:
-        "In the Laplace domain, a pure transport or compute latency $\\tau_d$ multiplies the open-loop transfer function $L(s)$ by $e^{-s\\tau_d}$ [@lynch2017; @siciliano2009]. Along the frequency axis $s = j\\omega$, this factor has unit magnitude $|e^{-j\\omega\\tau_d}| = 1$ (so gain crossover $\\omega_c$ does not move) while subtracting linear phase lag $-\\omega\\tau_d$ radians. In discrete-time robotics loops running at `50` to `500` Hz, latency acts as an $N_d = \\lfloor \\tau_d / \\Delta t \\rfloor$ ring-buffer shift on sensor state.",
+        "In the Laplace domain, pure compute or sensor latency $\\tau_d$ multiplies the open-loop transfer function $L(s)$ by the transcendental factor $e^{-s\\tau_d}$ [@lynch2017; @siciliano2009]. Along $s = j\\omega$, $|e^{-j\\omega\\tau_d}| = 1$ leaves gain crossover $\\omega_c$ untouched while subtracting linear phase $-\\omega\\tau_d$ radians; unlike a rational pole, $e^{-s\\tau_d}$ has infinitely many poles (often approximated via Padé rational functions with right-half-plane non-minimum-phase zeros). In discrete robotics loops, latency acts as an $N_d = \\lfloor \\tau_d / \\Delta t \\rfloor$ ring-buffer delay, motivating Smith predictors or action chunking.",
       formula:
-        "L_{\\mathrm{del}}(j\\omega) = L(j\\omega)\\,e^{-j\\omega\\tau_d}, \\qquad \\angle L_{\\mathrm{del}}(j\\omega_c) = \\angle L(j\\omega_c) - \\omega_c\\tau_d",
+        "L_{\\mathrm{del}}(j\\omega) = L(j\\omega)\\,e^{-j\\omega\\tau_d}, \\qquad e^{-s\\tau_d} \\approx \\frac{1 - s\\tau_d / 2}{1 + s\\tau_d / 2}",
       citations: ["lynch2017", "siciliano2009"]
     },
     {
@@ -1183,7 +1188,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       title: "Why Local Reactive Laws Fail Non-Convex Geometric Constraints",
       category: "architecture",
       markdown:
-        "Linear feedback laws such as PID and LQR act strictly as gradients of a single quadratic bowl centered at the goal [@siciliano2009]. When a solid obstacle creates a non-convex forbidden region blocking the line of sight, any purely reactive linear law pushes straight into the barrier or stalls at a local saddle point. Receding-horizon planning solves a finite-horizon optimal control problem over trajectory space, enabling smooth detours around obstacles [@williams2017mppi].",
+        "Unconstrained PID and LQR act as linear feedback on a single convex quadratic Lyapunov bowl centered at $\\mathbf{g}$ [@siciliano2009]. Inserting a circular obstacle creates a non-convex free space with two distinct homotopy classes (passing above versus below); even artificial potential fields that add local repulsive gradients suffer zero-gradient saddle traps directly behind the obstacle. Receding-horizon optimal control optimizes directly over finite trajectory sequences, enabling globally clean detours around hazards [@williams2017mppi].",
       formula:
         "\\mathbf{u}_{0:H-1}^* = \\arg\\min_{\\mathbf{u}_{0:H-1}} \\sum_{t=0}^{H-1} \\Big(c_{\\mathrm{goal}}(\\mathbf{x}_t) + c_{\\mathrm{obs}}(\\mathbf{x}_t) + \\mathbf{u}_t^\\top R\\mathbf{u}_t\\Big)",
       citations: ["siciliano2009", "williams2017mppi"]
@@ -1191,10 +1196,10 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
     {
       id: "dd-step-1-pid-damping-antiwindup",
       slideId: "pid-damping-antiwindup",
-      title: "Impedance Interpretation of Proportional-Derivative Gains",
+      title: "Impedance Control, Percent Overshoot & Actuator Saturation Limits",
       category: "systems",
       markdown:
-        "In physical robotics, PD gains directly define virtual mechanical impedance: $K_p$ acts as virtual spring stiffness and $K_d$ acts as virtual viscous damping [@hogan1985; @siciliano2009]. Setting $\\zeta = 1 / \\sqrt{2} \\approx 0.707$ achieves minimal settling time with under `5%` overshoot on unconstrained linear plants. When real actuators hit torque ceilings $u_{\\max}$, preserving anti-windup prevents stored integral energy from destabilizing contact transitions.",
+        "In manipulation robotics, PD gains specify virtual mechanical impedance: $K_p$ is virtual spring stiffness and $K_d$ is virtual viscous damping [@hogan1985; @siciliano2009]. On an unconstrained linear second-order plant, $\\zeta = 1/\\sqrt{2} \\approx 0.707$ achieves under `4.3%` peak overshoot $M_p = \\exp(-\\pi\\zeta / \\sqrt{1 - \\zeta^2})$. Under tight saturation $u_{\\max}$, the effective braking deceleration caps at $u_{\\max}/m$, meaning large initial velocities require earlier braking and fast anti-windup time constants ($k_{\\mathrm{aw}} \\approx 1/\\sqrt{T_i T_d}$) to avoid secondary rebounds.",
       formula:
         "\\zeta = \\frac{K_d}{2\\sqrt{K_p}}, \\qquad M_p = \\exp\\!\\left(-\\frac{\\pi\\zeta}{\\sqrt{1 - \\zeta^2}}\\right) \\quad (0 < \\zeta < 1)",
       citations: ["hogan1985", "siciliano2009"]
@@ -1205,7 +1210,7 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
       title: "Nyquist Stability Criterion and the Stiffness-Latency Tradeoff",
       category: "theory",
       markdown:
-        "By the Nyquist stability criterion, a minimum-phase open-loop system crosses into closed-loop instability when the Nyquist curve encircles $-1 + 0j$, meaning $|L(j\\omega_c)| = 1$ at phase $-180^\\circ$ [@lynch2017; @hairer2006]. Because $\\tau_{\\mathrm{crit}} = \\varphi_m / \\omega_c$, doubling controller bandwidth $\\omega_c$ cuts tolerable compute latency in half. This bound explains why high-stiffness robot controllers run fast low-level loops locally while slower vision-language policies run asynchronously above them.",
+        "By the Nyquist criterion, an open-loop stable system becomes closed-loop unstable when $L(j\\omega)e^{-j\\omega\\tau_d}$ encircles $-1 + 0j$, occurring first at gain crossover $|L(j\\omega_c)| = 1$ once $\\omega_c \\tau_d = \\varphi_m$ [@lynch2017; @hairer2006]. Note a vital systems consequence: doubling loop bandwidth $\\omega_c$ cuts maximum tolerable latency $\\tau_{\\mathrm{crit}} = \\varphi_m / \\omega_c$ in half. This fundamental bound drives hierarchical robotics architectures, pairing high-bandwidth `500-1000` Hz local PD/impedance controllers with slower `5-30` Hz asynchronous vision-language planners.",
       formula:
         "\\phi_{\\mathrm{eff}} = \\varphi_m - \\omega_c \\tau_d, \\qquad \\tau_{\\mathrm{crit}} = \\frac{\\varphi_m}{\\omega_c}",
       citations: ["lynch2017", "hairer2006"]
@@ -1213,10 +1218,10 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
     {
       id: "dd-bridge-pid-to-lqr",
       slideId: "bridge-pid-to-lqr",
-      title: "Linearized Cart-Pole Dynamics & Bellman Optimality",
+      title: "Linearized Cart-Pole Non-Minimum-Phase Dynamics & Bellman Optimality",
       category: "theory",
       markdown:
-        "Linearizing the inverted pendulum around its upright equilibrium $\\theta = 0$ yields a 4-state discrete linear system $\\mathbf{x}_{t+1} = A\\mathbf{x}_t + B u_t$ with one unstable open-loop pole outside the unit circle ($|\\lambda| > 1$) [@siciliano2009; @kalman1960filter]. Dynamic programming proves the infinite-horizon optimal cost-to-go is quadratic, $V(\\mathbf{x}) = \\mathbf{x}^\\top P \\mathbf{x}$, where $P \\succ 0$ satisfies the Discrete Algebraic Riccati Equation and yields a single state-feedback matrix $K$ coordinating all four coupled states.",
+        "Linearizing the inverted pendulum around $\\theta = 0$ yields a 4-state system $\\mathbf{x}_{t+1} = A\\mathbf{x}_t + B u_t$ that is both open-loop unstable ($|\\lambda| > 1$) and **non-minimum phase**: to move the cart right while staying upright, the controller must first accelerate *left* briefly to lean the pole rightward [@siciliano2009; @kalman1960filter]. Bellman's principle of optimality proves the infinite-horizon value function is quadratic $V(\\mathbf{x}) = \\mathbf{x}^\\top P \\mathbf{x}$, where $P \\succ 0$ solves the DARE and automatically encodes this counter-steering coupling inside one matrix $K$.",
       formula:
         "J = \\sum_{t=0}^\\infty \\left(\\mathbf{x}_t^\\top Q \\mathbf{x}_t + u_t^\\top R u_t\\right), \\qquad V(\\mathbf{x}) = \\mathbf{x}^\\top P \\mathbf{x}, \\qquad u_t^* = -K\\mathbf{x}_t",
       citations: ["siciliano2009", "kalman1960filter"]
@@ -1224,10 +1229,10 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
     {
       id: "dd-step-3-exact-dare-lqr",
       slideId: "exact-dare-lqr",
-      title: "Discrete Algebraic Riccati Fixed-Point Convergence & Schur Stability",
+      title: "Discrete Riccati Convergence, Robustness Margins & LQG Caveats",
       category: "theory",
       markdown:
-        "Whenever the discrete pair $(A, B)$ is stabilizable and $(A, Q^{1/2})$ is detectable, iterating the backward Riccati recursion converges globally to the unique positive-definite stabilizing solution $P \\succ 0$ [@siciliano2009; @lynch2017; @kalman1960filter]. The resulting closed-loop matrix $A - BK$ is guaranteed Schur-stable ($\\max_i |\\lambda_i| < 1$). Raising $Q$ relative to $R$ shifts closed-loop poles inward toward the origin, accelerating disturbance rejection while demanding larger peak actuator commands.",
+        "When $(A, B)$ is stabilizable and $(A, Q^{1/2})$ is detectable, backward Riccati iteration converges globally to the unique positive-definite stabilizing solution $P \\succ 0$, guaranteeing Schur stability $\\max_i |\\lambda_i(A - BK)| < 1$ [@siciliano2009; @lynch2017; @kalman1960filter]. Continuous-time state-feedback LQR enjoys a famous `60°` phase margin and infinite upward gain margin; in discrete time (or when pairing LQR with a Kalman state observer in LQG), those margins shrink as $\\Delta t$ grows and can vanish without loop transfer recovery.",
       formula:
         "K = (R + B^\\top P B)^{-1} B^\\top P A, \\qquad P = Q + A^\\top P A - A^\\top P B K, \\qquad \\max_i |\\lambda_i(A - BK)| < 1",
       citations: ["siciliano2009", "lynch2017", "kalman1960filter"]
@@ -1235,10 +1240,10 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
     {
       id: "dd-bridge-lqr-to-mppi",
       slideId: "bridge-lqr-to-mppi",
-      title: "Information-Theoretic Path Integral Control (MPPI)",
+      title: "Information-Theoretic Path Integral Control (MPPI) & Free Energy",
       category: "architecture",
       markdown:
-        "MPPI derives its softmax weighting rule from minimizing a KL-regularized free-energy objective over trajectory distributions [@williams2017mppi]. Rather than linearizing nonlinear dynamics or requiring smooth obstacle derivatives, MPPI draws $K$ perturbed control trajectories around the previous nominal plan, evaluates arbitrary non-convex costs $S_k$ via parallel forward rollouts, and computes an importance-weighted update whose sharpness is governed by inverse temperature $1/\\lambda$.",
+        "MPPI derives its exponential weighting from minimizing a KL-regularized variational free energy over control sequence distributions $q(\\mathbf{U})$ relative to a Gaussian sampling prior $p_{\\mathrm{prior}}$ [@williams2017mppi]. Setting the first variation to zero yields the optimal Gibbs density $q^*(\\mathbf{U}) \\propto p_{\\mathrm{prior}}(\\mathbf{U})\\exp(-S(\\mathbf{U})/\\lambda)$, and importance sampling from $p_{\\mathrm{prior}}$ produces the exact softmax update without differentiating through discontinuous contact dynamics or obstacle indicators.",
       formula:
         "q^*(\\mathbf{U}) = \\arg\\min_q \\left\\{\\mathbb{E}_q[S(\\mathbf{U})] + \\lambda\\,KL(q \\parallel p_{\\mathrm{prior}})\\right\\} \\implies w_k \\propto \\exp\\!\\left(-\\frac{S_k - S_{\\min}}{\\lambda}\\right)",
       citations: ["williams2017mppi"]
@@ -1246,10 +1251,10 @@ export const lab07PidLqrMppi: LabDefinition<Lab07Sim> = {
     {
       id: "dd-step-4-sampling-mppi",
       slideId: "sampling-mppi",
-      title: "Effective Sample Size, Temperature Tuning & GPU Parallelism",
+      title: "Effective Sample Size, Bimodal Tie Pathology & GPU Parallelism",
       category: "systems",
       markdown:
-        "In practical robotics deployments, temperature $\\lambda$ governs the effective sample size $\\mathrm{ESS} = 1 / \\sum_k w_k^2$ [@williams2017mppi]. Very small $\\lambda$ collapses weight onto a single lucky rollout (causing jittery steering), whereas overly large $\\lambda$ averages colliding trajectories back into the command. Because all $K$ RK4 rollouts are completely independent, MPPI maps effortlessly onto parallel GPU kernels running hundreds or thousands of rollouts at `50+` Hz.",
+        "In deployment, temperature $\\lambda$ governs the effective sample size $\\mathrm{ESS} = 1 / \\sum_k w_k^2 \\in [1, K]$ [@williams2017mppi]. Too-small $\\lambda$ collapses $\\mathrm{ESS} \\to 1$ onto one noisy rollout (causing control chattering), whereas overly large $\\lambda$ averages colliding trajectories back in. Notice a subtle pathology when an obstacle sits dead-center: if upper and lower corridors score identically, unimodal Gaussian MPPI can momentarily average both winning modes straight into the obstacle until symmetry breaks. Because all $K$ RK4 rollouts are embarrassingly parallel, GPU kernels execute thousands of trajectories at `50+` Hz.",
       formula:
         "\\mathrm{ESS} = \\frac{1}{\\sum_{k=1}^K w_k^2} \\in [1, K], \\qquad \\mathbf{u}_t \\leftarrow \\operatorname{clip}_{u_{\\max}}\\!\\left(\\mathbf{u}_t + \\sum_{k=1}^{K} w_k\\,\\delta\\mathbf{u}_{k,t}\\right)",
       citations: ["williams2017mppi"]

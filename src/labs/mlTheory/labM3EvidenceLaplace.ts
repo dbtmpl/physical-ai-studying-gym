@@ -380,7 +380,7 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
       id: "intro-2",
       kicker: "Error Decomposition",
       title: "2. Splitting Error into Bias, Variance, and Noise",
-      body: "Slide 1 showed four bars on the right chart measuring expected test error across fresh noisy experiments. Notice how total test MSE equals the exact sum of three distinct pieces. **Squared Bias** (orange bar) measures how far the thick amber average curve misses the dashed true sine wave because the model is too rigid to bend properly, known as **underfitting**. **Variance** (purple bar) measures how wildly individual blue and coral fits swing around their average whenever random noise shifts slightly, known as **overfitting**.\n\nThe third piece, **irreducible noise** $\\sigma_n^2$ (blue bar), is the physical sensor jitter squared, where $\\sigma_n$ is the observation noise standard deviation; even knowing the exact true sine wave cannot push test error below this floor. Raising capacity $M$ cuts squared bias while inflating variance, creating the classic U-shaped curve for green total MSE. At $M = 3$ on screen now, those two competing errors balance cleanly near the lowest possible total test error. Next, we ask how Bayesian inference can pick capacity automatically using only one training set.",
+      body: "Slide 1 showed four bars on the right chart measuring expected test error across fresh noisy experiments. Mathematically, total expected test MSE splits cleanly into three additive terms: $\\mathbb{E}[(y - \\hat{y})^2] = (\\mathbb{E}[\\hat{y}] - f)^2 + \\mathbb{E}[(\\hat{y} - \\mathbb{E}[\\hat{y}])^2] + \\sigma_n^2$, where $f(x)$ is the true sine wave and $\\hat{y}(x)$ is a fitted curve. **Squared Bias** (orange bar) measures how far the thick amber average curve misses $f(x)$ due to rigid **underfitting**, while **Variance** (purple bar) measures how wildly individual blue and coral fits swing around their average under **overfitting**.\n\nThe third piece, **irreducible noise** $\\sigma_n^2$ (blue bar), is the physical sensor jitter squared, where $\\sigma_n$ is the observation noise standard deviation; even knowing the exact true sine wave cannot push test error below this floor. Raising capacity $M$ cuts squared bias while inflating variance, creating the classic U-shaped curve for green total MSE. At $M = 3$ on screen now, those two competing errors balance cleanly near the lowest possible total test error. Next, we ask how Bayesian inference can pick capacity automatically using only one training set.",
       callout: "At $M = 3$, orange squared bias and purple variance reach a balanced sweet spot that drives the green Total MSE bar near its minimum.",
       presetPatch: { view: "bv", capacityM: 3, noiseStd: 0.2 }
     },
@@ -388,7 +388,7 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
       id: "intro-3",
       kicker: "Bayesian Evidence",
       title: "3. Bayesian Model Evidence and Occam's Razor",
-      body: "Slides 1 and 2 evaluated capacity by repeating experiments across many datasets, which is rarely possible when collecting real robot data is expensive. Can we choose the right complexity from a single dataset without holding out a validation split? Bayesian linear regression answers yes by placing a zero-mean Gaussian prior over model weights $w$ and tracking two **precisions** (inverse variances $1/\\sigma^2$, introduced in [Lab M.2](#lab=gaussian-precision-exponential-family)). **Prior precision** $\\alpha = 1/\\sigma_w^2$ pulls weights gently toward zero like weight decay, while **noise precision** $\\beta = 1/\\sigma_n^2$ measures how clean the sensor is.\n\nInstead of scoring only the single best-fitting weight vector, **Bayesian model evidence** averages the likelihood of the observed data across every weight vector allowed by the prior. A model that is too simple cannot match the orange points, so its evidence stays low. An overly complex model spreads its fixed prior probability mass across huge regions of wild curves that never fit the data, paying an automatic volume tax called the **Occam factor**. On the right panel, the green marginal likelihood curve therefore rises to a distinct peak at an intermediate capacity $M^*$ (here $M^* = 6$), while the left panel plots the solid blue posterior mean surrounded by its shaded $\\pm 2\\sigma$ uncertainty ribbon. Next, we move from linear regression to classification, where exact integrals break down.",
+      body: "Slides 1 and 2 evaluated capacity across many synthetic datasets, yet real robot experiments rarely afford a validation split. Bayesian linear regression picks complexity from one dataset using a Gaussian weight prior $p(w \\mid \\alpha) = \\mathcal{N}(0, \\alpha^{-1} I)$ and two **precisions** (inverse variances $1/\\sigma^2$, [Lab M.2](#lab=gaussian-precision-exponential-family)): **prior precision** $\\alpha = 1/\\sigma_w^2$ shrinks weights like weight decay, while **noise precision** $\\beta = 1/\\sigma_n^2$ measures sensor cleanliness.\n\nInstead of scoring one best weight vector, **Bayesian model evidence** $p(t \\mid \\alpha, \\beta, M) = \\int p(t \\mid w, \\beta)\\,p(w \\mid \\alpha)\\,dw$ averages data likelihood over the entire prior. Too-simple models miss the orange points, while overly complex models spread fixed unit prior mass across vast regions of bad curves, paying an automatic **Occam factor** volume tax. On the right, the green log-evidence curve peaks at intermediate capacity $M^*$ (`6`), while the left plots the blue posterior mean and $\\pm 2\\sigma$ uncertainty ribbon. Next, we move to classification, where exact integrals break down.",
       callout: "On the right panel, the green marginal likelihood curve peaks at intermediate capacity $M^*$, balancing data fit against the automatic Occam complexity penalty.",
       presetPatch: { view: "evidence", capacityM: 3, alpha: 0.1, beta: 25.0 }
     },
@@ -396,7 +396,7 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
       id: "intro-4",
       kicker: "Laplace Approximation",
       title: "4. Laplace Approximation for Non-Gaussian Posteriors",
-      body: "Slide 3 computed Bayesian model evidence in closed form because linear regression combines a Gaussian prior with Gaussian noise, keeping the posterior strictly Gaussian. Real perception systems also perform classification, such as deciding whether a 2D sensor reading belongs to a blue cluster or an orange cluster. Logistic regression scores each input with a linear **logit** $a = w^\\top \\phi(x)$, where $\\phi(x) = [1, x_1, x_2]^\\top$ is the augmented feature vector, and squashes that score into a probability using the S-shaped **logistic sigmoid** $\\sigma(a) = 1 / (1 + e^{-a})$.\n\nWhy does that single S-curve break our exact formulas? Multiplying a Gaussian prior by sigmoid likelihoods yields a skewed, non-Gaussian weight posterior whose exact normalizing integral has no closed form. The **Laplace approximation** resolves this cleanly in two steps: first find the single peak of the posterior, called the **Maximum A Posteriori (MAP)** mode $w_{\\mathrm{MAP}}$, and then fit a local Gaussian bell curve matching the exact curvature at that peak. That curvature matrix is the negative log-posterior **Hessian** $H$, whose inverse $S_N = H^{-1}$ gives the purple weight covariance ellipse drawn on the right panel. Next, we see why propagating that ellipse matters dramatically far away from training data.",
+      body: "Slide 3 computed model evidence in closed form because linear regression pairs a Gaussian prior with Gaussian noise. For binary classification between a blue cluster and an orange cluster, logistic regression forms a linear **logit** $a = w^\\top \\phi(x)$ (with augmented features $\\phi(x) = [1, x_1, x_2]^\\top$) and squashes it into a probability via the **logistic sigmoid** $\\sigma(a) = 1 / (1 + e^{-a})$.\n\nWhy does that S-curve break exact formulas? Multiplying a Gaussian prior by sigmoid likelihoods yields a skewed, non-Gaussian weight posterior with no closed-form integral. The **Laplace approximation** resolves this in two steps: find the posterior peak, called the **Maximum A Posteriori (MAP)** mode $w_{\\mathrm{MAP}}$, then fit a local Gaussian matching the negative log-posterior curvature (**Hessian** $H$) at that peak. Its inverse $S_N = H^{-1}$ produces the purple weight covariance ellipse on the right panel. Next, we see why propagating $S_N$ matters far away from training data.",
       callout: "The left grid maps predicted class probability across 2D input space, while the right purple ellipse shows local Gaussian weight uncertainty $S_N$ around $w_{\\mathrm{MAP}}$.",
       presetPatch: { view: "laplace", alpha: 0.5, showModerated: true }
     },
@@ -414,16 +414,16 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
     {
       id: "step-1",
       title: "Decomposing Bias and Variance",
-      body: "Start in the **Bias-Var** view, where polynomial capacity currently sits slightly above the optimal degree. On the left panel, sixteen noisy orange measurements sit around the dashed true sine wave, accompanied by six translucent dataset fits and their thick amber ensemble average. On the right panel, the green Total MSE bar sums orange squared bias, purple variance, and the fixed blue sensor noise floor.\n\nUse the polynomial capacity slider or drag the blue dot along the track beneath the left plot to explore both extremes first: a stiff low-degree line that misses the wave (high bias) and a high-degree polynomial that swings wildly across draws (high variance). Then locate the single intermediate capacity where falling bias and rising variance cross to minimize the green Total MSE bar.",
-      tryPrompt: "Explore both low-capacity underfitting and high-capacity overfitting in the Bias-Var view, then settle on the polynomial degree that minimizes the green Total MSE bar.",
-      whyExplanation: "You just located the empirical bias-variance sweet spot directly on the error decomposition. A straight degree-`1` line lacks the curvature to bend through a full sine oscillation, locking in severe orange squared bias. Very high-degree polynomials have enough freedom to memorize each dataset's random noise, making individual fits swing wildly and exploding purple variance. At degree `3`, cubic curvature captures the S-wave smoothly while keeping variance small, minimizing total test MSE.",
+      body: "Start in the **Bias-Var** view at baseline capacity $M = 4$ and noise $\\sigma_n = 0.20$. On the left panel, sixteen noisy orange measurements sit around the dashed true sine wave alongside six dataset fits and their thick amber ensemble average; on the right, the green Total MSE bar sums orange squared bias, purple variance, and the fixed blue sensor noise floor.\n\nAn engineer notices that raising polynomial capacity $M$ drives training residuals toward zero and conjectures that maximizing $M$ will also minimize expected test MSE across fresh noisy trials. Test that conjecture across both low and high degrees, then locate the unique intermediate capacity that actually minimizes the green Total MSE bar.",
+      tryPrompt: "Falsify the higher-capacity-is-always-better claim in the Bias-Var view and locate the intermediate polynomial degree that minimizes the green Total MSE bar.",
+      whyExplanation: "You just refuted the maximum-capacity claim and located the empirical bias-variance sweet spot directly on the error decomposition. A straight degree-`1` line lacks the curvature to bend through a full sine oscillation, locking in severe orange squared bias. Very high-degree polynomials have enough freedom to memorize each dataset's random noise, making individual fits swing wildly and exploding purple variance. At degree `3`, cubic curvature captures the S-wave smoothly while keeping variance small, minimizing total test MSE.",
       takeaway: "Total generalization error hits its minimum where falling squared bias crosses rising predictive variance.",
       visibleControls: ["view", "capacityM", "noiseStd"],
       visibleLayers: ["bv-curves", "bv-bars"],
       focusHandles: ["handle-main"],
       microCheck: {
         question:
-          "While calibrating a robotic arm sensor, you switch from a degree-`3` polynomial to a degree-`10` polynomial and notice that training error drops nearly to zero while test error across fresh trials jumps sharply. Which error bar grew to cause that jump?",
+          "While calibrating a robotic arm sensor, you increase polynomial degree from $M = 3$ to $M = 10$ and observe training error drop nearly to zero while test error across fresh trials jumps sharply. Which component of the bias-variance-noise decomposition caused that jump?",
         options: [
           "Irreducible sensor noise $\\sigma_n^2$, because higher-degree polynomials inject physical noise into the hardware.",
           "Squared bias, because extra powers of $x$ prevent the average curve from matching the sine wave.",
@@ -431,13 +431,13 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
           "Both squared bias and irreducible noise simultaneously."
         ],
         correctIndex: 2,
-        hint: "Watch the spread of the six translucent blue and coral curves on the left panel as capacity grows large.",
+        hint: "When capacity $M$ jumps from `3` to `10` at fixed hardware noise $\\sigma_n$, how does the spread among the six individual fits behave relative to their amber ensemble mean?",
         explanation:
-          "Irreducible noise depends strictly on hardware, and squared bias falls as polynomial flexibility increases. The jump in test error comes from **predictive variance**: overly flexible curves bend differently for every noisy training draw."
+          "Irreducible noise $\\sigma_n^2$ depends strictly on hardware, and squared bias falls as polynomial flexibility increases. The jump in test error comes from **predictive variance**: overly flexible curves bend differently for every noisy training draw."
       },
       goal: {
-        prompt: "Locate the sweet-spot polynomial degree in the Bias-Var view that minimizes the green Total MSE bar by balancing bias and variance.",
-        hint: "Sweep the Polynomial Capacity M slider across small and large degrees while watching the green Total MSE bar on the right chart until it reaches its lowest value.",
+        prompt: "Locate the sweet-spot polynomial degree in the Bias-Var view that minimizes the green Total MSE bar.",
+        hint: "As capacity changes, orange Squared Bias and purple Variance move in opposite directions; at which intermediate degree does their sum reach its lowest point?",
         check: (sim: LabM3Sim) => sim.capacityM === 3 && sim.view === "bv"
       },
       formalization: {
@@ -458,16 +458,16 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
           callout: "Review [Lab M.2](#lab=gaussian-precision-exponential-family) to see how inverse-variance precision blocks encode posterior certainty."
         }
       ],
-      body: "You are still looking at the repeated-dataset ensemble in the Bias-Var view. Switch **Simulation View** to **Evidence** to watch Bayesian linear regression fit fifteen noisy observations directly from one dataset, plotting the solid blue posterior mean and its shaded $\\pm 2\\sigma$ predictive uncertainty tube on the left.\n\nOn the right panel, trace the green marginal log-evidence curve across basis counts from `1` to `10`. Notice the green circle marking the automatic Occam peak $M^*$, and compare the raw basis count against the `Gamma DoF` readout in the HUD to see how many effective degrees of freedom the observations actually determine.",
-      tryPrompt: "Switch to the Evidence view and inspect how the green marginal log-evidence curve locates the Occam peak $M^*$ alongside `Gamma DoF` ($\\gamma$).",
-      whyExplanation: "You just shifted from empirical ensemble averaging to analytical Bayesian model selection. Integrating the likelihood over the Gaussian weight prior turns unneeded parameter volume into an automatic complexity tax: adding basis functions beyond $M^*$ dilutes prior probability mass across wiggly functions that miss the observations. Comparing data curvature eigenvalues $\\lambda_i$ against prior precision $\\alpha$ lets $\\gamma$ count genuinely data-determined parameters rather than raw basis count.",
+      body: "You are still looking at the repeated-dataset ensemble in the Bias-Var view. A colleague argues that without a held-out validation split, any score computed strictly on the training set must reward maximum capacity (`M = 10`) over intermediate models because extra basis functions can only reduce training residuals.\n\nTest that claim by opening the **Evidence** view to evaluate Bayesian linear regression on a single fifteen-point dataset. Inspect the green marginal log-evidence curve across basis counts `1` through `10` alongside `Gamma DoF` ($\\gamma$) to see whether evidence climbs monotonically to `M = 10` or peaks at an intermediate Occam capacity $M^*$.",
+      tryPrompt: "Open the Evidence view to test whether single-dataset Bayesian model evidence rewards maximum capacity `M = 10` or peaks at an intermediate Occam capacity $M^*$.",
+      whyExplanation: "You just refuted the single-dataset monotonicity claim by shifting from empirical ensemble averaging to analytical Bayesian model selection. Integrating the likelihood over the Gaussian weight prior turns unneeded parameter volume into an automatic complexity tax: adding basis functions beyond $M^*$ dilutes prior probability mass across wiggly functions that miss the observations. Comparing data curvature eigenvalues $\\lambda_i$ against prior precision $\\alpha$ lets $\\gamma$ count genuinely data-determined parameters rather than raw basis count.",
       takeaway: "Model evidence implements an automatic Occam's razor that penalizes unneeded parameter volume without a held-out split.",
       visibleControls: ["view", "capacityM", "alpha", "beta"],
       visibleLayers: ["evidence-curve", "fit-band"],
       focusHandles: ["handle-main"],
       goal: {
-        prompt: "Switch to the Evidence view to inspect the Bayesian fit ribbon, the Occam peak $M^*$, and the effective parameter count $\\gamma$.",
-        hint: "Use the Simulation View selector to move from Bias-Var to Evidence.",
+        prompt: "Open the Evidence view to test whether Bayesian model evidence peaks at an intermediate Occam capacity $M^*$ instead of `M = 10`.",
+        hint: "Which Simulation View replaces repeated synthetic datasets with a single-dataset Bayesian marginal log-evidence curve and `Gamma DoF` readout?",
         check: (sim: LabM3Sim) => sim.view === "evidence"
       },
       formalization: {
@@ -488,30 +488,30 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
           callout: "Compare prior precision smoothing with spectral frequency regularization in [Lab 0.6](#lab=spectral-bias-fourier-features)."
         }
       ],
-      body: "Inside the **Evidence** view, the model starts with moderate sensor noise precision and gentle prior regularization. First try adjusting **Prior Precision** $\\alpha$ slightly to watch how stronger shrinkage pulls weights toward zero, smooths the blue curve, and reduces `Gamma DoF` ($\\gamma$).\n\nNow imagine upgrading to a cleaner, lower-noise bench sensor. Increase **Noise Precision** $\\beta$ significantly above its starting baseline in the Evidence view, and watch the shaded blue $\\pm 2\\sigma$ uncertainty ribbon tighten snugly around the orange observations while `Gamma DoF` climbs and the green Occam curve updates.",
-      tryPrompt: "In the Evidence view, simulate a cleaner sensor by increasing measurement precision until the shaded $\\pm 2\\sigma$ band contracts noticeably around the orange data and `Gamma DoF` rises.",
-      whyExplanation: "You just observed how measurement precision governs both predictive uncertainty and effective model capacity. Total predictive variance equals $1 / \\beta + \\phi(x)^\\top S_N \\phi(x)$, so raising noise precision $\\beta$ shrinks the irreducible observation floor $1 / \\beta$ immediately. Simultaneously, scaling up the data Hessian $\\beta \\Phi^\\top \\Phi$ boosts every eigenvalue $\\lambda_i$ relative to $\\alpha$, pulling $\\gamma$ upward as cleaner readings determine more parameters.",
+      body: "In the **Evidence** view's starting baseline ($\\alpha = 0.10$, $\\beta = 25$), moderate sensor noise leaves a wide shaded $\\pm 2\\sigma$ uncertainty ribbon around the blue curve while `Gamma DoF` ($\\gamma$) sits well below raw basis count.\n\nA teammate argues that upgrading to a cleaner, lower-noise bench sensor can shrink the irreducible noise floor $1 / \\beta$, yet cannot change the effective parameter count $\\gamma$ because the number of training points $N$ and basis count $M$ never changed. Falsify that fixed-$\\gamma$ claim in the Evidence view by moving into a cleaner, lower-noise sensor regime and checking how both the $\\pm 2\\sigma$ tube and `Gamma DoF` respond.",
+      tryPrompt: "Falsify the fixed-$\\gamma$ claim in the Evidence view by testing a cleaner, lower-noise sensor regime and checking how the $\\pm 2\\sigma$ band and `Gamma DoF` respond.",
+      whyExplanation: "You just refuted the fixed-$\\gamma$ claim and saw measurement precision govern both predictive uncertainty and effective capacity. Total predictive variance equals $1 / \\beta + \\phi(x)^\\top S_N \\phi(x)$, so raising noise precision $\\beta$ shrinks the irreducible observation floor $1 / \\beta$ immediately. Simultaneously, scaling up the data Hessian $\\beta \\Phi^\\top \\Phi$ boosts every eigenvalue $\\lambda_i = \\beta \\tilde{\\lambda}_i$ relative to $\\alpha$, pulling $\\gamma$ upward as cleaner readings pin down more parameters.",
       takeaway: "Raising noise precision $\\beta$ tightens predictive uncertainty and raises $\\gamma$ as cleaner data dominate the prior precision $\\alpha$.",
       visibleControls: ["view", "alpha", "beta"],
       visibleLayers: ["evidence-curve"],
       focusHandles: ["handle-main"],
       goal: {
-        prompt: "Simulate a cleaner sensor regime in the Evidence view by raising measurement precision so the $\\pm 2\\sigma$ band contracts and `Gamma DoF` climbs.",
-        hint: "Ensure you are in the Evidence view, then push the Noise Precision slider upward above its starting baseline.",
+        prompt: "Test a cleaner, lower-noise sensor regime in the Evidence view where higher measurement precision contracts the $\\pm 2\\sigma$ band and lifts `Gamma DoF`.",
+        hint: "Because noise precision is inverse noise variance ($\\beta = 1/\\sigma_n^2$) and scales data curvature as $\\lambda_i = \\beta \\tilde{\\lambda}_i$, how does a cleaner sensor change $\\beta$ and each ratio $\\lambda_i / (\\alpha + \\lambda_i)$ in the Evidence view?",
         check: (sim: LabM3Sim) => sim.view === "evidence" && sim.beta >= 30.0
       },
       microCheck: {
-        question: "In Bayesian linear regression with weight prior $\\mathcal{N}(0, \\alpha^{-1} I)$, what happens when you strongly increase prior precision $\\alpha$ while holding sensor noise precision $\\beta$ fixed?",
+        question: "In Bayesian linear regression with weight prior $\\mathcal{N}(0, \\alpha^{-1} I)$, a teammate quadruples prior precision $\\alpha$ while holding sensor noise precision $\\beta$ fixed, claiming the tighter prior will let the data determine more effective parameters $\\gamma$. What is the flaw in their claim?",
         options: [
-          "The Gaussian prior tightens around zero, pulling weight magnitudes closer to zero and lowering the effective parameter count $\\gamma$.",
-          "The physical sensor noise standard deviation $\\sigma_n$ doubles immediately.",
-          "The posterior weight covariance $S_N$ expands without bound in every direction.",
-          "Marginal likelihood ignores model complexity and prefers infinite basis functions."
+          "Higher $\\alpha = 1/\\sigma_w^2$ narrows the prior around zero and sits in the denominator of $\\gamma = \\sum_i \\lambda_i / (\\alpha + \\lambda_i)$, shrinking weights and lowering $\\gamma$.",
+          "Higher $\\alpha$ doubles the physical sensor noise standard deviation $\\sigma_n$ immediately.",
+          "Higher $\\alpha$ expands the posterior weight covariance $S_N$ without bound in every direction.",
+          "Prior precision $\\alpha$ cancels out completely from $\\gamma$ whenever $\\beta > 1$."
         ],
         correctIndex: 0,
-        hint: "Recall that prior precision equals inverse prior variance ($\\alpha = 1/\\sigma_w^2$) and sits in the denominator of $\\gamma = \\sum_i \\lambda_i / (\\alpha + \\lambda_i)$.",
+        hint: "Where does prior precision $\\alpha = 1/\\sigma_w^2$ appear inside each term $\\lambda_i / (\\alpha + \\lambda_i)$ of $\\gamma$, and what happens to that fraction when $\\alpha$ grows `4x`?",
         explanation:
-          "Higher prior precision $\\alpha = 1/\\sigma_w^2$ narrows the zero-mean Gaussian prior, acting as stronger probabilistic weight decay. Because $\\alpha$ appears in the denominator of $\\lambda_i / (\\alpha + \\lambda_i)$, raising $\\alpha$ lowers $\\gamma$ as the prior dominates more parameter directions."
+          "Higher prior precision $\\alpha = 1/\\sigma_w^2$ narrows the zero-mean Gaussian prior, acting as stronger probabilistic weight decay. Because $\\alpha$ sits in the denominator of $\\lambda_i / (\\alpha + \\lambda_i)$, quadrupling $\\alpha$ lowers $\\gamma$ as the prior dominates more parameter directions."
       },
       formalization: {
         label: "Effective Parameter Count",
@@ -528,19 +528,19 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
           kicker: "Bridge to Laplace Approximations",
           title: "Quadratic Curvature Around the Logistic Mode",
           body: "Steps 2 and 3 relied on exact Gaussian algebra because linear regression has a quadratic log-likelihood. Once we move to binary classification, logistic regression sends the linear score $a = w^\\top \\phi(x)$ through the nonlinear sigmoid $\\sigma(a)$, destroying closed-form posterior integration.\n\nThe **Laplace approximation** bridges that gap by finding the posterior peak $w_{\\mathrm{MAP}}$ and computing the second-derivative curvature matrix (**Hessian** $H$) right at that peak. Treating $H$ as the inverse covariance $S_N^{-1}$ wraps a local Gaussian around the mode, letting us propagate weight uncertainty $S_N$ into every test query through probit moderation.",
-          callout: "Watch the `Far Gap` pill on the right panel quantify how much probit moderation cools overconfident outer corners."
+          callout: "The `Far Gap` metric on the right panel quantifies how much probit moderation cools confidence in empty outer corners."
         }
       ],
-      body: "Switch **Simulation View** to **Laplace** to inspect the blue and orange 2D clusters on the left beside the purple Gaussian weight ellipse $S_N$ centered at $w_{\\mathrm{MAP}}$ on the right. First toggle **Probit Moderation** off (`Unmoderated`) and look at the four outer corners far from both data clusters: notice how saturated blue and orange confidence stretches aggressively into empty space.\n\nNow make sure **Probit Moderation** is turned back on (`Moderated`) so the outer corners soften smoothly toward neutral uncertainty. You can also drag the purple $\\alpha$ handle along the track below the right plot to watch tighter prior precision shrink the weight ellipse $S_N$ and adjust the `Far Gap` pill.",
-      tryPrompt: "Switch to the Laplace view, compare unmoderated plug-in contours against probit moderation at the far corners, and leave probit moderation active.",
-      whyExplanation: "You just saw why propagating weight uncertainty prevents reckless out-of-distribution confidence. Far away from the blue and orange training clusters, feature norm $\\|\\phi(x)\\|$ grows large, causing the projected logit variance $s^2 = \\phi(x)^\\top S_N \\phi(x)$ to expand rapidly. Scaling the mean logit by $\\kappa(s^2) = (1 + \\pi s^2 / 8)^{-1/2}$ keeps the sigmoid from saturating blindly, pulling distant probabilities back toward uncertain `0.50`.",
+      body: "A robotics engineer deploys a 2D logistic classifier using only the point estimate $w_{\\mathrm{MAP}}$ and argues that integrating over the Laplace weight covariance $S_N$ via probit moderation is wasted compute, claiming it cannot matter because the `0.50` decision boundary does not move.\n\nOpen the **Laplace** view to test that claim across the 2D input grid beside the purple weight ellipse $S_N$. Compare unmoderated plug-in confidence against probit-moderated confidence in the four outer corners far from both data clusters, and leave uncertainty-aware probit moderation active.",
+      tryPrompt: "Open the Laplace view to test whether an unchanged `0.50` boundary means plug-in MAP and probit moderation behave identically in far outer corners, leaving moderation active.",
+      whyExplanation: "You just refuted the wasted-compute claim and saw why propagating weight uncertainty prevents reckless out-of-distribution confidence. Although $\\kappa(s^2) > 0$ leaves the exact `0.50` line where $\\mu_a = 0$ untouched, feature norm $\\|\\phi(x)\\|$ grows large far away from both clusters, expanding projected logit variance $s^2 = \\phi(x)^\\top S_N \\phi(x)$. Scaling the mean logit by $\\kappa(s^2) = (1 + \\pi s^2 / 8)^{-1/2}$ keeps the sigmoid from saturating blindly, pulling distant probabilities back toward uncertain `0.50`.",
       takeaway: "Pairing the Laplace Hessian covariance $S_N$ with probit moderation prevents overconfident predictions far from training data.",
       visibleControls: ["view", "alpha", "showModerated"],
       visibleLayers: ["laplace-grid", "weight-ellipse"],
       focusHandles: ["handle-main"],
       goal: {
-        prompt: "Switch to the Laplace view with probit moderation active so far-from-data corners soften toward uncertain probabilities.",
-        hint: "Select Laplace in Simulation View and confirm the Probit Moderation toggle is set to Moderated.",
+        prompt: "Open the Laplace view with probit moderation active to compare plug-in MAP overconfidence against moderated far-corner probabilities.",
+        hint: "Which Simulation View displays the 2D logistic classification grid and Laplace weight ellipse $S_N$, and which toggle setting enables uncertainty damping $\\kappa(s^2)$ in the outer corners?",
         check: (sim: LabM3Sim) => sim.view === "laplace" && sim.showModerated
       },
       formalization: {
@@ -554,78 +554,78 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
   masteryQuiz: [
     {
       id: "q1",
-      title: "Bias-Variance Decomposition",
-      question: "A lab fits polynomial models of increasing degree $M$ to repeated noisy draws of a smooth robotic trajectory. Why does total test MSE rise again at very large $M$ even though squared bias keeps shrinking?",
+      title: "Noise Scaling vs. High-Capacity Variance",
+      question: "Suppose you double the physical sensor noise standard deviation $\\sigma_n$ from `0.15` to `0.30` while fitting polynomials to a smooth sine wave. How does the irreducible noise floor $\\sigma_n^2$ scale, and why does jumping to degree $M = 10$ make total test MSE even worse?",
       options: [
-        "Irreducible sensor noise $\\sigma_n^2$ grows exponentially with polynomial degree $M$.",
-        "Squared bias reverses sign and becomes negative once $M$ passes the optimal degree.",
-        "Predictive variance explodes because overly flexible polynomials chase idiosyncratic noise fluctuations in each training draw.",
-        "The ensemble average curve collapses to a flat horizontal line for large $M$."
+        "The irreducible floor doubles (`2x`), and jumping to $M = 10$ eliminates it by interpolating every noisy point.",
+        "The irreducible floor stays constant because polynomial degree absorbs hardware noise.",
+        "The irreducible floor quadruples (`4x`) as $\\sigma_n^2$, and jumping to $M = 10$ adds exploding predictive variance as each fit memorizes idiosyncratic noise draws.",
+        "The irreducible floor drops to zero while squared bias turns negative at $M = 10$."
       ],
       correctIndex: 2,
-      hint: "Look at how widely the individual blue and coral fits diverge across datasets at high capacity $M$.",
+      hint: "How does $\\sigma_n^2$ scale when $\\sigma_n$ doubles, and which of the three MSE bars grows when a degree-`10` curve chases random noise in each training draw?",
       explanation:
-        "While raising polynomial capacity $M$ reduces structural bias, excess flexibility causes each dataset fit to memorize random measurement noise. Across repeated draws those erratic swings inflate predictive variance, pushing total MSE upward."
+        "Doubling $\\sigma_n$ quadruples irreducible variance $\\sigma_n^2$, which no model can beat. Raising capacity to $M = 10$ reduces training error to near zero only by fitting each draw's random jitter, inflating predictive variance and driving total test MSE sharply upward."
     },
     {
       id: "q2",
-      title: "MacKay Occam Factor",
-      question: "Why does Bayesian model evidence peak at an intermediate basis count $M^*$ instead of increasing monotonically with capacity like training likelihood does?",
+      title: "Flaw in Monotonic Evidence Reasoning",
+      question: "A researcher notes that every degree-`3` polynomial is a special case of a degree-`10` polynomial (with higher weights set to zero) and argues that Bayesian model evidence $p(t \\mid \\alpha, \\beta, M)$ can never decrease when moving from $M = 3$ to $M = 10$. What is the flaw in their argument?",
       options: [
-        "Because training data fit always gets worse when you add extra basis functions.",
-        "Because integrating over the prior penalizes unneeded parameter volume via the Occam factor, balancing data fit against complexity.",
+        "Because degree-`10` polynomials always achieve strictly worse training MSE than degree-`3` polynomials.",
+        "Because model evidence averages likelihood over the entire prior; adding unused dimensions spreads unit prior probability mass thinly over bad curves, incurring the Occam volume penalty.",
         "Because noise precision $\\beta$ is forced to zero whenever $M$ exceeds $M^*$.",
-        "Because evidence automatically discards half the training points at high capacity."
+        "Because Bayesian evidence automatically deletes half the training points whenever $M > 5$."
       ],
       correctIndex: 1,
-      hint: "Think about what happens to prior probability density when you spread fixed total probability mass `1` across extra unused parameter dimensions.",
+      hint: "Does Bayesian model evidence take the maximum over weight space (like training likelihood) or the average over unit prior mass, and what happens to density in the good region when extra unused dimensions are added?",
       explanation:
-        "Model evidence averages likelihood over the entire prior weight space. Models with too few parameters underfit the data, while models with unnecessary extra dimensions waste prior volume on curves that miss the observations, creating the Occam penalty."
+        "Maximum likelihood is monotonic in nested models, but marginal likelihood integrates over the prior. Spreading total probability `1` over extra unnecessary weight dimensions shrinks the prior density assigned to good cubic curves, creating MacKay's automatic Occam penalty."
     },
     {
       id: "q3",
-      title: "Effective Parameter Count Gamma",
-      question: "In Bayesian linear regression with prior precision $\\alpha$ and data Hessian eigenvalues $\\lambda_i$, suppose $\\gamma = \\sum_{i=1}^M \\lambda_i / (\\alpha + \\lambda_i)$ equals `3.2` inside a `10`-parameter model. What does `3.2` tell you?",
+      title: "Effective Parameter Count Under SNR Scaling",
+      question: "In Bayesian linear regression with $M = 10$ basis functions, prior precision $\\alpha = 1$, and data Hessian eigenvalues $\\lambda_i = \\beta \\tilde{\\lambda}_i$, suppose three eigenvalues satisfy $\\lambda_i = 99$ while the other seven satisfy $\\lambda_i = 0.01$. Approximately what is the effective parameter count $\\gamma = \\sum_i \\lambda_i / (\\alpha + \\lambda_i)$, and what does it mean?",
       options: [
-        "Only `3.2` data points were used during training while the rest were ignored.",
-        "The irreducible sensor noise standard deviation equals `3.2`.",
-        "The Hessian determinant equals `3.2` regardless of $\\alpha$.",
-        "Roughly `3` parameter directions are genuinely constrained by the observations, while the remaining directions are held near zero by the prior."
+        "$\\gamma \\approx 10.0$, because every basis function always counts as one full parameter.",
+        "$\\gamma \\approx 0.03$, because $\\alpha = 1$ forces all ten weights strictly to zero.",
+        "$\\gamma \\approx 7.0$, because the seven small eigenvalues dominate the denominator.",
+        "$\\gamma \\approx 3.04$, showing that roughly `3` directions are tightly pinned by the observations while `7` directions are held near zero by the prior."
       ],
       correctIndex: 3,
-      hint: "Evaluate $\\lambda_i / (\\alpha + \\lambda_i)$ when $\\lambda_i \\gg \\alpha$ versus when $\\lambda_i \\ll \\alpha$.",
+      hint: "Compute $99 / (1 + 99)$ for each of the three well-determined modes and $0.01 / (1 + 0.01)$ for each of the seven weak modes; what is their sum?",
       explanation:
-        "Each term $\\lambda_i / (\\alpha + \\lambda_i)$ approaches `1` when data curvature dominates the prior ($\\lambda_i \\gg \\alpha$) and approaches `0` when the prior dominates ($\\lambda_i \\ll \\alpha$). Summing them counts effective data-determined parameters."
+        "Each well-determined mode contributes $99 / 100 = 0.99$ (`2.97` total) while each prior-dominated mode contributes $0.01 / 1.01 \\approx 0.01$ (`0.07` total), summing to $\\gamma \\approx 3.04$ data-determined parameters out of `10`."
     },
     {
       id: "q4",
-      title: "Laplace Approximation Curvature",
-      question: "In the Laplace approximation for Bayesian logistic regression, how do we construct the Gaussian weight covariance matrix $S_N$ around the peak $w_{\\mathrm{MAP}}$?",
+      title: "Laplace Curvature and Weight Ellipse Scaling",
+      question: "Two logistic regression datasets yield the exact same MAP mode $w_{\\mathrm{MAP}}$, but Dataset B has `4x` the negative log-posterior Hessian curvature ($H_B = 4 H_A$) at the peak. How do the semi-axis radii (standard deviations) of the Laplace Gaussian weight ellipse compare?",
       options: [
-        "By inverting the negative log-posterior Hessian matrix $H$ evaluated at $w_{\\mathrm{MAP}}$, giving $S_N = H^{-1}$.",
-        "By setting $S_N$ equal to the scalar observation noise variance $\\sigma_n^2$.",
-        "By copying the raw input feature covariance matrix without using class labels.",
-        "By replacing the logistic sigmoid with a constant threshold at zero."
+        "Dataset B's ellipse radii shrink by a factor of `2` ($1/\\sqrt{4}$), because $S_N = H^{-1}$ scales inversely with curvature and radii scale as $\\sqrt{S_N}$.",
+        "Dataset B's ellipse radii grow `4x` larger because higher curvature widens uncertainty.",
+        "Dataset B's ellipse radii shrink by a factor of `4` because radii are linear in $H^{-1}$.",
+        "Both ellipses have identical radii because they share the same peak $w_{\\mathrm{MAP}}$."
       ],
       correctIndex: 0,
-      hint: "Expand $\\ln p(w \\mid \\mathcal{D})$ to second order around its stationary peak $w_{\\mathrm{MAP}}$ where the first derivative vanishes.",
+      hint: "If covariance is $S_N = H^{-1}$, how does covariance scale when $H$ quadruples, and how do standard-deviation ellipse radii scale with covariance?",
       explanation:
-        "A second-order Taylor expansion around $w_{\\mathrm{MAP}}$ matches a Gaussian whose precision matrix (inverse covariance) equals the negative Hessian $H = -\\nabla\\nabla \\ln p(w \\mid \\mathcal{D})|_{w_{\\mathrm{MAP}}}$, so $S_N = H^{-1}$."
+        "Under the Laplace approximation, $S_N = H^{-1}$. Quadrupling the curvature Hessian $H$ cuts posterior variance $S_N$ by `4x`, which shrinks the standard-deviation semi-axes of the purple weight ellipse by $\\sqrt{4} = 2\\times$."
     },
     {
       id: "q5",
-      title: "Probit Moderation Far From Data",
-      question: "A mobile robot using Bayesian logistic regression encounters an input $x$ far outside both training clusters. Why does probit moderation $\\sigma(\\kappa(s^2)\\mu_a)$ prevent the `99.9%` false confidence of a plug-in MAP classifier?",
+      title: "Probit Moderation: Decision Boundary vs. Outer Confidence",
+      question: "A mobile robot using Laplace Bayesian logistic regression encounters an out-of-distribution input $x$ far from both clusters where mean logit is $\\mu_a = 10$ and projected logit variance is $s^2 = 120 / \\pi$. A teammate claims probit moderation shifts the `0.50` decision boundary and pushes this point's probability to `99.99%`. What actually happens?",
       options: [
-        "It adds extra weight decay penalty $\\alpha$ only at test time.",
-        "It swaps the class labels whenever the linear logit exceeds `1.0`.",
-        "It clips every input feature coordinate inside $[-1, 1]$ before scoring.",
-        "Projected logit variance $s^2 = \\phi(x)^\\top S_N \\phi(x)$ grows large far from data, shrinking $\\kappa(s^2)$ and pulling predicted probabilities back toward `0.50`."
+        "Probit moderation shifts the `0.50` boundary far away and keeps confidence above `99.99%`.",
+        "Probit moderation flips the sign of $\\mu_a$ from $+10$ to $-10$, predicting the opposite class.",
+        "Probit moderation deletes the Laplace weight covariance $S_N$ whenever $\\mu_a > 5$.",
+        "The `0.50` boundary where $\\mu_a = 0$ never moves, while $\\kappa(s^2) = (1 + 15)^{-1/2} = 0.25$ damps the effective logit from `10` down to `2.5`, cooling overconfidence."
       ],
       correctIndex: 3,
-      hint: "Trace how $\\kappa(s^2) = (1 + \\pi s^2 / 8)^{-1/2}$ behaves as projected weight uncertainty $s^2$ balloons away from the clusters.",
+      hint: "Evaluate $\\kappa(s^2) = (1 + \\pi s^2 / 8)^{-1/2}$ at $s^2 = 120/\\pi$ and check whether multiplying $\\mu_a$ by a strictly positive scalar $\\kappa(s^2) > 0$ can ever change where $\\mu_a = 0$?",
       explanation:
-        "Unmoderated plug-in $\\sigma(w_{\\mathrm{MAP}}^\\top \\phi(x))$ ignores weight uncertainty $S_N$ and saturates far from training data. Probit moderation scales the mean logit by $\\kappa(s^2)$, which decreases as $s^2 = \\phi(x)^\\top S_N \\phi(x)$ grows, honestly cooling distant predictions toward `0.50`."
+        "Because $\\kappa(s^2) > 0$ everywhere, $\\sigma(\\kappa(s^2)\\mu_a) = 0.50$ still occurs strictly at $\\mu_a = 0$, leaving the `0.50` boundary invariant. At $s^2 = 120/\\pi$, $\\kappa = (1 + 15)^{-1/2} = 1/4$, shrinking the logit from `10` to `2.5` (`92.4%` instead of `99.995%`) and cooling far-corner false certainty."
     }
   ],
 
@@ -636,7 +636,7 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
       title: "Polynomial Design Matrices and Conditioning of Vandermonde Systems",
       category: "systems",
       markdown:
-        "Fitting a degree-$M$ polynomial $\\hat{y}(x) = \\sum_{j=0}^M w_j x^j$ solves least squares with the Vandermonde design matrix $\\Phi_{ij} = x_i^j$. As capacity $M$ climbs past `8`, adjacent monomial columns $x^j$ and $x^{j+1}$ become nearly collinear on $[0, 1]$, driving the condition number of $\\Phi^\\top \\Phi$ skyward. Practical solvers use orthogonal bases (Legendre or Chebyshev polynomials) or QR/SVD factorization plus ridge damping $\\alpha I$ to keep fits numerically stable.",
+        "Fitting a degree-$M$ polynomial $\\hat{y}(x) = \\sum_{j=0}^M w_j x^j$ solves least squares with the Vandermonde design matrix $\\Phi_{ij} = x_i^j$. As capacity $M$ climbs past `8`, adjacent monomial columns $x^j$ and $x^{j+1}$ become nearly collinear on $[0, 1]$, driving the condition number of $\\Phi^\\top \\Phi$ exponentially skyward (exceeding $10^{12}$ by $M = 12$). Practical solvers use orthogonal bases (Legendre or Chebyshev polynomials) or QR/SVD factorization plus ridge damping $\\alpha I$ to prevent catastrophic floating-point cancellation.",
       formula: "\\hat{w} = \\left(\\Phi^\\top \\Phi + \\lambda I\\right)^{-1} \\Phi^\\top t, \\quad \\Phi_{ij} = x_i^j",
       citations: ["bishop2006prml"]
     },
@@ -666,7 +666,7 @@ export const labM3EvidenceLaplace: LabDefinition<LabM3Sim> = {
       title: "Newton-Raphson IRLS Optimization for Logistic MAP and Hessian",
       category: "systems",
       markdown:
-        "Because the regularized negative log-posterior of logistic regression is strictly convex, Newton-Raphson updates converge quadratically to the unique mode $w_{\\mathrm{MAP}}$. At each step, the Hessian takes the clean weighted Gram form $H = \\alpha I + \\Phi^\\top R \\Phi$, where $R$ is a diagonal matrix with entries $R_{nn} = y_n(1 - y_n)$ and $y_n = \\sigma(w^\\top \\phi_n)$. Inverting $H$ at convergence immediately gives the Laplace posterior covariance $S_N = H^{-1}$.",
+        "Because the regularized negative log-posterior of logistic regression is strictly convex for any $\\alpha > 0$, Newton-Raphson updates converge quadratically to the unique mode $w_{\\mathrm{MAP}}$. At each step, the Hessian takes the weighted Gram form $H = \\alpha I + \\Phi^\\top R \\Phi$, where $R_{nn} = y_n(1 - y_n)$ and $y_n = \\sigma(w^\\top \\phi_n)$. Notice the unregularized pathology: if $\\alpha = 0$ on linearly separable data, $\\|w_{\\mathrm{MAP}}\\| \\to \\infty$ and $y_n(1 - y_n) \\to 0$, making the data Hessian singular unless prior precision $\\alpha I$ anchors $H$ for $S_N = H^{-1}$.",
       formula: "H = -\\nabla\\nabla \\ln p(w \\mid t) = \\alpha I + \\sum_{n=1}^N y_n(1 - y_n)\\,\\phi_n \\phi_n^\\top",
       citations: ["bishop2006prml"]
     },

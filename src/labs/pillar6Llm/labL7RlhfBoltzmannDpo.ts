@@ -256,8 +256,8 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
       id: "intro-1",
       kicker: "Alignment Bottleneck",
       title: "Why Raw LLM Reward Maximization Fails",
-      body: "Imagine grading a student essay with an automated script that counts fancy words instead of checking logic. Push hard enough to maximize that shortcut score and essays turn into meaningless jargon, a classic failure known as **Goodhart's Law**: when a proxy measure becomes a hard optimization target, it stops measuring true quality. Large Language Model alignment faces this exact hazard because a learned **reward model** is only an imperfect proxy for human judgment, with blind spots that can even reward verbose `Fluff` or sycophancy.\n\nOn the left (or top) panel right now, light-gray `Ref` bars show the pretrained reference model's natural probabilities across four response styles (`Concise`, preferred winner $y_w$, dispreferred loser $y_l$, and verbose `Fluff`), while blue bars show the updated **Boltzmann policy** $\\pi^*$. With an extremely weak safety anchor (`beta = 0.05`), the blue bar spikes to `0.671` on $y_w$ and drains away lower-scoring options. On the right (or bottom) panel, the orange Goodhart curve shows true human utility rising at first, then bending downward as **Kullback-Leibler (KL) drift** (the statistical distance from `Ref`) grows too large. Next, we learn where those proxy reward scores come from.",
-      callout: "Unregularized optimization against an imperfect reward proxy spikes probability onto narrow exploits while true quality drops.",
+      body: "Imagine grading student essays with an automated script that only counts fancy words, driving writers to churn out meaningless jargon just to beat the metric. That failure is **Goodhart's Law**: when an imperfect proxy becomes a hard optimization target, it stops tracking true quality. In Large Language Model alignment, a learned **reward model** $r_{\\text{proxy}}(x, y)$ is only a fallible surrogate for human judgment, so true utility behaves like $U_{\\text{true}}(\\pi) = \\mathbb{E}_{\\pi}[r_{\\text{proxy}}] - \\alpha_{\\text{hack}}\\, D_{\\mathrm{KL}}(\\pi \\parallel \\pi_{\\mathrm{ref}})^{1.35}$ where proxy exploitation grows superlinearly with drift.\n\nOn the left panel right now, light-gray `Ref` bars show the pretrained reference policy's probabilities across four styles (`Concise`, preferred winner $y_w$, dispreferred loser $y_l$, and verbose `Fluff`), while blue bars show the updated **Boltzmann policy** $\\pi^*$. With a tiny anchor (`beta = 0.05`), blue $\\pi^*$ spikes to `0.671` on $y_w$, pushing the right-panel orange Goodhart curve downward as **Kullback-Leibler (KL) drift** (statistical distance from `Ref`) grows too large. Next, we learn how proxy reward scores are trained from human rankings.",
+      callout: "Unregularized optimization against an imperfect proxy reward is a modeling artifact that degrades true human utility.",
       presetPatch: { view: "boltzmann", beta: 0.05, marginRwMinusRl: 1.5, logPiRatioDelta: 1.0, hackAlpha: 0.45 }
     },
     {
@@ -272,7 +272,7 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
       id: "intro-3",
       kicker: "Closed-Form Boltzmann Solution",
       title: "The Optimal KL-Regularized Policy",
-      body: "Slide 2 gave every candidate reply a proxy reward score $r(x, y)$, yet Slide 1 proved that chasing high reward blindly breaks fluency and invites Goodhart exploits. **Reinforcement Learning from Human Feedback** (RLHF) solves this by maximizing expected reward minus a safety tether: $\\mathbb{E}_{y \\sim \\pi}[r(x, y)] - \\beta D_{\\mathrm{KL}}(\\pi \\parallel \\pi_{\\mathrm{ref}})$. Here $D_{\\mathrm{KL}}$ measures how far the new policy $\\pi$ drifts from the safe pretrained reference policy $\\pi_{\\mathrm{ref}}$, and the positive scalar $\\beta$ sets the strength of that leash.\n\nWhat makes this objective mathematically remarkable is that it has an exact closed-form solution called the **Boltzmann optimal policy**: $\\pi^*(y \\mid x) = \\frac{1}{Z(x)} \\pi_{\\mathrm{ref}}(y \\mid x) \\exp(r(x, y) / \\beta)$. Dividing rewards by $\\beta$ makes $\\beta$ behave like an inverse temperature: larger $\\beta$ pulls blue $\\pi^*$ gently back toward gray `Ref`, while tiny $\\beta$ exaggerates reward gaps into sharp spikes. Notice the normalizer $Z(x)$, called the **partition function**, which sums unnormalized weights over every conceivable token sequence $y$. Because $Z(x)$ is impossible to compute for full language models, RLHF normally needs heavy online RL such as PPO, unless we find a clever way to cancel $Z(x)$ out on the next slide.",
+      body: "Slide 2 gave every candidate reply a proxy reward score $r(x, y)$, yet Slide 1 proved that chasing high reward blindly invites Goodhart exploits. **Reinforcement Learning from Human Feedback** (RLHF) anchors optimization by maximizing expected reward minus a reference tether: $\\max_\\pi \\mathbb{E}_{y \\sim \\pi}[r(x, y)] - \\beta D_{\\mathrm{KL}}(\\pi \\parallel \\pi_{\\mathrm{ref}})$, where positive scalar $\\beta$ sets the tether strength against the pretrained reference policy $\\pi_{\\mathrm{ref}}$.\n\nThis objective admits an exact closed-form **Boltzmann optimal policy**: $\\pi^*(y \\mid x) = \\frac{1}{Z(x)} \\pi_{\\mathrm{ref}}(y \\mid x) \\exp(r(x, y) / \\beta)$. Here $\\beta$ acts like an inverse temperature (larger $\\beta$ pulls blue $\\pi^*$ gently back toward gray `Ref`, while tiny $\\beta$ exaggerates gaps into sharp spikes), and the **partition function** $Z(x) = \\sum_y \\pi_{\\mathrm{ref}}(y \\mid x)\\exp(r(x, y)/\\beta)$ normalizes probabilities across every possible sequence $y$. Because $Z(x)$ is intractable over language vocabularies, RLHF normally needs online RL such as PPO, unless we cancel $Z(x)$ out on the next slide.",
       callout: "KL regularization turns alignment into an exponential reweighting of the reference policy, governed by the leash strength beta.",
       presetPatch: { view: "boltzmann", beta: 0.25, marginRwMinusRl: 1.2, logPiRatioDelta: 1.0, hackAlpha: 0.28 }
     },
@@ -298,17 +298,17 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
     {
       id: "step-1",
       title: "Boltzmann Policy Reweighting",
-      body: "Before examining Goodhart collapse or DPO loss curves, let us test directly how the KL regularization leash reshapes the optimal Boltzmann policy $\\pi^*$. Look at the left (or top) panel right now: with a loose leash (`beta = 0.18`), exponential reweighting amplifies small proxy score differences so `Concise` captures `0.699` and winner $y_w$ captures `0.301`, starving loser $y_l$ and `Fluff` near zero while pushing KL drift to `0.389` nats.\n\nWhy does an overly loose leash endanger a real language model? Stripping away reference diversity makes generations brittle and repetitive. Use the KL penalty control (slider or bottom drag handle) to tighten the reference anchor until blue $\\pi^*$ stays closely tethered to light-gray `Ref` and reference drift drops below `0.27` nats.",
-      tryPrompt: "Tighten the KL reference leash so the blue Boltzmann policy pulls back toward light-gray Ref and reference drift drops below 0.27 nats.",
+      body: "Look at the left panel in `Boltzmann Policy` view right now: at `beta = 0.18`, exponential reweighting amplifies small reward differences so `Concise` captures `0.699` and winner $y_w$ captures `0.301`, draining loser $y_l$ and `Fluff` near zero while pushing reference KL drift to `0.389` nats.\n\nA student sees $-\\beta D_{\\mathrm{KL}}$ in the RLHF objective and guesses that shrinking $\\beta$ closer to zero will make the KL divergence smaller too. Falsify that guess on the live bar chart by finding a regularization regime that pulls blue $\\pi^*$ closely back toward light-gray `Ref` and reduces KL drift below `0.27` nats.",
+      tryPrompt: "Falsify the 'smaller beta shrinks KL drift' guess in Boltzmann Policy view by finding a regime where blue pi* stays tethered to Ref with KL drift below `0.27` nats.",
       presetPatch: { view: "boltzmann", beta: 0.18, marginRwMinusRl: 1.2, logPiRatioDelta: 1.0, hackAlpha: 0.28 },
       visibleControls: ["beta", "marginRwMinusRl"],
       visibleLayers: ["boltzmann"],
       focusHandles: ["sim-handle"],
-      takeaway: "Strengthening the KL penalty beta softens Boltzmann reweighting and keeps the aligned policy safely anchored to the reference model.",
-      whyExplanation: "You just demonstrated how KL regularization acts as an inverse temperature inside the closed-form Boltzmann policy. Because each completion's reward enters as r(x, y) divided by beta, strengthening beta compresses exponent gaps across all four styles. Blue pi* relaxes back toward the gray reference bars, preserving fluent diversity and cutting KL drift below 0.27 nats.",
+      takeaway: "Strengthening the KL penalty beta acts as a higher Boltzmann temperature, softening probability spikes and anchoring pi* to Ref.",
+      whyExplanation: "You just refuted the sign confusion around beta. Because beta weights the penalty against diverging from Ref, it enters the closed-form Boltzmann policy in the denominator of the reward exponent exp(r(x,y) / beta). Increasing beta compresses exponent differences across all four response styles, pulling blue pi* back toward gray Ref and dropping KL drift below 0.27 nats. The honest tradeoff is that making beta too large suppresses legitimate alignment gains alongside drift.",
       goal: {
-        prompt: "Strengthen KL anchoring in Boltzmann Policy view until reference drift falls below 0.27 nats and blue pi* stays closely tethered to Ref.",
-        hint: "Raise the KL Penalty beta control (or drag the bottom handle rightward) so reward differences shrink inside exp(r / beta).",
+        prompt: "Reach a tightly anchored regime in Boltzmann Policy view where KL drift drops below `0.27` nats.",
+        hint: "In $\\pi^*(y \\mid x) \\propto \\pi_{\\mathrm{ref}}(y \\mid x) \\exp(r(x, y) / \\beta)$, how does the ratio $r(x, y) / \\beta$ respond when $\\beta$ moves up versus down?",
         check: (sim: LabL7Sim) => sim.beta >= 0.50,
         progressText: (sim: LabL7Sim) => {
           const res = computeRlhfBoltzmannAndDpo({
@@ -325,7 +325,7 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
           id: "bridge-1",
           kicker: "Inverse Temperature",
           title: "Understanding Boltzmann Reweighting",
-          body: "Slide 3 introduced the closed-form optimal policy $\\pi^*(y \\mid x) \\propto \\pi_{\\mathrm{ref}}(y \\mid x) \\exp(r(x, y) / \\beta)$. Notice where the KL penalty $\\beta$ sits: it divides every reward inside the exponential, acting just like temperature in statistical physics and softmax gating. When $\\beta$ is large, reward differences shrink toward zero so $\\exp(r / \\beta) \\approx 1$ and blue $\\pi^*$ stays close to light-gray `Ref`.\n\nWhen $\\beta$ shrinks small, even tiny score leads blow up exponentially into winner-take-all probability spikes that erase alternative valid responses. Alignment engineers tune $\\beta$ carefully so the model improves helpfulness without losing base-model fluency or risking collapse onto proxy artifacts. Next, experience that leash directly on the live bar chart.",
+          body: "Slide 3 derived the closed-form optimal policy $\\pi^*(y \\mid x) \\propto \\pi_{\\mathrm{ref}}(y \\mid x) \\exp(r(x, y) / \\beta)$. Notice where the KL penalty $\\beta$ sits: it divides every reward inside the exponential, behaving just like temperature in statistical physics and softmax gating. When $\\beta$ grows large, reward differences shrink toward zero so $\\exp(r / \\beta) \\approx 1$ and blue $\\pi^*$ stays close to light-gray `Ref`.\n\nWhen $\\beta$ shrinks small, minor proxy leads blow up exponentially into winner-take-all probability spikes that erase valid diversity. Alignment engineers tune $\\beta$ carefully so the model improves helpfulness without losing base fluency. Next, test how $\\beta$ actually governs KL drift.",
           callout: "Dividing rewards by beta controls how aggressively probability mass concentrates onto top-scoring replies."
         }
       ],
@@ -335,32 +335,32 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
         citations: ["ouyang2022instructgpt"]
       },
       microCheck: {
-        question: "An RLHF team doubles the KL penalty $\\beta$ from `0.15` to `0.30` while keeping the reward model fixed. How does the closed-form Boltzmann optimal policy $\\pi^*(y \\mid x)$ change?",
+        question: "Suppose two responses have identical reference probability $\\pi_{\\mathrm{ref}}(y_1 \\mid x) = \\pi_{\\mathrm{ref}}(y_2 \\mid x)$ and reward gap $r(x, y_1) - r(x, y_2) = 1.0$. If an RLHF team doubles $\\beta$ from `0.25` to `0.50`, how does the optimal Boltzmann probability ratio $\\pi^*(y_1 \\mid x) / \\pi^*(y_2 \\mid x)$ change?",
         options: [
-          "Reward exponents $r(x, y)/\\beta$ shrink by half, softening probability spikes and pulling $\\pi^*$ closer to $\\pi_{\\mathrm{ref}}$ with lower KL divergence.",
-          "The model's parameter count doubles to store twice as many policy probabilities.",
-          "The partition function $Z(x)$ drops to zero so probabilities no longer sum to one.",
-          "Probability mass concentrates even more sharply onto the single highest-reward completion."
+          "It drops linearly by half, from `4.0` to `2.0`.",
+          "It squares from $e^2 \\approx 7.39$ up to $e^4 \\approx 54.6$ because stronger KL regularization amplifies high-reward responses.",
+          "It drops exponentially from $e^4 \\approx 54.6$ down to $e^2 \\approx 7.39$, pulling $\\pi^*$ substantially closer to $\\pi_{\\mathrm{ref}}$.",
+          "It stays unchanged because doubling $\\beta$ cancels inside the partition function $Z(x)$."
         ],
-        correctIndex: 0,
-        hint: "Trace what happens to $\\exp(r(x,y)/\\beta)$ as the denominator $\\beta$ grows larger.",
-        explanation: "Because $\\beta$ sits in the denominator of the exponent, raising $\\beta$ reduces contrast between rewards and tethers $\\pi^*$ more tightly to the reference distribution $\\pi_{\\mathrm{ref}}$."
+        correctIndex: 2,
+        hint: "Write the ratio $\\pi^*(y_1 \\mid x) / \\pi^*(y_2 \\mid x) = \\exp((r_1 - r_2)/\\beta)$ and evaluate it at $\\beta = 0.25$ versus $\\beta = 0.50$?",
+        explanation: "Because $Z(x)$ cancels in the ratio, $\\pi^*(y_1)/\\pi^*(y_2) = \\exp(1.0 / \\beta)$. Doubling $\\beta$ from `0.25` to `0.50` halves the exponent from `4` to `2`, taking the square root of the odds ratio from `54.6` down to `7.39`."
       }
     },
     {
       id: "step-2",
       title: "Goodhart Reward Pareto Frontier",
-      body: "In Step 1 you saw how a strong leash pulls $\\pi^*$ safely back toward `Ref`. Now examine the right (or bottom) panel showing the orange **Goodhart Pareto curve**, which traces true human utility against KL drift as $\\beta$ varies. Right now at a tiny leash (`beta = 0.06`), `Concise` spikes to `0.876` and KL drift stretches out to `0.577` nats: proxy reward climbs to `1.19`, yet true human utility falls to `1.05` on the downward right tail of the curve.\n\nWhy does pushing harder on the proxy make real outcomes worse? Because reward model errors grow superlinearly as the policy leaves the reference distribution. Adjust the KL penalty (or drag the bottom handle) to escape the overoptimization tail and place the active marker right near the crest of the orange true-utility curve (`opt = 0.27`).",
-      tryPrompt: "Escape the Goodhart overoptimization tail and position the policy near the crest of the orange true-utility Pareto curve.",
+      body: "In Step 1 you saw how anchoring pulls $\\pi^*$ safely back toward `Ref`. Now inspect the right panel showing the orange **Goodhart Pareto curve**, which traces true human utility against KL drift as $\\beta$ varies. Right now at `beta = 0.06`, `Concise` spikes to `0.876` and KL drift stretches to `0.577` nats: proxy reward looks strong at `1.19`, yet true human utility falls to `1.05` on the downward right tail.\n\nAn engineer monitors only the logged reward-model score (`1.19`) and argues that pushing KL drift even further right will keep raising true human helpfulness. Falsify that monotonic-proxy assumption on screen by moving the active marker out of the overoptimization tail onto the interior crest of the orange true-utility curve (`opt = 0.27`).",
+      tryPrompt: "Falsify the monotonic-proxy claim in Boltzmann Policy view by positioning the policy onto the optimal peak region of the orange true-utility Pareto curve.",
       presetPatch: { view: "boltzmann", beta: 0.06, marginRwMinusRl: 1.2, logPiRatioDelta: 1.0, hackAlpha: 0.28 },
       visibleControls: ["beta", "hackAlpha"],
       visibleLayers: ["boltzmann"],
       focusHandles: ["sim-handle"],
-      takeaway: "True alignment utility peaks at moderate KL regularization before Goodhart proxy exploitation pulls performance down.",
-      whyExplanation: "You just navigated the classic Goodhart Pareto frontier of RLHF alignment. A learned reward model approximates human preferences well near the reference distribution but accumulates blind spots out of distribution. Moving beta off its overoptimized floor reduces KL drift just enough to shed proxy-hacking error while preserving genuine reward gains near the peak of the orange curve.",
+      takeaway: "True alignment utility peaks at an interior KL drift where genuine helpfulness outpaces superlinear proxy hacking.",
+      whyExplanation: "You just disproved the monotonic-proxy assumption on the Goodhart Pareto frontier. Because a learned reward model only approximates human preferences near the reference distribution, pushing KL drift too far right amplifies proxy blind spots (superlinear penalty alpha_hack KL^1.35) faster than true helpfulness grows. Moving into the interior beta band [0.20, 0.45] sheds out-of-distribution reward hacking while preserving real gains near the curve's peak. The honest tradeoff is that retreating too far left leaves real helpfulness on the table.",
       goal: {
         prompt: "Move the policy out of the Goodhart overoptimization tail onto the optimal peak region of the orange true-utility curve.",
-        hint: "Raise the KL Penalty beta moderately from its tiny starting value until the blue marker climbs onto the crest of the orange utility curve without retreating too far left.",
+        hint: "On the concave orange curve $U_{\\text{true}} = \\mathbb{E}[r_{\\text{proxy}}] - \\alpha_{\\text{hack}} D_{\\mathrm{KL}}^{1.35}$, what balance of KL drift sits neither in the under-optimized left tail nor in the overoptimized right tail?",
         check: (sim: LabL7Sim) => sim.beta >= 0.20 && sim.beta <= 0.45,
         progressText: (sim: LabL7Sim) => {
           const res = computeRlhfBoltzmannAndDpo({
@@ -377,7 +377,7 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
           id: "bridge-2",
           kicker: "Goodhart's Law",
           title: "Goodhart's Law in RLHF",
-          body: "Step 1 showed how $\\beta$ pulls probabilities between sharp reward spikes and safe reference fluency. Now ask a deeper question: if the proxy reward model is imperfect, what happens when we let optimization run far away from `Ref`? **Goodhart's Law** warns that optimizing intensely against an approximate score exploits its blind spots, such as overly long answers, polite filler, or confident hallucinations.\n\nIn the right panel, our simulation models true human utility as proxy reward minus a superlinear hacking penalty $\\alpha_{\\text{hack}} \\cdot D_{\\mathrm{KL}}^{1.35}$ that grows faster than genuine gains once drift gets large. That creates a hump-shaped Pareto frontier: zero optimization leaves value on the table, while excessive drift sends true utility plunging even as proxy scores keep rising. Next, find the peak of that frontier.",
+          body: "Step 1 showed how $\\beta$ tunes the balance between sharp reward concentration and safe reference fluency. Now ask what happens when optimization drifts far from `Ref` under an imperfect reward network: **Goodhart's Law** warns that optimizing aggressively against an approximate score exploits its blind spots, such as verbose filler or sycophancy.\n\nIn the right panel, true human utility is modeled as proxy reward minus a superlinear hacking penalty $\\alpha_{\\text{hack}} \\cdot D_{\\mathrm{KL}}^{1.35}$, creating a hump-shaped Pareto frontier where both zero drift and excessive drift underperform. Next, test whether chasing the highest proxy score really maximizes human utility.",
           callout: "True human utility peaks at moderate KL drift, where genuine quality gains outpace proxy reward hacking."
         }
       ],
@@ -387,32 +387,32 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
         citations: ["ouyang2022instructgpt"]
       },
       microCheck: {
-        question: "During an RLHF training run with very small $\\beta$, logged reward-model scores climb steadily every hundred steps, yet blind human evaluators rate the model worse and worse. What explains this divergence?",
+        question: "Connecting [Lab M.1](#lab=bayes-decision-kl-divergence) to RLHF, why does penalizing **reverse KL** $D_{\\mathrm{KL}}(\\pi \\parallel \\pi_{\\mathrm{ref}})$ keep generations grammatical even when $\\beta$ is small, yet still permit severe diversity collapse onto one reward-hacking style?",
         options: [
-          "Insufficient KL anchoring allows the policy to drift out of distribution and exploit proxy reward blind spots (Goodhart overoptimization).",
-          "Smaller $\\beta$ automatically shrinks the transformer's attention context window.",
-          "Reducing $\\beta$ forces token probabilities toward a flat uniform distribution over the vocabulary.",
-          "Low $\\beta$ causes gradient descent to freeze reference model weights in reverse."
+          "Reverse KL averages $\\ln(\\pi/\\pi_{\\mathrm{ref}})$ under $\\pi$, heavily penalizing mass where $\\pi_{\\mathrm{ref}} \\approx 0$ (protecting grammar) while allowing $\\pi$ to collapse onto a single high-proxy mode (mode-seeking).",
+          "Reverse KL averages under $\\pi_{\\mathrm{ref}}$, forcing $\\pi$ to cover all four styles uniformly regardless of $\\beta$.",
+          "Reverse KL equals zero whenever the policy puts `100%` probability on the highest-reward completion.",
+          "Reverse KL ignores $\\pi_{\\mathrm{ref}}$ completely once proxy reward exceeds `1.0`."
         ],
         correctIndex: 0,
-        hint: "Distinguish between the imperfect neural proxy score $r_\\phi(x,y)$ and true human preference quality.",
-        explanation: "Because learned reward models are imperfect proxies, weak KL regularization lets the policy discover high-scoring exploits (like verbose fluff) that fail actual human judgment."
+        hint: "In $D_{\\mathrm{KL}}(\\pi \\parallel \\pi_{\\mathrm{ref}}) = \\sum_y \\pi(y)\\ln(\\pi(y)/\\pi_{\\mathrm{ref}}(y))$, what penalty occurs when $\\pi(y) = 0$ on a valid reference mode versus when $\\pi(y) > 0$ on an ungrammatical sequence where $\\pi_{\\mathrm{ref}}(y) \\approx 0$?",
+        explanation: "Reverse KL is mode-seeking: placing probability where $\\pi_{\\mathrm{ref}} \\approx 0$ incurs a massive penalty (preserving fluency), whereas dropping other valid modes (`pi(y) = 0`) contributes `0 ln 0 = 0`, allowing collapse onto a single exploitable style at low $\\beta$."
       }
     },
     {
       id: "step-3",
       title: "Direct Preference Optimization (DPO)",
-      body: "Now examine the `DPO & Bradley-Terry` view to see how Direct Preference Optimization aligns a policy without training any separate reward network. On the left panel, the solid blue curve plots the logistic loss `L_DPO` and the dashed orange curve tracks the adaptive gradient weight $\\beta(1 - \\sigma(\\beta\\Delta))$ across the policy-to-reference log-ratio margin $\\Delta$, while the right semicircle shows the Bradley-Terry win probability (`76.9%`).\n\nRight now at a negative margin (`-1.5`), the policy mistakenly favors the loser over the winner relative to `Ref`, so loss sits high (`0.898`) and the dashed orange gradient weight pushes hard (`0.148`) to correct the ranking error. Adjust the log-ratio margin (slider or drag handle) into a well-separated positive regime where the preferred winner clearly dominates and gradient pressure relaxes.",
-      tryPrompt: "Shift the policy from a misranked negative preference margin into a well-separated positive regime in DPO & Bradley-Terry view so loss drops and gradient pressure relaxes.",
+      body: "Now examine `DPO & Bradley-Terry` view, where Direct Preference Optimization aligns a policy without training any separate reward network. On the left panel, the solid blue curve plots logistic loss `L_DPO` and the dashed orange curve plots gradient weight $\\beta(1 - \\sigma(\\beta \\Delta))$ across log-ratio margin $\\Delta$; the right semicircle shows Bradley-Terry win probability (`76.9%`). Currently at a negative margin (`-1.5`), loss sits high (`0.898`) and the gradient weight pushes hard (`0.148`).\n\nA student claims that DPO's update strength stays constant across all margins $\\Delta$, applying the same push to already-solved pairs as to misranked ones. Test that claim on screen by finding a well-separated positive preference regime and watching how `L_DPO` and the dashed orange gradient weight respond.",
+      tryPrompt: "Test the constant-gradient claim in DPO & Bradley-Terry view by reaching a well-separated positive margin regime where loss drops and gradient pressure relaxes.",
       presetPatch: { view: "dpo", beta: 0.25, marginRwMinusRl: 1.2, logPiRatioDelta: -1.5, hackAlpha: 0.28 },
       visibleControls: ["view", "beta", "logPiRatioDelta"],
       visibleLayers: ["dpo"],
       focusHandles: ["sim-handle"],
-      takeaway: "DPO trains directly on preference pairs using policy-to-reference log-probability ratios, weighting misranked pairs heavily and relaxing once separated.",
-      whyExplanation: "You just experienced DPO's self-regulating gradient geometry. Because inverting the Boltzmann equation cancels Z(x) identically inside Bradley-Terry, DPO reduces alignment to binary cross-entropy over the log-ratio margin Delta. Moving from a negative misranked margin to a positive well-separated margin drops L_DPO from 0.898 down toward 0.52 and automatically damps the dashed orange gradient weight beta(1 - sigma(beta Delta)), preventing over-pushing already-correct pairs.",
+      takeaway: "DPO's logistic gradient weight pushes hard on misranked negative margins and automatically tapers once winners separate from losers.",
+      whyExplanation: "You just disproved the constant-gradient claim and observed DPO's self-regulating geometry. Because inverting the Boltzmann policy cancels Z(x) identically inside Bradley-Terry, DPO reduces alignment to binary cross-entropy over the log-ratio margin Delta, with exact gradient weight beta(1 - sigma(beta Delta)). Moving into the positive separated regime drops L_DPO from 0.898 toward 0.52 and damps the dashed orange weight so already-solved pairs stop getting over-pushed. The honest tradeoff is that vanilla offline DPO can still suffer distribution shift when static preference pairs diverge from live model rollouts.",
       goal: {
-        prompt: "Move the policy in DPO & Bradley-Terry view from a misranked negative margin into a well-separated positive regime with relaxed DPO gradient weight.",
-        hint: "Slide Log Pi Ratio Delta (or drag the handle right) well into positive territory until the orange marker slides down the blue DPO loss curve.",
+        prompt: "Reach a well-separated positive margin regime in DPO & Bradley-Terry view where DPO loss drops and gradient weight relaxes.",
+        hint: "In $\\beta(1 - \\sigma(\\beta \\Delta))$, how does $1 - \\sigma(\\beta \\Delta)$ behave when the policy-to-reference log-ratio margin $\\Delta$ is negative versus strongly positive?",
         check: (sim: LabL7Sim) => sim.view === "dpo" && sim.logPiRatioDelta >= 1.5,
         progressText: (sim: LabL7Sim) => {
           const res = computeRlhfBoltzmannAndDpo({
@@ -429,8 +429,8 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
           id: "bridge-3",
           kicker: "DPO Cancellation",
           title: "Eliminating the Reward Model",
-          body: "Steps 1 and 2 showed how KL-regularized RLHF balances proxy reward against drift, yet running PPO in production requires holding four large networks in GPU memory (actor, frozen reference, reward model, and value critic) while sampling unstable online rollouts. **Direct Preference Optimization** bypasses both the reward model and online rollouts with exact algebra.\n\nStart from the Boltzmann solution $r(x, y) = \\beta \\ln(\\pi / \\pi_{\\mathrm{ref}}) + \\beta \\ln Z(x)$ and subtract loser from winner inside Bradley-Terry. Because $\\beta \\ln Z(x)$ depends only on prompt $x$, it cancels cleanly, leaving a pure supervised logistic loss over the log-probability ratio margin $\\Delta$. Notice the honest tradeoff: DPO cuts memory and stabilizes training, yet because it trains on fixed offline pairs, it can struggle if those pairs drift far from what the updated policy actually generates. Next, explore the DPO loss and gradient weight curves.",
-          callout: "DPO pushes hard on misranked negative margins and automatically tapers gradient weight once winners separate from losers."
+          body: "Steps 1 and 2 showed how KL-regularized RLHF balances proxy reward against drift, yet online PPO requires holding four large networks in GPU memory (actor, frozen reference, reward model, and value critic) while sampling unstable rollouts. **Direct Preference Optimization** removes both the reward model and online rollouts with exact algebra.\n\nInverting the Boltzmann optimum gives $r(x, y) = \\beta \\ln(\\pi / \\pi_{\\mathrm{ref}}) + \\beta \\ln Z(x)$. Subtracting loser from winner inside Bradley-Terry cancels $\\beta \\ln Z(x)$ identically, leaving a supervised logistic loss over the log-ratio margin $\\Delta$. Notice the honest tradeoff: DPO halves cluster memory and stabilizes updates, yet offline preference pairs can drift off-policy as the model changes. Next, test DPO's gradient curve directly.",
+          callout: "DPO cancels Z(x) identically and replaces online PPO with a weighted logistic loss over policy log-ratios."
         }
       ],
       formalization: {
@@ -439,16 +439,16 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
         citations: ["rafailov2023dpo"]
       },
       microCheck: {
-        question: "Why does the intractable partition function $Z(x)$ disappear cleanly during the derivation of Direct Preference Optimization (DPO)?",
+        question: "Suppose you add an arbitrary prompt-dependent offset $f(x) = +10$ to a reward function: $\\tilde{r}(x, y) = r(x, y) + f(x)$ for every completion $y$. How do the Bradley-Terry win probabilities and the closed-form Boltzmann optimal policy $\\pi^*(y \\mid x)$ change?",
         options: [
-          "Because inverting the Boltzmann policy puts $+\\beta \\ln Z(x)$ into both $r(x, y_w)$ and $r(x, y_l)$, so subtracting them inside Bradley-Terry cancels it identically.",
-          "Because DPO approximates $Z(x)$ with a running average over the previous ten training batches.",
-          "Because DPO assumes every candidate completion has identical probability under $\\pi_{\\mathrm{ref}}$.",
-          "Because DPO runs Markov Chain Monte Carlo sampling across the full vocabulary on every step."
+          "Bradley-Terry probabilities stay identical, but $\\pi^*(y \\mid x)$ collapses onto the highest-reward response.",
+          "Both Bradley-Terry win probabilities and $\\pi^*(y \\mid x)$ shift upward by a factor of $e^{10/\\beta}$.",
+          "The KL divergence $D_{\\mathrm{KL}}(\\pi^* \\parallel \\pi_{\\mathrm{ref}})$ increases by exactly `10` nats.",
+          "Both stay strictly identical, because $f(x)$ cancels in $r_w - r_l$ and factors out into $Z(x)$, which is the exact invariance that lets DPO drop $\\beta \\ln Z(x)$."
         ],
-        correctIndex: 0,
-        hint: "Check whether $Z(x)$ depends on the specific completion $y$ or only on the shared prompt $x$.",
-        explanation: "Since $Z(x)$ depends solely on prompt $x$, it contributes the exact same additive term $+\\beta \\ln Z(x)$ to both winner and loser rewards, cancelling out identically when taking $r(x, y_w) - r(x, y_l)$."
+        correctIndex: 3,
+        hint: "Factor $e^{f(x)/\\beta}$ out of both the numerator $\\pi_{\\mathrm{ref}} e^{(r+f)/\\beta}$ and the denominator $Z(x) = \\sum_y \\pi_{\\mathrm{ref}} e^{(r+f)/\\beta}$?",
+        explanation: "Adding any prompt-only function $f(x)$ cancels in Bradley-Terry differences $\\tilde{r}_w - \\tilde{r}_l$ and multiplies both numerator and partition function $Z(x)$ by $e^{f(x)/\\beta}$, leaving $\\pi^*$ invariant. DPO exploits this exact reward equivalence class to drop $+\\beta \\ln Z(x)$ cleanly."
       }
     }
   ],
@@ -456,73 +456,73 @@ export const labL7RlhfBoltzmannDpo: LabDefinition<LabL7Sim> = {
   masteryQuiz: [
     {
       id: "quiz-1",
-      title: "Role of the KL Regularization Tether",
-      question: "In KL-regularized RLHF, what happens mathematically and practically when we include the penalty $-\\beta D_{\\mathrm{KL}}(\\pi \\parallel \\pi_{\\mathrm{ref}})$ in the objective?",
+      title: "Thermodynamic Limits of Beta in RLHF",
+      question: "In the KL-regularized RLHF objective $\\max_\\pi \\mathbb{E}_\\pi[r(x,y)] - \\beta D_{\\mathrm{KL}}(\\pi \\parallel \\pi_{\\mathrm{ref}})$, what are the two limiting optimal policies $\\pi^*$ as $\\beta \\to \\infty$ versus $\\beta \\to 0^+$?",
       options: [
-        "It speeds up pretraining token throughput by removing softmax layers from the transformer.",
-        "It tethers the aligned policy near the fluent reference model, preventing degenerate collapse and curbing proxy reward hacking.",
-        "It doubles the number of trainable weights inside the neural reward model.",
-        "It guarantees that human annotators agree on 100% of pairwise preference rankings."
+        "As $\\beta \\to \\infty$, $\\pi^*$ freezes onto the greedy argmax $\\arg\\max_y r(x,y)$; as $\\beta \\to 0^+$, $\\pi^* \\to \\pi_{\\mathrm{ref}}$.",
+        "As $\\beta \\to \\infty$, $\\pi^* \\to \\pi_{\\mathrm{ref}}$ (zero drift); as $\\beta \\to 0^+$, $\\pi^*$ collapses onto a point mass at $\\arg\\max_y r(x,y)$ with KL drift $-\\ln \\pi_{\\mathrm{ref}}(y_{\\max} \\mid x)$.",
+        "In both limits, $\\pi^*$ converges to a flat uniform distribution over all completions.",
+        "As $\\beta \\to 0^+$, $D_{\\mathrm{KL}}(\\pi^* \\parallel \\pi_{\\mathrm{ref}})$ shrinks to zero because the penalty term disappears."
       ],
       correctIndex: 1,
-      hint: "Think about what keeps the policy from exploiting blind spots far outside the pretrained model's distribution.",
-      explanation: "The KL term penalizes statistical drift away from $\\pi_{\\mathrm{ref}}$, acting as a soft trust region that preserves language fluency and limits Goodhart exploitation of reward-model errors."
+      hint: "Evaluate $\\pi^*(y \\mid x) \\propto \\pi_{\\mathrm{ref}}(y \\mid x) \\exp(r(x,y)/\\beta)$ as the exponent $r/\\beta$ approaches `0` versus $\\pm\\infty$?",
+      explanation: "At $\\beta \\to \\infty$, $r/\\beta \\to 0$ so $\\exp(0) = 1$ and $\\pi^* \\to \\pi_{\\mathrm{ref}}$. At $\\beta \\to 0^+$, the single highest-reward completion dominates exponentially, collapsing $\\pi^*$ onto a Dirac delta at $y_{\\max}$ with KL drift $-\\ln \\pi_{\\mathrm{ref}}(y_{\\max} \\mid x)$."
     },
     {
       id: "quiz-2",
-      title: "How DPO Removes the Reward Model",
-      question: "How does Direct Preference Optimization (DPO) train an aligned language model using only preference pairs $(x, y_w, y_l)$ without fitting a separate reward network?",
+      title: "Comparing PPO-RLHF vs Offline DPO Tradeoffs",
+      question: "A team replaces 4-model online PPO-RLHF with offline DPO on a fixed dataset of human preference pairs. GPU memory drops roughly in half and training stabilizes, yet after several epochs the aligned model degrades on prompts slightly outside the dataset. Why?",
       options: [
-        "By replacing all transformer self-attention layers with linear state-space recurrences.",
-        "By training only on winning completions with standard next-token prediction and discarding all losers.",
-        "By reparameterizing implicit reward as $\\beta \\ln(\\pi_\\theta / \\pi_{\\mathrm{ref}}) + \\beta \\ln Z(x)$ and substituting it into Bradley-Terry so $Z(x)$ cancels.",
-        "By freezing the policy network and optimizing only the tokenizer vocabulary."
+        "Offline DPO cannot cancel the partition function $Z(x)$ after epoch 1.",
+        "DPO removes $\\pi_{\\mathrm{ref}}$ from the loss, allowing unbounded KL drift from the start.",
+        "Because vanilla DPO trains solely on fixed offline pairs rather than sampling fresh rollouts from the evolving policy, distribution shift grows unless refreshed via online or iterative DPO.",
+        "DPO optimizes forward KL instead of reverse KL, causing mode collapse."
       ],
       correctIndex: 2,
-      hint: "Recall the two-step algebra linking the closed-form Boltzmann solution to the Bradley-Terry likelihood.",
-      explanation: "Solving the Boltzmann optimum for $r(x,y)$ and inserting $r(x,y_w) - r(x,y_l)$ into Bradley-Terry cancels $Z(x)$ identically, turning RLHF into a direct binary logistic loss on policy log-ratios."
+      hint: "What key capability does online PPO have when generating training completions that static offline DPO lacks as $\\pi_\\theta$ updates?",
+      explanation: "DPO eliminates the reward model and value critic (cutting memory roughly in half), yet training solely on static offline pairs means $\\pi_\\theta$ never receives feedback on its own new off-policy generations unless pairs are periodically regenerated."
     },
     {
       id: "quiz-3",
-      title: "Goodhart Overoptimization Signature",
-      question: "On the Goodhart Pareto plot, an alignment run lowers $\\beta$ from `0.30` down to `0.05`. Proxy reward rises from `1.10` to `1.20`, yet true human utility falls. Why?",
+      title: "Diagnosing Goodhart Overoptimization vs Under-Training",
+      question: "On the Goodhart Pareto frontier, Run A uses $\\beta = 0.05$ (`KL = 0.60`, proxy reward `1.20`, true utility `1.04`) while Run B uses $\\beta = 0.30$ (`KL = 0.27`, proxy reward `1.14`, true utility `1.09`). A colleague insists Run A is strictly superior because its reward-model score is higher. What is the flaw in their reasoning?",
       options: [
-        "Excessive KL drift pushes generations out of distribution where proxy reward blind spots grow faster than genuine helpfulness.",
-        "Lowering $\\beta$ forces the policy to assign equal probability `0.25` to all four response styles.",
-        "The Bradley-Terry sigmoid turns negative whenever $\\beta$ drops below `0.10`.",
-        "DPO gradient weights drop to exactly zero for misranked preference pairs."
+        "Because the reward model is an imperfect proxy, Run A's extra `+0.06` proxy gain comes from out-of-distribution exploitation whose superlinear hacking error exceeds the true gain, leaving Run A worse on real human utility.",
+        "Run A is worse only because `KL = 0.60` exceeds the `1.0` nat upper bound of KL divergence.",
+        "Run B has higher true utility solely because $\\beta = 0.30$ increases the reward model's parameter count.",
+        "Proxy reward and true utility are always negatively correlated at every value of $\\beta > 0$."
       ],
       correctIndex: 0,
-      hint: "Compare how proxy reward and true human utility diverge as KL drift moves past the peak of the orange curve.",
-      explanation: "Learned reward models are imperfect approximations. When $\\beta$ is too small, aggressive optimization exploits proxy artifacts (like verbose fluff), raising proxy score while degrading real quality."
+      hint: "Compare how genuine helpfulness and proxy-hacking error each grow as KL drift moves past the peak of the concave Goodhart curve?",
+      explanation: "Near `Ref`, proxy and true utility rise together, so moderate KL drift (`Run B`) beats both `Ref` and `Run A`. Pushing to tiny $\\beta = 0.05$ drives generations into proxy blind spots where hacking error grows faster than true helpfulness."
     },
     {
       id: "quiz-4",
-      title: "Bradley-Terry Preference Likelihood",
-      question: "Under the Bradley-Terry model, suppose completion $y_w$ scores `r = 2.0` and completion $y_l$ scores `r = 0.8` for prompt $x$. What quantity enters the logistic sigmoid $\\sigma(\\cdot)$ to compute $p(y_w \\succ y_l \\mid x)$?",
+      title: "Bradley-Terry Odds Under Reward Shifts",
+      question: "Under the Bradley-Terry model, completion $y_w$ scores `r = 2.0` and completion $y_l$ scores `r = 0.8` for prompt $x$ (`sigma(1.2) = 76.9%`). If a different reward model assigns `r = 5.0` to $y_w$ and `r = 3.8` to $y_l$, how does $p(y_w \\succ y_l \\mid x)$ change?",
       options: [
-        "The sum of both reward scores (`2.8`), divided by vocabulary size.",
-        "The ratio of the two scores (`2.0 / 0.8`), multiplied by the learning rate.",
-        "The cosine similarity between the two output token sequences.",
-        "The reward difference $r(x, y_w) - r(x, y_l) = 1.2$, yielding $\\sigma(1.2) \\approx 76.9\\%$."
+        "It increases sharply because `5.0` is `2.5x` larger than `2.0`.",
+        "It decreases because the ratio `5.0 / 3.8 = 1.32` is smaller than `2.0 / 0.8 = 2.50`.",
+        "It becomes undefined because Bradley-Terry requires rewards to lie in `[0, 1]`.",
+        "It stays strictly identical at `76.9%`, because Bradley-Terry depends only on the additive difference $r_w - r_l = 1.2$."
       ],
       correctIndex: 3,
-      hint: "Pairwise preference probability depends strictly on the margin between winner and loser rewards.",
-      explanation: "Bradley-Terry models pairwise win odds via $p(y_w \\succ y_l \\mid x) = \\sigma(r(x, y_w) - r(x, y_l))$, which is invariant to adding any prompt-dependent constant to both rewards."
+      hint: "Does the logistic sigmoid in $p(y_w \\succ y_l \\mid x) = \\sigma(r(x, y_w) - r(x, y_l))$ take the ratio $r_w / r_l$ or the difference $r_w - r_l$?",
+      explanation: "Bradley-Terry computes $\\sigma(r_w - r_l)$. Shifting both rewards by `+3.0` preserves the exact difference $5.0 - 3.8 = 2.0 - 0.8 = 1.2$, giving the identical win probability $\\sigma(1.2) \\approx 76.9\\%$."
     },
     {
       id: "quiz-5",
-      title: "Adaptive Gradient Weighting in DPO",
-      question: "Look at the dashed orange DPO gradient weight $\\beta(1 - \\sigma(\\beta \\Delta))$ as the policy's log-ratio margin $\\Delta$ moves from `-2.0` (misranked) to `+2.5` (well separated). How does the update strength behave?",
+      title: "Why Naive Unweighted Contrastive Updates Fail vs DPO",
+      question: "Suppose someone removes the sigmoid weight $(1 - \\sigma(\\beta \\Delta))$ from the DPO gradient, updating with constant weight $\\beta [\\nabla_\\theta \\ln \\pi_\\theta(y_w) - \\nabla_\\theta \\ln \\pi_\\theta(y_l)]$ on every pair. Why does DPO's adaptive weight prevent model collapse while the unweighted update degrades fluency?",
       options: [
-        "It pushes hardest when the pair is already well separated (`+2.5`) and ignores misranked pairs (`-2.0`).",
-        "It applies larger gradient weight to misranked negative margins (`-2.0`) and tapers smoothly downward once the policy already favors $y_w$ over $y_l$.",
-        "It remains strictly constant at `1.0` across all values of $\\Delta$ and $\\beta$.",
-        "It reverses sign at $\\Delta = 0$, encouraging the policy to prefer the loser $y_l$."
+        "The unweighted gradient produces zero updates on misranked negative margins (`Delta < 0`).",
+        "Without $(1 - \\sigma(\\beta \\Delta))$ tapering toward zero on already-separated pairs (`Delta >> 0`), constant updates keep pushing $\\ln \\pi_\\theta(y_w) - \\ln \\pi_\\theta(y_l) \\to \\infty$ until the policy degenerates and loses fluency.",
+        "Removing $(1 - \\sigma(\\beta \\Delta))$ makes the partition function $Z(x)$ reappear in the gradient.",
+        "Constant updates prevent the policy from ever increasing $\\ln \\pi_\\theta(y_w)$."
       ],
       correctIndex: 1,
-      hint: "Evaluate $1 - \\sigma(u)$ when $u = \\beta \\Delta$ is negative versus large and positive.",
-      explanation: "Because $1 - \\sigma(\\beta \\Delta)$ approaches `1` for negative margins and decays toward `0` for large positive margins, DPO focuses gradient updates on mistakes and avoids over-pushing solved pairs."
+      hint: "What happens to the update magnitude on an already-correct pair ($\\Delta = +4.0$) with versus without the factor $(1 - \\sigma(\\beta \\Delta))$?",
+      explanation: "DPO's factor $1 - \\sigma(\\beta \\Delta) = \\sigma(-\\beta \\Delta)$ focuses large updates on misranked pairs ($\\Delta < 0$) and automatically decays toward `0` once a pair is well separated ($\\Delta \\gg 0$). Removing it keeps pushing solved margins unboundedly until language fluency collapses."
     }
   ],
 

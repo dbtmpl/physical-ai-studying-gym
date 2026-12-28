@@ -1140,4 +1140,66 @@ describe("Physical AI Studying Gym content integrity", () => {
       `Non-spoiling exercise prompt failures (${errors.length}):\n${errors.join("\n")}`
     ).toEqual([]);
   });
+
+  it("enforces Socratic goal.hint questions, non-spoiling quiz hints, and zero UI-rescaling meta-leakage across all 96 labs", () => {
+    const SPOILER_RE =
+      /\b(set|adjust|slide|drag|move|raise|lower|increase|decrease|push|pull|turn|dial|reduce)\b[^.!?\n]{0,55}(>=|<=|\\ge\b|\\le\b|\\geq\b|\\leq\b|[<>]\s*-?\d|\bto at least\s+-?\d|\bto at most\s+-?\d|\bbelow\s+-?\d|\babove\s+-?\d|=\s*-?\d+\.\d+)/i;
+    const ANSWER_GIVEAWAY_RE =
+      /\b(correct (answer|option|choice) is|choose option [a-d1-4]|pick the (first|second|third|fourth) option)\b/i;
+    const UI_LEAK_RE =
+      /\by-axis[^.!?\n]{0,45}\b(rescal|zoom|ticks respond)|\bpixel height[^.!?\n]{0,35}\bon (your )?screen/i;
+    const errors: string[] = [];
+
+    for (const lab of ALL_LABS) {
+      for (const step of lab.steps) {
+        if (step.goal) {
+          const hint = (step.goal.hint ?? "").trim();
+          if (hint.length < 20) {
+            errors.push(`${lab.code} step(${step.id}).goal.hint missing or < 20 chars`);
+          } else if (!hint.includes("?")) {
+            errors.push(`${lab.code} step(${step.id}).goal.hint must be a Socratic question containing "?": "${hint}"`);
+          }
+          const spoiler = hint.match(SPOILER_RE);
+          if (spoiler) {
+            errors.push(`${lab.code} step(${step.id}).goal.hint spoils slider threshold: "${spoiler[0]}"`);
+          }
+        }
+        if (step.microCheck) {
+          const qHint = (step.microCheck.hint ?? "").trim();
+          if (qHint.length < 20) {
+            errors.push(`${lab.code} step(${step.id}).microCheck.hint missing or < 20 chars`);
+          } else if (ANSWER_GIVEAWAY_RE.test(qHint)) {
+            errors.push(`${lab.code} step(${step.id}).microCheck.hint gives away option: "${qHint}"`);
+          }
+        }
+      }
+
+      for (const q of lab.masteryQuiz ?? []) {
+        const qHint = (q.hint ?? "").trim();
+        if (qHint.length < 20) {
+          errors.push(`${lab.code} masteryQuiz(${q.id}).hint missing or < 20 chars`);
+        } else if (ANSWER_GIVEAWAY_RE.test(qHint)) {
+          errors.push(`${lab.code} masteryQuiz(${q.id}).hint gives away option: "${qHint}"`);
+        }
+      }
+
+      for (const { label, text } of collectLabTexts(lab)) {
+        const leak = text.match(UI_LEAK_RE);
+        if (leak) {
+          errors.push(`${label} leaks UI axis/pixel meta-commentary: "${leak[0]}"`);
+        }
+      }
+      for (const dd of lab.diveDeeper) {
+        const leak = dd.markdown.match(UI_LEAK_RE);
+        if (leak) {
+          errors.push(`${lab.code} diveDeeper(${dd.id}) leaks UI axis/pixel meta-commentary: "${leak[0]}"`);
+        }
+      }
+    }
+
+    expect(
+      errors,
+      `Socratic hint / zero-UI-leakage failures (${errors.length}):\n${errors.join("\n")}`
+    ).toEqual([]);
+  });
 });

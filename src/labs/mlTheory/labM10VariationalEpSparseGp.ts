@@ -369,7 +369,7 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
       kicker: "Divergence Asymmetry",
       title: "2. Strong Correlation Exposes Mean-Field Variance Collapse",
       body: "Slide 1 contrasted the two KL objectives on a moderately tilted belief. Now push the correlation strongly negative to $\\rho = -0.85$ so the dark target ellipse squeezes into a narrow diagonal ridge running from top-left to bottom-right. Neither the orange VI circle nor the teal EP circle can rotate off-axis to match that tilt.\n\nWatch what happens to the solid orange VI circle: if it stayed at the true marginal variance of `1.0`, it would spill probability into the empty top-right and bottom-left corners where true density $p(z_1, z_2)$ is almost zero. Because exclusive KL $D_{\\mathrm{KL}}(q \\parallel p)$ charges an enormous penalty for empty-corner spillover, VI suffers **variance collapse**, shrinking its radius down to the tight conditional slice variance $1 - \\rho^2$ (matching inverse conditional precision $1 / \\Lambda_{ii}$ from [Lab M.2](#lab=gaussian-precision-exponential-family)). Meanwhile, dashed teal EP refuses to drop the outer tails and holds variance `1.0`. Knowing this approximation artifact stops you from trusting overconfident VI error bars on coupled sensors. Next, we apply variational approximation to scale Gaussian Processes.",
-      callout: "Strong coupling forces factorized VI to collapse to conditional variance 1 - rho^2 while EP preserves true marginal variance 1.0.",
+      callout: "Strong coupling forces factorized VI to collapse to conditional variance $1 - \\rho^2$ while EP preserves true marginal variance `1.0`.",
       presetPatch: { view: "vi_ep", rho: -0.85 }
     },
     {
@@ -377,14 +377,14 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
       kicker: "Sparse Gaussian Processes",
       title: "3. Breaking the Cubic Gaussian Process Bottleneck",
       body: "Slides 1 and 2 approximated finite correlated beliefs; now we approximate an entire continuous function posterior. Recall from [Lab M.4](#lab=kernels-svm-duality-ard-gp) that an exact **Gaussian Process (GP)** builds an $N \\times N$ similarity matrix $K_{NN}$ between all $N$ training points and factors it in $\\mathcal{O}(N^3)$ operations. That cubic wall explodes quickly on large robotic trajectories: multiplying dataset size by `10` multiplies runtime by `1,000`.\n\n**Variational Sparse GPs** break that bottleneck by routing all $N$ training dots (`N = 16` here) through a small set of $M \\ll N$ **inducing points**, shown as orange diamonds placed at pseudo-inputs $Z$ with latent heights $u$. Think of those diamonds as summary anchor stations that capture the function's shape without directly linking every pair of raw points. This reduces factorization cost from $\\mathcal{O}(N^3)$ down to $\\mathcal{O}(N M^2)$ plus an $\\mathcal{O}(M^3)$ anchor solve, visible on the right cost bars. With only 4 poorly spaced diamonds on screen right now, the blue sparse mean misses the outer observations. Next, we see how anchor count and coverage restore exactness.",
-      callout: "Routing N observations through M inducing anchor points cuts GP compute from cubic O(N^3) down to O(N M^2).",
+      callout: "Routing $N$ observations through $M$ inducing anchor points cuts GP compute from cubic $\\mathcal{O}(N^3)$ down to $\\mathcal{O}(N M^2)$.",
       presetPatch: { view: "sparse_gp", numInducingM: 4, inducingSpread: 1.4, lengthScale: 0.85 }
     },
     {
       id: "intro-4",
       kicker: "Inducing Coverage",
       title: "4. Matching Exact Posteriors With Low-Rank Nystrom Anchors",
-      body: "Slide 3 showed a 4-anchor sparse GP struggling to follow the dashed exact GP curve near the outer edges. How does a sparse GP actually compute predictions from its $M$ orange diamonds? It replaces the dense $N \\times N$ covariance matrix $K_{NN}$ with the rank-$M$ **Nystrom low-rank covariance** $Q_{NN} = K_{NM} K_{MM}^{-1} K_{MN}$. Here $K_{NM}$ measures kernel similarity between the $N$ training points and the $M$ inducing diamonds, while $K_{MM}$ measures anchor-to-anchor similarity, so training points only communicate through the anchor bottleneck.\n\nTo prevent inducing points from overfitting noisy training dots, Titsias (2009) derived a rigorous variational lower bound (just like the ELBO in [Lab M.6](#lab=em-variational-inference-ppca)) that subtracts a **trace penalty** $\\operatorname{Tr}(K_{NN} - Q_{NN}) / (2\\sigma^2)$ with observation noise variance $\\sigma^2$. That trace term directly penalizes any diagonal variance missed by the $M$ anchors. Spreading $M = 10$ diamonds across `[-2.8, 2.8]` makes the blue sparse GP lock onto the dashed exact GP at a fraction of cubic cost. Next, we extend GPs from continuous regression to binary decisions.",
+      body: "Slide 3 showed a 4-anchor sparse GP struggling to follow the dashed exact GP curve near the outer edges. How does a sparse GP compute predictions from its $M$ orange diamonds? It replaces the dense $N \\times N$ matrix $K_{NN}$ with the rank-$M$ **Nystrom low-rank covariance** $Q_{NN} = K_{NM} K_{MM}^{-1} K_{MN}$, where $K_{NM}$ measures data-to-anchor kernel similarity and $K_{MM}$ measures anchor-to-anchor similarity so observations communicate solely through the $M$ anchors.\n\nTo prevent inducing points from overfitting noisy observations, Titsias derived the collapsed variational bound $\\mathcal{L}_{\\mathrm{VFE}} = \\ln \\mathcal{N}(y \\mid 0, Q_{NN} + \\sigma^2 I) - \\frac{1}{2\\sigma^2}\\operatorname{Tr}(K_{NN} - Q_{NN})$ (connecting back to the ELBO in [Lab M.6](#lab=em-variational-inference-ppca)), with observation noise variance $\\sigma^2$. That nonnegative **trace penalty** directly charges any diagonal variance missed by the $M$ anchors. Spreading $M = 10$ diamonds across `[-2.8, 2.8]` locks the blue sparse GP onto the dashed exact GP at a fraction of cubic cost. Next, we extend GPs from continuous regression to binary decisions.",
       callout: "Well-spread inducing points drive the Nystrom trace residual down so the sparse GP closely tracks the exact posterior.",
       presetPatch: { view: "sparse_gp", numInducingM: 10, inducingSpread: 2.8, lengthScale: 0.85 }
     },
@@ -392,8 +392,8 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
       id: "intro-5",
       kicker: "Non-Gaussian Likelihoods",
       title: "5. Laplace Approximation and Probit Moderation for GP Classification",
-      body: "Slides 3 and 4 solved continuous GP regression where Gaussian noise keeps the posterior exact. What happens when a robot must predict discrete binary labels $y \\in \\{-1, +1\\}$ (blue versus red dots on the left panel)? Here an unobserved continuous **latent logit function** $f(x)$ (plotted on the right panel) passes through a logistic sigmoid $\\sigma(f(x))$ to produce class probability between `0` and `1`. Multiplying a Gaussian GP prior by a non-Gaussian sigmoid likelihood breaks closed-form algebra.\n\nCombining the kernel prior from [Lab M.4](#lab=kernels-svm-duality-ard-gp) with Laplace curvature from [Lab M.3](#lab=bias-variance-evidence-laplace) resolves the integral cleanly. **Newton steps** locate the peak latent function $\\hat{f}(x)$ (the MAP mode) and measure its local curvature via diagonal weights $W_{ii} = \\pi_i(1 - \\pi_i)$, where $\\pi_i = \\sigma(\\hat{f}(x_i))$. Fitting a Gaussian over $f(x)$ produces the purple $\\pm 2\\sigma$ uncertainty band on the right. Averaging the sigmoid over that latent uncertainty yields **probit moderation**, pulling overconfident predictions gently back toward `0.5` wherever data is sparse. Next, explore all three inference engines firsthand.",
-      callout: "Laplace GP classification fits a Gaussian around the MAP logit curve and moderates probabilities toward 0.5 in uncertain gaps.",
+      body: "Slides 3 and 4 solved continuous GP regression where Gaussian noise keeps the posterior exact. What happens when a robot predicts discrete binary labels $y \\in \\{-1, +1\\}$ (blue versus red dots on the left panel)? An unobserved continuous **latent logit function** $f(x)$ (right panel) passes through a logistic sigmoid $\\sigma(f(x))$ to produce class probabilities, breaking exact Gaussian conjugacy.\n\nCombining the kernel prior from [Lab M.4](#lab=kernels-svm-duality-ard-gp) with Laplace curvature from [Lab M.3](#lab=bias-variance-evidence-laplace) resolves the posterior cleanly. **Newton steps** locate the unique MAP mode $\\hat{f}(x)$ and wrap it in a local Gaussian whose curvature uses diagonal weights $W_{ii} = \\pi_i(1 - \\pi_i)$ ($\\pi_i = \\sigma(\\hat{f}(x_i))$), drawing the purple $\\pm 2\\sigma$ band on the right. Averaging the sigmoid over that latent variance $\\sigma_*^2$ yields **probit moderation**, $p(y_* = +1 \\mid x_*) \\approx \\sigma(\\mu_* / \\sqrt{1 + \\frac{\\pi}{8}\\sigma_*^2})$, pulling overconfident predictions gently toward `0.5` in data gaps. Next, explore all three inference engines firsthand.",
+      callout: "Laplace GP classification wraps the MAP logit curve in a Gaussian band and moderates probabilities toward `0.5` in uncertain gaps.",
       presetPatch: { view: "gpc", lengthScale: 0.85, gpcScale: 2.5 }
     }
   ],
@@ -402,17 +402,17 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
     {
       id: "step-1",
       title: "Mean-Field VI vs. Expectation Propagation",
-      body: "Put the factorized KL asymmetry from Slides 1 and 2 to the test in `VI vs EP` view. At a mild starting correlation, the dark target ellipse is still fairly round, so the solid orange **Mean-Field VI** circle and dashed teal **EP** circle overlap closely and both variance bars on the right sit near `1.0`.\n\nUse the Target Correlation slider or bottom `Corr Rho` handle to stretch the dark target belief into a tightly coupled diagonal ridge (either strongly positive or strongly negative coupling works equally well). Watch the orange VI circle collapse dramatically inward to avoid empty corners while the dashed teal EP circle holds its full radius and both right-hand KL bars climb.",
-      tryPrompt: "Stretch the target Gaussian into a tightly coupled diagonal ridge (positive or negative) and compare how orange VI collapses while teal EP preserves spread.",
-      whyExplanation: "You just triggered mean-field variance underestimation on a correlated posterior. Because a factorized density $q(z) = \\prod_i q_i(z_i)$ cannot rotate diagonally, minimizing exclusive KL $D_{\\mathrm{KL}}(q \\parallel p)$ avoids low-density corners by collapsing VI marginal variance to $1 / \\Lambda_{ii} = 1 - \\rho^2$. Minimizing inclusive KL $D_{\\mathrm{KL}}(p \\parallel q)$ penalizes uncovered target tails instead, keeping EP variance anchored at `1.0`.",
-      takeaway: "Mode-seeking Mean-Field VI severely underestimates variance on correlated targets, whereas moment-matching EP preserves global spread.",
+      body: "Put the factorized KL asymmetry from Slides 1 and 2 to the test in `VI vs EP` view. At the starting mild correlation ($\\rho = 0.40$), the dark target ellipse is only gently tilted, so solid orange **Mean-Field VI** (variance `0.84`) and dashed teal **EP** (variance `1.00`) sit fairly close together.\n\nA teammate inspects this mild baseline and conjectures that factorized Mean-Field VI stays within `20%` of the true marginal variance at any coupling strength, and adds that negative correlation cancels the mismatch. Falsify both parts of their conjecture by probing a strongly coupled diagonal belief (positive or negative) and comparing how VI and EP variances diverge.",
+      tryPrompt: "Falsify the near-match conjecture by probing a strongly coupled diagonal target (positive or negative) where Mean-Field VI suffers severe variance collapse while EP holds full spread.",
+      whyExplanation: "You just falsified both claims and triggered mean-field variance collapse. Because a factorized density $q(z) = \\prod_i q_i(z_i)$ cannot rotate diagonally, minimizing exclusive KL $D_{\\mathrm{KL}}(q \\parallel p)$ avoids empty off-axis corners by shrinking VI marginal variance to $1 / \\Lambda_{ii} = 1 - \\rho^2$ equally for $+\\rho$ and $-\\rho$. Minimizing inclusive KL $D_{\\mathrm{KL}}(p \\parallel q)$ keeps EP variance anchored at `1.0`, trading VI's guaranteed monotone ELBO ascent against EP's global spread preservation (EP can occasionally oscillate or hit negative site variances).",
+      takeaway: "Mode-seeking Mean-Field VI collapses to conditional variance $1 - \\rho^2$ on strongly correlated targets, whereas moment-matching EP preserves marginal spread.",
       visibleControls: ["view", "rho"],
       visibleLayers: ["targetEllipse", "viEllipse", "epEllipse"],
       focusHandles: ["m10-rho"],
       presetPatch: { view: "vi_ep", rho: 0.4 },
       goal: {
-        prompt: "Create strong diagonal coupling (positive or negative) so factorized Mean-Field VI suffers pronounced variance collapse while EP retains full spread.",
-        hint: "Move Target Correlation strongly toward either extreme using the slider or bottom handle until the orange VI circle shrinks deep inside the dashed teal circle.",
+        prompt: "Reach a strongly coupled target regime (positive or negative) where factorized Mean-Field VI collapses far inside dashed teal EP.",
+        hint: "Because factorized VI learns inverse diagonal precision $1 / \\Lambda_{ii} = 1 - \\rho^2$, how strong must $|\\rho|$ become for VI variance to fall below `0.40`, and does the sign of $\\rho$ change $1 - \\rho^2$?",
         check: (sim: LabM10Sim) => sim.view === "vi_ep" && Math.abs(sim.rho) >= 0.8
       },
       formalization: {
@@ -429,15 +429,15 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
           "Mean-Field VI relies on exact Cholesky matrix inversion that drops all off-diagonal uncertainty"
         ],
         correctIndex: 1,
-        hint: "Picture squeezing an axis-aligned circle inside a thin 45-degree ellipse without spilling into empty white space.",
+        hint: "If an axis-aligned circle must fit inside a thin 45-degree ellipse without spilling probability into empty corners, what variance $1 - \\rho^2$ does it settle on at $\\rho = 0.9$?",
         explanation: "Exclusive KL penalizes placing $q$ mass where true density $p$ is tiny, forcing factorized VI to match narrow conditional slices ($1 - \\rho^2 = 0.19$) rather than true marginal variance (`1.0`)."
       }
     },
     {
       id: "step-2",
       title: "Sparse Inducing-Point GP Scaling",
-      body: "Now examine how anchor count trades approximation error against compute in `Sparse GP` view. The preset starts with just three orange inducing diamonds spanning the dataset, leaving wide gaps between anchors. Look at the left plot: the solid blue sparse mean cuts corners and misses wiggles of the dashed exact GP curve, driving the `RMSE vs Exact` bar high on the right while the blue $\\mathcal{O}(N M^2)$ compute bar stays tiny.\n\nEnrich the inducing-point basis using the Inducing Points M slider or canvas handle until the blue sparse mean and uncertainty band lock tightly onto the dashed exact GP posterior. Compare the plunging `RMSE vs Exact` bar against the modest growth in $\\mathcal{O}(N M^2)$ operations relative to the full $\\mathcal{O}(N^3)$ baseline.",
-      tryPrompt: "Add inducing points until the blue sparse GP locks tightly onto the dashed exact GP posterior while keeping compute far below the cubic baseline.",
+      body: "Now test how inducing-point rank trades approximation error against cubic compute in `Sparse GP` view. Starting with only `M = 3` orange inducing diamonds across the `N = 16` observations, the solid blue sparse GP cuts corners across the dashed exact GP posterior with high `RMSE vs Exact`, while its $\\mathcal{O}(N M^2)$ cost bar stays tiny relative to $\\mathcal{O}(N^3)$.\n\nA skeptical engineer argues that a low-rank inducing GP cannot closely track the exact GP posterior unless you set $M$ all the way to the full dataset size $N = 16$. Test that claim by finding a compact inducing basis strictly smaller than $N$ where the sparse GP locks tightly onto the exact GP curve.",
+      tryPrompt: "Test the full-rank claim by finding a compact inducing-point basis ($M < N$) that locks the blue sparse GP onto the dashed exact GP posterior.",
       visibleControls: ["view", "numInducingM", "lengthScale"],
       visibleLayers: ["exactGp", "sparseGp", "inducing"],
       focusHandles: ["m10-inducing-m"],
@@ -447,16 +447,16 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
           id: "bridge-sparse-gp",
           kicker: "Bridge: Variational Free Energy for GPs",
           title: "From Finite Latents to Inducing Pseudo-Inputs",
-          body: "In Step 1, variational inference placed a tractable distribution $q(z)$ over a finite vector of latent variables. Sparse Gaussian Processes lift that exact idea to infinite-dimensional functions by placing a Gaussian over $M$ inducing heights $u$ anchored at pseudo-inputs $Z$.\n\nConditioning the entire dataset on those $M$ anchors replaces the dense $N \\times N$ matrix $K_{NN}$ with the rank-$M$ **Nystrom matrix** $Q_{NN} = K_{NM} K_{MM}^{-1} K_{MN}$. Titsias's variational free energy then subtracts the diagonal trace residual $\\operatorname{Tr}(K_{NN} - Q_{NN}) / (2\\sigma^2)$ to account for variance missed between anchors. Next, watch how growing $M$ shrinks posterior error rapidly.",
+          body: "In Step 1, variational inference placed a tractable distribution $q(z)$ over a finite vector of latent variables. Sparse Gaussian Processes lift that exact idea to infinite-dimensional functions by placing a Gaussian over $M$ inducing heights $u$ anchored at pseudo-inputs $Z$.\n\nConditioning the entire dataset on those $M$ anchors replaces the dense $N \\times N$ matrix $K_{NN}$ with the rank-$M$ **Nystrom matrix** $Q_{NN} = K_{NM} K_{MM}^{-1} K_{MN}$. Titsias's variational free energy then subtracts the diagonal trace residual $\\operatorname{Tr}(K_{NN} - Q_{NN}) / (2\\sigma^2)$ to account for variance missed between anchors. Next, test how anchor count governs posterior error.",
           callout: "Even a modest inducing basis captures smooth kernel variations accurately once anchors resolve the kernel lengthscale.",
           presetPatch: { view: "sparse_gp", numInducingM: 3, inducingSpread: 1.4, lengthScale: 0.85 }
         }
       ],
-      whyExplanation: "You just traced the accuracy-versus-compute Pareto curve of variational inducing-point GPs. Adding each orange diamond increases the rank of the Nystrom approximation $Q_{NN} = K_{NM} K_{MM}^{-1} K_{MN}$, letting it reproduce finer kernel eigenmodes and shrinking the trace residual toward zero while requiring only $\\mathcal{O}(N M^2)$ products and an $\\mathcal{O}(M^3)$ Cholesky factor instead of $\\mathcal{O}(N^3)$.",
-      takeaway: "Adding inducing points drives sparse GP error rapidly toward zero while cutting cubic O(N^3) compute down to O(N M^2).",
+      whyExplanation: "You just refuted the full-rank claim on smooth kernels. Because a smooth RBF kernel has a small effective dimensionality $d_{\\mathrm{eff}} = \\operatorname{Tr}(K_{NN}(K_{NN} + \\sigma^2 I)^{-1}) \\ll N$, expanding the rank-$M$ Nystrom matrix $Q_{NN} = K_{NM} K_{MM}^{-1} K_{MN}$ captures the leading eigenmodes and drives RMSE near zero well before $M = N$, cutting $\\mathcal{O}(N^3)$ down to $\\mathcal{O}(N M^2 + M^3)$ at the tradeoff that larger $M$ still grows compute quadratically.",
+      takeaway: "Adding inducing points drives sparse GP error rapidly toward zero while cutting cubic $\\mathcal{O}(N^3)$ compute down to $\\mathcal{O}(N M^2)$.",
       goal: {
-        prompt: "Enrich the inducing-point basis so the blue sparse GP tracks the exact GP posterior closely and RMSE collapses toward zero.",
-        hint: "Increase Inducing Points M using the slider or canvas handle until the blue sparse curve overlaps the dashed exact curve cleanly.",
+        prompt: "Reach a compact inducing-point regime ($M < N$) where the blue sparse GP tracks the exact GP posterior closely and RMSE collapses.",
+        hint: "How many evenly spaced inducing anchors are needed for the rank-$M$ Nystrom matrix $Q_{NN}$ to capture the smooth wiggles of an $\\ell = 0.85$ RBF kernel without reaching $M = 16$?",
         check: (sim: LabM10Sim) => sim.view === "sparse_gp" && sim.numInducingM >= 9
       },
       formalization: {
@@ -473,15 +473,15 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
           "From $\\mathcal{O}(N \\ln N)$ down to $\\mathcal{O}(M \\ln M)$ via fast Fourier transforms"
         ],
         correctIndex: 2,
-        hint: "Check the cost of multiplying $K_{MN}$ ($M \\times N$) by $K_{NM}$ ($N \\times M$) and factoring $K_{MM}$ ($M \\times M$).",
+        hint: "What is the operation count of forming $K_{MN} K_{NM}$ ($M \\times N$ times $N \\times M$) and factoring the $M \\times M$ matrix $K_{MM}$?",
         explanation: "Routing $N$ observations through $M \\ll N$ inducing anchors eliminates inverting the $N \\times N$ matrix, replacing $\\mathcal{O}(N^3)$ with $\\mathcal{O}(N M^2)$ projections plus an $\\mathcal{O}(M^3)$ Cholesky factorization."
       }
     },
     {
       id: "step-3",
       title: "Inducing Point Coverage and Placement",
-      body: "Step 2 showed that more anchors improve accuracy, yet anchor count alone is useless if all diamonds crowd into one corner. Right now you have plenty of inducing diamonds (`M = 8`), but they are bunched tightly around the origin while the `16` training points stretch much wider across `[-2.85, 2.85]`. Look at the outer edges of the left plot: the blue sparse mean droops back to zero and its uncertainty swells toward the uninformed prior even right on top of observed dots.\n\nEliminate that outer prior reversion by widening Inducing Spread using the slider or right-panel `Spread` handle until the orange diamonds cover the full span of the dataset. Watch the outer blue curve snap back onto the dashed exact GP mean as `RMSE vs Exact` plunges.",
-      tryPrompt: "Distribute the bunched inducing diamonds across the full dataset span to eliminate prior reversion at the outer edges.",
+      body: "Step 2 showed that a modest anchor count tracks smooth functions closely, yet anchor count alone fails when placement is cramped. Right now `M = 8` inducing diamonds are active, but all eight bunch tightly inside `[-0.8, 0.8]` while the `16` observations span `[-2.85, 2.85]`: near the outer edges, the blue sparse mean droops toward `0` and its uncertainty band swells toward the prior right on top of observed dots.\n\nA student blames that outer droop on having too few anchors (`M = 8`) and argues you must add more points to fix it. Holding `M = 8` fixed, test whether redistributing the spatial support of the existing anchors eliminates outer prior reversion and slashes `RMSE vs Exact`.",
+      tryPrompt: "Holding `M = 8` fixed, test whether redistributing the spatial coverage of the existing inducing anchors eliminates outer prior reversion.",
       visibleControls: ["view", "numInducingM", "inducingSpread", "lengthScale"],
       visibleLayers: ["exactGp", "sparseGp", "inducing"],
       focusHandles: ["m10-spread"],
@@ -491,16 +491,16 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
           id: "bridge-inducing-coverage",
           kicker: "Bridge: Spatial Support of Pseudo-Inputs",
           title: "Why Anchor Placement Matters as Much as Count",
-          body: "In Step 2, evenly spread anchors matched the exact GP smoothly once $M$ was large enough. Why can a sparse GP still fail badly with many anchors if they are poorly placed? Under an RBF kernel, each orange inducing diamond acts like a local sensor whose influence extends only a couple of **kernel lengthscales** $\\ell$.\n\nFor any query $x_*$ sitting many lengthscales away from every inducing location in $Z$, the cross-covariance vector $k(x_*, Z)$ decays rapidly toward zero. Because all training information flows exclusively through the inducing values $u$, the model forgets outer observations completely, causing the sparse mean to droop back to `0` and variance to inflate toward the prior. Next, fix cramped placement directly.",
+          body: "In Step 2, evenly spread anchors matched the exact GP smoothly once $M$ was large enough. Why can a sparse GP still fail badly with many anchors if they are poorly placed? Under an RBF kernel, each orange inducing diamond acts like a local sensor whose influence extends only a couple of **kernel lengthscales** $\\ell$.\n\nFor any query $x_*$ sitting many lengthscales away from every inducing location in $Z$, the cross-covariance vector $k(x_*, Z)$ decays rapidly toward zero. Because all training information flows exclusively through the inducing values $u$, the model forgets outer observations completely, causing the sparse mean to droop back to `0` and variance to inflate toward the prior. Next, test spatial coverage directly.",
           callout: "Outer observations stay invisible to a sparse GP until inducing points span within roughly a lengthscale of the boundaries.",
           presetPatch: { view: "sparse_gp", numInducingM: 8, inducingSpread: 0.7, lengthScale: 0.85 }
         }
       ],
-      whyExplanation: "You just verified why optimizing pseudo-input locations $Z$ is as critical as choosing $M$. Spreading the diamonds outward brings every boundary training dot within roughly one kernel lengthscale $\\ell$ of an anchor, restoring non-zero cross-covariances $k(x_*, Z)$ across `[-2.85, 2.85]`, collapsing the diagonal residual $K_{ii} - Q_{ii}$ at the edges, and eliminating artificial prior reversion.",
+      whyExplanation: "You just proved that pseudo-input placement $Z$ is just as decisive as anchor count $M$. Distributing the `8` anchors across `[-2.85, 2.85]` brings every outer observation within roughly one kernel lengthscale $\\ell$ of an anchor, restoring nonzero cross-covariances $k(x_*, Z)$, collapsing diagonal residuals $K_{ii} - Q_{ii}$, and removing artificial prior reversion. In high dimensions where uniform grids fail, SVGP initializes $Z$ via k-means or pivoted Cholesky and optimizes $Z$ by gradient ascent on the ELBO.",
       takeaway: "Inducing points must cover the full spatial support of the data; clustered anchors revert to the prior in uncovered regions.",
       goal: {
-        prompt: "Eliminate prior reversion near the outer edges by spreading the existing inducing points across the full span of training observations.",
-        hint: "Increase Inducing Spread using the slider or right-panel Spread handle until the orange diamonds reach the outer data points and RMSE drops sharply.",
+        prompt: "Eliminate outer prior reversion with the existing inducing points so the sparse GP tracks the outer training observations cleanly.",
+        hint: "Under an RBF kernel with $\\ell = 0.85$, why does $k(x_*, Z)$ vanish when outer dots sit several lengthscales outside the inducing span, and what geometric change restores similarity at the edges?",
         check: (sim: LabM10Sim) => sim.view === "sparse_gp" && sim.inducingSpread >= 2.6
       },
       formalization: {
@@ -517,15 +517,15 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
           "Inference complexity jumps back to $\\mathcal{O}(N^3)$ whenever test points leave the inducing cluster"
         ],
         correctIndex: 0,
-        hint: "Evaluate the RBF similarity $\\exp(-(x_* - z_m)^2 / (2\\ell^2))$ when $|x_* - z_m| = 2.0$ and $\\ell = 0.5$.",
-        explanation: "Four lengthscales away from every inducing point, $k(x_*, Z) \\approx 0$. Because observations communicate only through $Z$, predictions forget outer data and revert straight back to the uninformed prior."
+        hint: "How close to zero is the RBF similarity $\\exp(-(x_* - z_m)^2 / (2\\ell^2))$ when $|x_* - z_m| \\ge 2.0$ and $\\ell = 0.5$?",
+        explanation: "Four lengthscales away from every inducing point, $e^{-8} \\approx 0.0003$, so $k(x_*, Z) \\approx 0$. Because observations communicate exclusively through $Z$, predictions forget outer data and revert straight back to the uninformed prior."
       }
     },
     {
       id: "step-4",
       title: "Laplace Binary GP Classification",
-      body: "Finally, switch into `GP Classif` view to tackle non-Gaussian binary classification, where blue dots (`+1`) and red dots (`-1`) replace continuous regression values. On the right panel, Newton optimization finds the MAP **latent logit function** $\\hat{f}(x)$ surrounded by its purple $\\pm 2\\sigma$ Laplace uncertainty band. On the left panel, averaging the logistic sigmoid over that Gaussian latent belief produces the calibrated green probability curve $p(y_* = +1 \\mid x_*)$.\n\nRight now, the latent signal prior is fairly modest, keeping the logits mild and the class transition soft. Amplify the Latent Signal Scale control until Newton optimization pushes the latent logits strongly positive over blue dots and negative over red dots, sharpening class separation while **probit moderation** still tempers confidence smoothly in uncertain regions.",
-      tryPrompt: "Amplify the latent function prior scale to sharpen class transitions across the labeled clusters while observing probit moderation in uncertain regions.",
+      body: "Finally, enter `GP Classif` view to tackle non-Gaussian binary classification, where blue dots (`+1`) and red dots (`-1`) sit on the left while Newton optimization fits the MAP **latent logit function** $\\hat{f}(x)$ and its purple $\\pm 2\\sigma$ Laplace uncertainty band on the right. At this modest prior signal scale (`1.2`), the GP prior pulls $\\hat{f}(x)$ strongly toward zero, leaving the green class probability curve soft.\n\nA colleague claims that changing the prior kernel amplitude in Laplace GP classification merely rescales the vertical latent logits without sharpening class probabilities or altering marginal likelihood. Test that claim by exploring a high-signal prior regime and inspecting how both the green probability transition and probit moderation respond.",
+      tryPrompt: "Test the scale-invariance claim by probing a strong latent prior amplitude regime where class probabilities sharpen cleanly across the labeled clusters.",
       visibleControls: ["view", "gpcScale", "lengthScale"],
       visibleLayers: ["gpcProb", "gpcLatent"],
       focusHandles: ["m10-gpc-scale"],
@@ -535,16 +535,16 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
           id: "bridge-gpc",
           kicker: "Bridge: Non-Gaussian Likelihoods",
           title: "Gaussian Posterior Approximation Over Latent Logits",
-          body: "Steps 2 and 3 handled continuous regression where Gaussian noise keeps posteriors closed-form. In binary classification, multiplying a Gaussian GP prior over latent logits $f(x)$ by a logistic sigmoid likelihood breaks exact conjugacy.\n\n**Laplace GP classification** solves this in two clean stages: first, Newton steps find the peak posterior curve $\\hat{f}$ where the gradient vanishes; second, a local Gaussian $\\mathcal{N}(\\hat{f}, (K^{-1} + W)^{-1})$ matches the log-posterior curvature using diagonal likelihood weights $W_{ii} = \\pi_i(1 - \\pi_i)$. Integrating the sigmoid against this Gaussian yields **probit moderation**, softening extreme predictions whenever latent variance $\\sigma_*^2$ grows. Next, tune the latent scale yourself.",
+          body: "Steps 2 and 3 handled continuous regression where Gaussian noise keeps posteriors closed-form. In binary classification, multiplying a Gaussian GP prior over latent logits $f(x)$ by a logistic sigmoid likelihood breaks exact conjugacy.\n\n**Laplace GP classification** solves this in two clean stages: first, Newton steps find the peak posterior curve $\\hat{f}$ where the gradient vanishes; second, a local Gaussian $\\mathcal{N}(\\hat{f}, (K^{-1} + W)^{-1})$ matches the log-posterior curvature using diagonal likelihood weights $W_{ii} = \\pi_i(1 - \\pi_i)$. Integrating the sigmoid against this Gaussian yields **probit moderation**, softening extreme predictions whenever latent variance $\\sigma_*^2$ grows. Next, test prior-scale sensitivity yourself.",
           callout: "Laplace curvature wraps the MAP logit curve in a Gaussian band whose variance automatically tempers class probabilities.",
           presetPatch: { view: "gpc", lengthScale: 0.85, gpcScale: 1.0 }
         }
       ],
-      whyExplanation: "You just explored prior-scale sensitivity inside Laplace GP classification. Increasing the prior amplitude $s^2 K$ relaxes the prior pull toward zero so the MAP logit curve $\\hat{f}(x)$ reaches larger magnitudes over labeled clusters and steepens the $p = 0.5$ crossing. Simultaneously, dividing predictive mean $\\mu_*$ by $\\sqrt{1 + \\pi \\sigma_*^2 / 8}$ automatically dampens probabilities back toward `0.5` where latent variance $\\sigma_*^2$ expands.",
+      whyExplanation: "You just refuted scale invariance in Laplace GP classification. Increasing the prior amplitude $s^2 K$ weakens the prior quadratic penalty $\\frac{1}{2} f^\\top (s^2 K)^{-1} f$ pulling $\\hat{f}(x)$ toward zero, letting Newton steps push logits to larger magnitudes over labeled clusters and sharpen the $p = 0.5$ crossing. Meanwhile, probit moderation $\\sigma(\\mu_* / \\sqrt{1 + \\pi \\sigma_*^2 / 8})$ tempers probabilities back toward `0.5` wherever latent variance $\\sigma_*^2$ expands, balancing sharp in-cluster confidence against honest gap uncertainty.",
       takeaway: "Laplace GP classification fits a Gaussian around the MAP latent logits and moderates class confidence using latent variance.",
       goal: {
-        prompt: "Amplify the latent function prior scale so class probabilities transition sharply between near zero and near one across the labeled clusters.",
-        hint: "Raise Latent Signal Scale using the slider or canvas handle while watching the latent logit amplitude grow on the right and the green probability curve sharpen on the left.",
+        prompt: "Reach a strong latent prior-scale regime where class probabilities transition sharply between near zero and near one across the labeled clusters.",
+        hint: "In the MAP condition $t - \\pi = (s^2 K)^{-1} \\hat{f}$, how does raising prior amplitude $s^2$ relax the pull toward $\\hat{f} = 0$ and sharpen $\\sigma(\\hat{f})$ across labeled clusters?",
         check: (sim: LabM10Sim) => sim.view === "gpc" && sim.gpcScale >= 4.0
       },
       formalization: {
@@ -561,7 +561,7 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
           "Probit moderation divides $\\mu_*$ by $\\sqrt{1 + \\pi \\sigma_*^2 / 8}$, pulling the overconfident plug-in probability back toward `0.5`"
         ],
         correctIndex: 3,
-        hint: "Check how large $\\sigma_*^2$ changes the denominator inside $\\sigma(\\mu_* / \\sqrt{1 + \\pi \\sigma_*^2 / 8})$.",
+        hint: "When $\\sigma_*^2 = 16.0$, how large does the denominator $\\sqrt{1 + \\pi \\sigma_*^2 / 8}$ become inside $\\sigma(\\mu_* / \\sqrt{1 + \\pi \\sigma_*^2 / 8})$?",
         explanation: "Plug-in $\\sigma(3.0) \\approx 0.95$ ignores uncertainty completely. Dividing by $\\sqrt{1 + 2\\pi} \\approx 2.70$ attenuates the effective logit to `1.11` ($p \\approx 0.75$), calibrating confidence honestly in uncertain regions."
       }
     }
@@ -570,17 +570,17 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
   masteryQuiz: [
     {
       id: "q1",
-      title: "KL Direction in VI vs. EP",
-      question: "Which statement accurately contrasts the KL objective and geometric behavior of factorized Mean-Field Variational Inference (VI) versus Expectation Propagation (EP)?",
+      title: "Choosing VI vs EP for Safety-Critical Bounds",
+      question: "An engineer approximating a strongly correlated robot state posterior wants conservative uncertainty bounds that never underestimate marginal tail spread, so they pick factorized Mean-Field VI over EP because VI maximizes a rigorous lower bound. What is the flaw in their choice?",
       options: [
-        "VI minimizes exclusive $D_{\\mathrm{KL}}(q \\parallel p)$ (mode-seeking, avoiding empty tails), while EP minimizes inclusive $D_{\\mathrm{KL}}(p \\parallel q)$ (mass-covering, matching moments)",
-        "VI minimizes inclusive $D_{\\mathrm{KL}}(p \\parallel q)$ while EP minimizes exclusive $D_{\\mathrm{KL}}(q \\parallel p)$",
-        "Both VI and EP minimize symmetric Jensen-Shannon divergence and always produce identical variances",
-        "EP requires Markov Chain Monte Carlo sampling whereas VI works only on linear-Gaussian conjugacy"
+        "Mean-Field VI minimizes exclusive $D_{\\mathrm{KL}}(q \\parallel p)$, which avoids empty corners by severely underestimating marginal variance, whereas inclusive $D_{\\mathrm{KL}}(p \\parallel q)$ in EP preserves global moment spread",
+        "Mean-Field VI minimizes inclusive $D_{\\mathrm{KL}}(p \\parallel q)$ and therefore inflates variance far beyond EP",
+        "Both VI and EP minimize symmetric Jensen-Shannon divergence and yield identical marginal variances",
+        "EP works only on uncorrelated diagonal posteriors and cannot represent coupled variables"
       ],
       correctIndex: 0,
-      hint: "Recall which KL order penalizes $q > 0$ where $p \\approx 0$ versus $p > 0$ where $q \\approx 0$.",
-      explanation: "Exclusive KL $D_{\\mathrm{KL}}(q \\parallel p)$ forces $q$ to zero wherever $p$ is tiny (mode-seeking), whereas inclusive KL $D_{\\mathrm{KL}}(p \\parallel q)$ forces $q$ to cover all target support (moment-matching)."
+      hint: "Which KL direction penalizes $q > 0$ where $p \\approx 0$ (shrinking variance inward) versus $p > 0$ where $q \\approx 0$ (covering the full tails)?",
+      explanation: "Although VI gives a tractable monotone ELBO, its exclusive objective $D_{\\mathrm{KL}}(q \\parallel p)$ collapses factorized variance to $1/\\Lambda_{ii} = 1 - \\rho^2$. EP's inclusive objective $D_{\\mathrm{KL}}(p \\parallel q)$ matches global moments and avoids underestimating marginal spread."
     },
     {
       id: "q2",
@@ -593,22 +593,22 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
         "`0.80`, matching the correlation magnitude $|\\rho|$ directly"
       ],
       correctIndex: 2,
-      hint: "Evaluate the inverse diagonal precision $1 / \\Lambda_{ii} = 1 - \\rho^2$ at $\\rho = -0.80$.",
+      hint: "What do you get when you evaluate inverse diagonal precision $1 / \\Lambda_{ii} = 1 - \\rho^2$ at $\\rho = -0.80$?",
       explanation: "Factorized Mean-Field VI matches inverse conditional precision $1 / \\Lambda_{ii} = 1 - \\rho^2$. Plugging in $\\rho = -0.80$ gives $1 - 0.64 = 0.36$, severely underestimating the true marginal variance of `1.00`."
     },
     {
       id: "q3",
-      title: "Why Sparse GPs Beat Cubic Scaling",
-      question: "How does a variational inducing-point GP avoid the $\\mathcal{O}(N^3)$ computational bottleneck of exact Gaussian Process regression?",
+      title: "Scaling Factor of Sparse vs Exact GPs",
+      question: "A terrain mapper runs a variational sparse GP on $N = 1{,}000$ points with $M = 50$ inducing anchors at $\\mathcal{O}(N M^2)$ cost. If the dataset grows `10x` to $N = 10{,}000$ while function smoothness keeps $M = 50$ sufficient, how do sparse GP and exact $\\mathcal{O}(N^3)$ GP runtimes each scale?",
       options: [
-        "By discarding the kernel function and fitting a fixed-degree polynomial",
-        "By routing all $N$ training observations through $M \\ll N$ inducing anchors via the rank-$M$ Nystrom covariance $Q_{NN} = K_{NM} K_{MM}^{-1} K_{MN}$",
-        "By assuming observation noise $\\sigma^2$ is zero so $K_{NN}$ becomes diagonal",
-        "By running separate 1D Expectation Propagation passes on each training point without correlations"
+        "Both sparse GP and exact GP slow down by `100x` because kernel matrices are quadratic in $N$",
+        "Sparse GP grows linearly by `10x` while exact GP explodes cubically by `1,000x`",
+        "Sparse GP stays completely constant (`1x`) while exact GP grows by `100x`",
+        "Sparse GP grows cubically by `1,000x` unless $M$ is also divided by `10`"
       ],
       correctIndex: 1,
-      hint: "Look at the matrix dimensions in $Q_{NN} = K_{NM} K_{MM}^{-1} K_{MN}$ when $M \\ll N$.",
-      explanation: "Using $M \\ll N$ inducing anchors turns an $N \\times N$ Cholesky factorization ($\\mathcal{O}(N^3)$) into $\\mathcal{O}(N M^2)$ projections plus an $\\mathcal{O}(M^3)$ solve on $K_{MM}$."
+      hint: "Compare how $N M^2$ versus $N^3$ scales when $N$ multiplies by `10` while $M$ stays constant?",
+      explanation: "With fixed $M = 50$, routing $N$ points through the rank-$M$ Nystrom matrix $Q_{NN} = K_{NM} K_{MM}^{-1} K_{MN}$ scales linearly in $N$ (`10x`), whereas factoring the dense $N \\times N$ exact matrix $K_{NN}$ scales cubically as $10^3 = 1{,}000\\times$."
     },
     {
       id: "q4",
@@ -617,26 +617,26 @@ export const labM10VariationalEpSparseGp: LabDefinition<LabM10Sim> = {
       options: [
         "The exact GP posterior starts oscillating uncontrollably at the boundaries",
         "Sparse GP runtime climbs back above $\\mathcal{O}(N^3)$ to compensate for missing anchors",
-        "The logistic sigmoid likelihood becomes nondifferentiable outside $[-1, 1]$",
+        "Titsias's trace penalty forces the inducing points automatically onto $x = \\pm 2.5$ without optimization",
         "Cross-covariances $k(x_*, Z)$ vanish near $\\pm 2.5$, so predictions forget outer data and revert toward the uninformed prior"
       ],
       correctIndex: 3,
-      hint: "Ask how much kernel similarity exists between $x_* = 2.5$ and inducing anchors bunched at $x = 0$.",
-      explanation: "Because sparse GP data communicate exclusively through the inducing set $Z$, test regions far outside $Z$ have $k(x_*, Z) \\approx 0$, causing the mean to droop toward `0` and variance to inflate back to the prior."
+      hint: "How much RBF kernel similarity remains between $x_* = 2.5$ and inducing anchors bunched tightly at $x = 0$?",
+      explanation: "Because sparse GP observations communicate exclusively through the inducing set $Z$, test regions far outside $Z$ have $k(x_*, Z) \\approx 0$, causing the mean to droop toward `0` and variance to inflate back to the prior."
     },
     {
       id: "q5",
-      title: "Why Laplace GP Classification Uses Probit Moderation",
-      question: "In Laplace binary GP classification, why do we evaluate $\\sigma(\\mu_* / \\sqrt{1 + \\pi \\sigma_*^2 / 8})$ instead of simply plugging the MAP latent mean $\\mu_*$ into $\\sigma(\\mu_*)$?",
+      title: "Probit Moderation at Zero vs Large Latent Mean",
+      question: "At two uncertain test points where a Laplace GP classifier has large latent variance $\\sigma_*^2 = 25$, Point A has latent mean $\\mu_* = 0.0$ and Point B has $\\mu_* = 4.0$. How does probit moderation $\\sigma(\\mu_* / \\sqrt{1 + \\pi \\sigma_*^2 / 8})$ change each prediction relative to naive plug-in $\\sigma(\\mu_*)$?",
       options: [
-        "To eliminate the need for Newton optimization when locating the MAP mode $\\hat{f}$",
-        "To approximate integrating the logistic sigmoid over the Gaussian latent posterior $\\mathcal{N}(\\mu_*, \\sigma_*^2)$, tempering overconfident probabilities when $\\sigma_*^2$ is large",
-        "To enforce a hard zero-error margin on overlapping binary class clusters",
-        "To convert discrete binary labels $\\{-1, +1\\}$ into continuous Gaussian regression noise"
+        "It pushes both Point A and Point B strictly closer to `1.0` because variance is positive",
+        "Point A stays exact at `0.50`, whereas Point B's overconfident plug-in probability (`0.98`) is tempered sharply down to roughly `0.77`",
+        "It shifts Point A away from `0.50` while leaving Point B unchanged at `0.98`",
+        "It forces both Point A and Point B identically to `0.50` whenever $\\sigma_*^2 > 10$"
       ],
       correctIndex: 1,
-      hint: "Compare a point-estimate plug-in $\\sigma(\\mu_*)$ against averaging $\\int \\sigma(f_*)\\,\\mathcal{N}(f_* \\mid \\mu_*, \\sigma_*^2)\\,df_*$.",
-      explanation: "Plug-in $\\sigma(\\mu_*)$ ignores latent uncertainty $\\sigma_*^2$ and stays overconfident far from data. Probit moderation approximates the full Bayesian integral, scaling the effective logit down by $(1 + \\pi \\sigma_*^2 / 8)^{-1/2}$."
+      hint: "When you evaluate $\\mu_* / \\sqrt{1 + \\pi(25)/8} \\approx \\mu_* / 3.29$ at $\\mu_* = 0.0$ versus $\\mu_* = 4.0$, which probability shifts?",
+      explanation: "Dividing $\\mu_* = 0.0$ by `3.29` leaves `0.0` (`p = 0.50`) unchanged because the decision boundary is symmetric. Dividing $\\mu_* = 4.0$ by `3.29` drops the effective logit to `1.22`, pulling naive plug-in $\\sigma(4.0) \\approx 0.98$ honestly down to $\\sigma(1.22) \\approx 0.77$."
     }
   ],
 

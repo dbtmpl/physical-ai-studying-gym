@@ -438,7 +438,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       id: "intro-1-setup",
       kicker: "Problem Setup",
       title: "1. Why Neural PDE Surrogates Blur Sharp Pressure Shocks",
-      body: "Imagine high-speed air rushing down a shock tube or over a supersonic jet wing. In real aerodynamics, pressure stays flat upstream, jumps abruptly across a razor-thin shock wave, and then rings softly in a trailing wake. On screen right now is a 1D slice of that pressure profile across normalized position $x \\in [0, 1]$, where the dashed black curve is exact physical truth with a steep shock at $x = 0.38$.\n\nTo replace slow numerical PDE solvers during design loops, engineers train fast neural surrogates. The solid orange curve is a live 24-unit **coordinate MLP** (a neural network mapping raw position $x$ directly to predicted value $\\hat{y}(x)$), fitted to `64` sample points with the **Adam** gradient optimizer. The HUD tracks `ReLU Test MSE`, the average squared error against dense clean ground truth. Notice how the orange curve captures the broad tilt quickly yet smears straight across the sharp $x = 0.38$ shock. That blurring is not real physical viscosity; it is a neural training artifact called **spectral bias**, which we diagnose next.",
+      body: "High-speed airflow over a supersonic wing stays flat upstream, jumps abruptly across a razor-thin shock wave, and rings softly in a trailing wake. On screen right now is a 1D slice of that pressure profile across normalized position $x \\in [0, 1]$, where the dashed black curve is exact physical truth with a steep shock at $x = 0.38$.\n\nTo replace slow PDE solvers during design loops, engineers fit a **coordinate MLP** $\\hat{y}_\\theta(x)$ (a neural network mapping raw position $x$ directly to pressure) by minimizing squared error $\\mathcal{L}(\\theta) = \\frac{1}{N}\\sum_{i=1}^N (\\hat{y}_\\theta(x_i) - y_i)^2$ over `64` samples with **Adam**. The solid orange curve shows this live 24-unit network alongside `ReLU Test MSE` (mean squared error on dense clean truth). Notice how orange matches the broad tilt quickly yet smears straight across the $x = 0.38$ shock: that blurring is not real physical viscosity, but a neural training artifact called **spectral bias**, which we diagnose next.",
       callout:
         "Orange Plain ReLU captures the broad slope quickly yet smears across the sharp $x = 0.38$ shock, a neural training artifact rather than fluid viscosity.",
       presetPatch: {
@@ -459,7 +459,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       id: "intro-2-spectral-bias",
       kicker: "Frequency Bias",
       title: "2. Reading the FFT Error Spectrum: Why Sharp Cliffs Stay Blurry",
-      body: "Slide 1 showed the plain ReLU network smoothing over the sharp $x = 0.38$ shock. To see why gradient descent stalls there, think of any curve as a recipe of smooth waves, ranging from broad gentle swells (low **wavenumber** $k = 1$) to fine rapid wiggles (high wavenumber $k = 16$). Sharp jumps require strong high-$k$ waves.\n\nDuring training, how fast a wide neural network shrinks error in wave mode $k$ is governed by its **Neural Tangent Kernel (NTK)**, a mathematical operator describing how a weight update at one coordinate nudges predictions elsewhere. Error in mode $k$ decays as $e^{-\\lambda_k t}$, where plain ReLU eigenvalues plunge like $\\lambda_k \\sim 1/k^2$: a sharp $k = 10$ shock feature converges roughly `100` times slower than a broad $k = 1$ slope! Below the curve, the **FFT Error Spectrum** decomposes $\\hat{y}(x) - y_{\\text{true}}(x)$ by wavenumber $k$ on a $\\log_{10}$ scale from $10^{-4}$ (tiny) to $10^0$ (large). Tall orange bars lingering on the right confirm that plain ReLU is specifically stuck on high-$k$ detail. Next, we cure that bottleneck by changing how we represent $x$.",
+      body: "Slide 1 showed the plain ReLU network smoothing over the sharp $x = 0.38$ shock. To see why gradient descent stalls there, decompose any curve into Fourier waves ranging from broad gentle swells (low **wavenumber** $k = 1$) to fine rapid wiggles (high wavenumber $k = 16$); sharp jumps demand strong high-$k$ waves.\n\nDuring training, how fast a wide neural network shrinks error in wave mode $k$ is governed by its **Neural Tangent Kernel (NTK)**, an operator measuring how weight updates at one coordinate shift predictions elsewhere. Residual error in mode $k$ decays as $e^{-\\lambda_k t}$, where plain ReLU eigenvalues plunge like $\\lambda_k \\sim 1/k^2$: a sharp $k = 10$ shock feature converges roughly `100` times slower than a broad $k = 1$ slope! Below the curve, the **FFT Error Spectrum** plots $|\\hat{y}_k - y_k|$ across wavenumbers $k = 1..16$ on a $\\log_{10}$ scale from $10^{-4}$ to $10^0$. Tall orange bars lingering on the right confirm plain ReLU is specifically stuck on high-$k$ detail. Next, we cure that bottleneck by changing how we represent $x$.",
       callout:
         "Tall orange bars on the right half of the FFT chart prove plain ReLU struggles specifically with fine high-wavenumber features.",
       presetPatch: {
@@ -480,7 +480,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       id: "intro-3-rff-preview",
       kicker: "Fourier Features",
       title: "3. Fixing Blurry Cliffs With Random Fourier Features (RFF)",
-      body: "Slide 2 revealed that plain ReLU starves high-$k$ waves because its NTK eigenvalues decay as $1/k^2$. **Random Fourier Features (RFF)** cure this spectral bias without changing the network size or optimizer. Before the first hidden layer, we lift each scalar coordinate $x$ into a vector of fixed sine and cosine waves $[\\cos(2\\pi\\sigma B x), \\sin(2\\pi\\sigma B x)]$. Here $B$ is a fixed table of random base frequencies drawn once, and the **bandwidth** $\\sigma$ controls how fast those input harmonics oscillate.\n\nPresenting coordinates through oscillating waves flattens the NTK learning speed across wavenumbers up to scale $\\sigma$. On screen right now at moderate $\\sigma = 5.5$, the solid blue RFF curve snaps cleanly onto both the $x = 0.38$ shock and the trailing wake ripples. On the FFT chart below, every blue high-$k$ error bar plunges far below orange ReLU. That raises an immediate engineering question for Slide 4: if raising $\\sigma$ helps so much, what breaks if we crank $\\sigma$ too high?",
+      body: "Slide 2 revealed that plain ReLU starves high-$k$ waves because its NTK eigenvalues decay as $1/k^2$. **Random Fourier Features (RFF)** cure this spectral bias without changing network size or optimizer. Before the first hidden layer, we lift each scalar coordinate $x$ into fixed sine and cosine waves $\\gamma(x) = [\\cos(2\\pi\\sigma B x), \\sin(2\\pi\\sigma B x)]$, where $B$ is a fixed table of random base frequencies drawn once and the **bandwidth** $\\sigma$ scales how rapidly those input harmonics oscillate.\n\nPresenting coordinates through oscillating waves creates a shift-invariant Fourier kernel whose NTK learning speeds stay flat across wavenumbers up to scale $\\sigma$. On screen right now at moderate $\\sigma = 5.5$, the solid blue RFF curve snaps cleanly onto both the $x = 0.38$ shock and the trailing wake ripples, dropping every blue high-$k$ FFT error bar far below orange ReLU. That raises an immediate engineering question for Slide 4: if raising $\\sigma$ helps so much, what breaks when $\\sigma$ is pushed too high?",
       callout:
         "At moderate bandwidth $\\sigma = 5.5$, blue RFF resolves both the steep $x = 0.38$ shock and trailing wake ripples with the exact same 24-unit MLP.",
       presetPatch: {
@@ -501,7 +501,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       id: "intro-4-roadmap",
       kicker: "Two Deeper Traps",
       title: "4. Beyond Blurry Shocks: Noise Ringing and Symmetric Geometry",
-      body: "Slide 3 showed moderate Fourier bandwidth snapping cleanly onto sharp shocks. Unfortunately, real engineering meshes exported from **CAD** (Computer-Aided Design) carry tiny coordinate measurement or tessellation **jitter** $\\delta$, nudging the gray training dots slightly off the clean curve. Look at the jagged blue curve on screen right now at extreme bandwidth $\\sigma = 16$: instead of stopping at the true shock, the model overfits noise between dots with wild **Runge-Gibbs ringing**. That neural artifact inflates **Sobolev slope error** $\\|\\nabla e\\|$ (average derivative mismatch), ruining derived heat fluxes and wall shear stresses.\n\nIn Steps 1 through 3, you will test ReLU spectral bias, tune RFF bandwidth $\\sigma$, and trigger this noise-ringing trap firsthand. Then Step 4 switches to a 2D **2-vane turbine channel**, revealing a second failure mode where identical local coordinates collide across symmetric walls until global geometry and surface normals restore uniqueness.",
+      body: "Slide 3 showed moderate Fourier bandwidth snapping cleanly onto sharp shocks. Unfortunately, real meshes exported from **CAD** (Computer-Aided Design) carry slight coordinate or tessellation **jitter** $\\delta$, nudging the gray training dots off the clean curve. Look at the jagged blue curve on screen right now at extreme bandwidth $\\sigma = 16$: instead of stopping at the true shock, the network interpolates noise between dots with wild **Runge-Gibbs ringing**. Because differentiating a frequency-$k$ ripple multiplies its amplitude by $2\\pi k$, this neural artifact explodes **Sobolev slope error** $\\|\\nabla e\\| = (\\int |d\\hat{y}/dx - dy/dx|^2 dx)^{1/2}$, ruining derived heat fluxes and wall shear stresses.\n\nIn the guided experiments ahead, you will test ReLU spectral bias, tune RFF bandwidth $\\sigma$, trigger this noise-ringing trap under CAD jitter, and then move to a 2D **2-vane turbine channel** where identical local coordinates collide across symmetric walls until surface normals and global geometry restore uniqueness.",
       callout:
         "Extreme $\\sigma = 16$ under CAD jitter $\\delta = 0.07$ causes wild neural ringing between dots, spiking derivative error $\\|\\nabla e\\|$.",
       presetPatch: {
@@ -626,9 +626,9 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
     {
       id: "ntk-spectral-bias",
       title: "Plain ReLU Spectral Bias on Shocks",
-      body: "Before changing architectures, test the simplest engineering question: can extra training time alone fix plain ReLU's blurred shock at $x = 0.38$? Right now the 24-unit coordinate MLP has trained for only `60` Adam epochs. Because a plain ReLU network's Neural Tangent Kernel eigenvalues decay rapidly as $\\lambda_k \\sim k^{-2}$, fine high-wavenumber modes shrink roughly `100` times slower than broad trends.\n\nDrag the vertical purple probe line right across the shock cliff at $x = 0.38$ to inspect live truth versus prediction values. Then extend the **Adam Epochs** training budget far into the long-training regime and watch whether extra gradient steps ever make the orange curve snap crisp across the shock and trailing wake ripples.",
+      body: "Slide 2 linked plain ReLU's blurry shock to its decaying Neural Tangent Kernel spectrum. Right now, the 24-unit coordinate MLP has trained for only `60` **Adam Epochs**, leaving the orange curve visibly smeared across the dashed black shock at $x = 0.38$ (marked by the vertical purple probe).\n\nA teammate inspects that `60`-epoch snapshot and argues that the blurry cliff is merely under-training: running Adam for several times as many epochs will snap the orange curve crisp across both the $x = 0.38$ shock and the trailing wake ripples. Put that under-training claim to the test in the long-training regime and inspect the live probe across the shock.",
       tryPrompt:
-        "Give the plain ReLU network a much longer training budget and inspect the live purple probe at $x = 0.38$ to test whether extra epochs alone sharpen the shock.",
+        "Test the under-training hypothesis by evaluating plain ReLU in the long-training regime and probing truth versus prediction at the $x = 0.38$ shock.",
       presetPatch: {
         archView: "relu",
         rffSigma: 5.5,
@@ -647,8 +647,8 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       resetSimOnEnter: true,
       goal: {
         prompt:
-          "Run a long training budget on Plain ReLU to verify that spectral bias keeps smoothing the shock even after extensive optimization.",
-        hint: "Move the Adam Epochs slider well into the upper half of its range (hundreds of epochs) and watch the orange curve near $x = 0.38$.",
+          "Evaluate plain ReLU under an extended training budget to test whether extra optimization alone resolves the sharp shock.",
+        hint: "If plain ReLU is only under-trained at `60` epochs, what happens to the orange cliff at $x = 0.38$ and `High-k MSE` when you multiply the **Adam Epochs** budget severalfold?",
         check: (_sim, params) => Number(params.trainEpochs ?? 60) >= 280,
         progressText: (sim, params) => {
           const r = ensureResult(sim, params);
@@ -658,7 +658,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       takeaway:
         "Plain ReLU coordinate MLPs suffer strong NTK spectral bias, smoothing over steep shocks even after hundreds of Adam training epochs.",
       whyExplanation:
-        "Extending optimization far into the long-training regime exposed why waiting longer is an inefficient fix for blurry PDE surrogates. Because plain ReLU's NTK spectrum starves high-wavenumber eigenvalues at rate $k^{-2}$, gradient descent puts almost all of its early progress into broad slopes while leaving the sharp $x = 0.38$ discontinuity smeared.",
+        "Extending optimization far into the long-training regime refuted the under-training hypothesis. Because plain ReLU's Neural Tangent Kernel eigenvalues decay as $\\lambda_k \\sim k^{-2}$, its Gram condition number grows like $k_{\\max}^2$, causing sharp $k = 10$ shock modes to converge roughly `100` times slower than broad slopes even under Adam. The honest tradeoff: this built-in low-frequency smoothing can actually help resist noise on gentle fields, yet makes plain coordinate MLPs poorly suited for sharp shocks or boundary layers.",
       camera: { scale: 1.12, nx: 0.45, ny: 0.48 },
       formalization: {
         label: "Formalize: NTK Eigenvalue Decay",
@@ -675,7 +675,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
           id: "bridge-2a-rff-lifting",
           kicker: "Concept Bridge",
           title: "Lifting Coordinates With Random Fourier Features (RFF)",
-          body: "In Step 1, giving plain ReLU hundreds of extra training epochs still left the $x = 0.38$ shock blurred. **Random Fourier Features (RFF)** break that bottleneck at the input layer. Instead of feeding raw $x$ into the MLP, we map $x$ through a fixed random frequency matrix $B$ scaled by a single **bandwidth knob** $\\sigma$: $\\gamma(x) = [\\cos(2\\pi\\sigma B x), \\sin(2\\pi\\sigma B x)]$.\n\nThink of $\\sigma$ as tuning the finest musical pitch available to the network. At low $\\sigma = 1.0$, the input waves are too broad to carve a steep cliff, so the blue RFF curve looks just as blurry as orange ReLU. Below the curve, the **FFT Error Spectrum** plots error magnitude $|\\hat{e}_k|$ across wavenumbers $k = 1$ through $16$ on a $\\log_{10}$ scale, with an interactive $\\sigma$ rail right beneath it. Next, you will widen $\\sigma$ directly and watch the high-$k$ spectrum collapse.",
+          body: "In Step 1, giving plain ReLU hundreds of extra training epochs still left the $x = 0.38$ shock blurred. **Random Fourier Features (RFF)** break that bottleneck at the input layer by lifting $x$ through a fixed random frequency table $B$ scaled by **bandwidth** $\\sigma$: $\\gamma(x) = [\\cos(2\\pi\\sigma B x), \\sin(2\\pi\\sigma B x)]$, inducing the shift-invariant kernel $K_\\gamma(x, x') = \\frac{1}{m}\\sum_{j=1}^m \\cos(2\\pi\\sigma b_j(x - x'))$.\n\nAt low $\\sigma = 1.0$ right now, the input harmonics oscillate too slowly to carve a steep cliff, so blue RFF looks nearly as blurry as orange ReLU. Below the curve, the **FFT Error Spectrum** plots error magnitude $|\\hat{e}_k|$ across wavenumbers $k = 1..16$ on a $\\log_{10}$ scale above the interactive $\\sigma$ rail. Next, you will test whether tuning $\\sigma$ alone lets this same 24-unit MLP conquer the shock.",
           callout:
             "Compare blue RFF against orange ReLU on the FFT bars below: when $\\sigma$ is too low, both networks stall on high-$k$ shock modes.",
           presetPatch: {
@@ -694,9 +694,9 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
           camera: { scale: 1.04, nx: 0.50, ny: 0.52 }
         }
       ],
-      body: "Right now both networks start on equal footing: the Fourier bandwidth sits down at $\\sigma = 1.0$, so blue RFF blurs the $x = 0.38$ shock almost as badly as orange ReLU. Raising $\\sigma$ widens the effective bandwidth of the network's Neural Tangent Kernel, letting Adam learn steep jumps and fine wake ripples at nearly the same speed as smooth slopes.\n\nDrag the $\\sigma$ handle along the bottom rail (or use the **Fourier Scale** slider) to widen the Fourier feature bandwidth until the blue curve locks sharply onto both the shock cliff and the trailing wake oscillations, driving blue `RFF Test MSE` and high-$k$ FFT error bars cleanly below plain ReLU.",
+      body: "Both 24-unit networks now start on equal footing: with Fourier bandwidth at $\\sigma = 1.0$, blue RFF blurs the $x = 0.38$ shock almost as badly as orange ReLU and its high-$k$ FFT error bars sit nearly just as tall.\n\nA colleague inspects this $\\sigma = 1.0$ failure and concludes that a 24-unit MLP simply lacks enough neurons to represent a sharp discontinuity and wake ripples, regardless of how coordinates are encoded. Test that capacity-limit claim by exploring the **Fourier Scale** $\\sigma$ to see whether input-frequency tuning alone resolves the shock and drives high-$k$ blue error cleanly below plain ReLU.",
       tryPrompt:
-        "Widen the Fourier bandwidth along the bottom $\\sigma$ rail until the blue curve snaps sharply onto the shock and wake ripples, crushing the high-$k$ blue FFT bars below orange ReLU.",
+        "Falsify the capacity-limit claim by finding a Fourier scale $\\sigma$ where the same 24-unit MLP sharply resolves the shock and beats plain ReLU across high-wavenumber modes.",
       presetPatch: {
         archView: "both",
         rffSigma: 1.0,
@@ -715,8 +715,8 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       resetSimOnEnter: true,
       goal: {
         prompt:
-          "Tune the Fourier bandwidth so RFF sharply resolves the shock and wake, driving clean test error well below plain ReLU across high-wavenumber modes.",
-        hint: "Slide the $\\sigma$ handle rightward out of the low-frequency regime into a moderate bandwidth range until the blue curve hugs the shock jump and `RFF Test MSE` drops below `1.5e-2`.",
+          "Find a Fourier bandwidth regime where RFF resolves the shock and wake cleanly, beating plain ReLU on both test MSE and high-wavenumber error.",
+        hint: "At $\\sigma = 1.0$, the input sinusoids oscillate too slowly to carve a steep cliff; how do the blue high-$k$ FFT error bars and `RFF Test MSE` respond as you tune $\\sigma$ to match the shock's spatial frequency?",
         check: (sim, params) => {
           const r = ensureResult(sim, params);
           return sim.rffSigma >= 4.0 && r.rff.testMse < 0.015 && r.rff.highKMse < r.relu.highKMse;
@@ -728,22 +728,22 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       },
       microCheck: {
         question:
-          "How do Random Fourier Features $\\gamma(x) = [\\cos(2\\pi\\sigma B x), \\sin(2\\pi\\sigma B x)]$ overcome Plain ReLU's spectral bias on sharp shocks?",
+          "Two identical 24-unit RFF MLPs train on a clean signal whose dominant shock energy extends up to wavenumber $k = 10$: Model A uses $\\sigma = 0.5$ and Model B uses $\\sigma = 6.0$. Why does Model A still blur the shock despite using sine and cosine features?",
         options: [
-          "They lift 1D coordinates onto higher-frequency trigonometric harmonics, flattening the NTK eigenvalue spectrum up to bandwidth scale $\\sigma$.",
-          "They enforce $\\det J = 1$ on every hidden weight matrix during Adam updates.",
-          "They replace backpropagation with an exact tridiagonal linear solver.",
-          "They low-pass filter the target shock until every discontinuity disappears."
+          "Its induced Fourier NTK spectrum $\\hat{K}_\\gamma(k) \\propto \\exp(-k^2 / (2\\sigma^2))$ cuts off exponentially far below $k = 10$, starving high-wavenumber eigenvalues.",
+          "Sine and cosine embeddings only work when $\\sigma$ is an exact integer multiple of $k$.",
+          "Low $\\sigma$ turns off backpropagation through the hidden ReLU layers during Adam updates.",
+          "At $\\sigma = 0.5$, the network overfits inter-sample noise and triggers Runge-Gibbs ringing."
         ],
         correctIndex: 0,
-        hint: "Think about how lifting inputs into sine and cosine waves alters the frequency decay of the Neural Tangent Kernel.",
+        hint: "Check how the stationary Gaussian Fourier kernel spectrum $\\hat{K}_\\gamma(k) \\propto \\exp(-k^2 / (2\\sigma^2))$ behaves at $k = 10$ when $\\sigma = 0.5$ versus $\\sigma = 6.0$?",
         explanation:
-          "Random Fourier embeddings turn the coordinate kernel into a shift-invariant trigonometric kernel whose bandwidth scales directly with $\\sigma$. Flattening the NTK spectrum allows ordinary Adam updates to fit high-wavenumber shock and wake modes rapidly."
+          "Random Fourier features do not magically remove spectral bias for arbitrary $\\sigma$; they replace ReLU's fixed $k^{-2}$ decay with a tunable Gaussian passband of width $\\sigma$. At $\\sigma = 0.5$, eigenvalues at $k = 10$ are exponentially suppressed, whereas $\\sigma = 6.0$ flattens the kernel across $k = 1..10$."
       },
       takeaway:
         "Lifting coordinates through Random Fourier Features tunes NTK bandwidth directly via $\\sigma$ so standard MLPs can resolve sharp shocks.",
       whyExplanation:
-        "Raising $\\sigma$ widened the shift-invariant Fourier kernel and lifted the high-$k$ NTK eigenvalues so Adam could reduce sharp shock error at nearly the same pace as smooth background slopes. That explains why blue bars dropped across $k \\ge 5$ without adding a single extra hidden neuron.",
+        "Finding a moderate bandwidth $\\sigma$ refuted the neuron-count hypothesis: the exact same 24-unit MLP snapped onto both the $x = 0.38$ shock and wake ripples once $\\sigma$ widened the shift-invariant Fourier kernel and lifted high-$k$ NTK eigenvalues across $k \\ge 5$. The engineering tradeoff: widening $\\sigma$ narrows the kernel's spatial support, which improves resolution on clean shocks yet increases sensitivity to measurement noise, the exact trap tested next.",
       camera: { scale: 1.04, nx: 0.50, ny: 0.54 },
       formalization: {
         label: "Formalize: Shift-Invariant Fourier NTK",
@@ -761,9 +761,9 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
           id: "bridge-3a-cad-sobolev",
           kicker: "Concept Bridge",
           title: "CAD Sample Jitter, Train-vs-Test Gap & Sobolev Slope Error",
-          body: "Step 2 showed that widening $\\sigma$ resolves clean shocks dramatically. So why not set $\\sigma$ as high as possible on every physics dataset? Real industrial meshes imported from **CAD** (Computer-Aided Design) carry slight coordinate or sensor **jitter** $\\delta$, nudging the `64` gray training dots slightly above and below the true curve.\n\nHere we separate two error scores carefully. `Train MSE` measures error on those noisy gray sample dots, whereas `Test MSE` measures error on dense unseen clean truth. When $\\sigma$ is pushed too high, the flexible Fourier basis wiggles wildly between dots to interpolate noise, an overfitting artifact called **Runge-Gibbs ringing**. Even while `Train MSE` keeps falling in the Inspector, clean `Test MSE` reverses higher and **Sobolev slope error** $\\|\\nabla e\\|$ (average derivative mismatch $|d\\hat{y}/dx - dy/dx|$) explodes, wrecking physical quantities like heat flux and wall shear stress.",
+          body: "Step 2 showed that widening $\\sigma$ resolves clean shocks dramatically. So why not set $\\sigma$ as high as possible on every physics dataset? Real industrial meshes exported from **CAD** (Computer-Aided Design) carry slight coordinate or sensor **jitter** $\\delta$, nudging the `64` gray training dots slightly above and below the clean curve.\n\nHere we separate two error scores carefully: `Train MSE` measures error on those noisy gray sample dots, whereas `Test MSE` measures error on dense unseen clean truth. When $\\sigma$ exceeds the physical signal bandwidth, the flexible Fourier basis wiggles wildly between dots to interpolate noise, an overfitting artifact called **Runge-Gibbs ringing**. Even while noisy `Train MSE` keeps falling, clean `Test MSE` reverses higher and **Sobolev slope error** $\\|\\nabla e\\|$ explodes, wrecking derived heat flux and wall shear stress. Next, you will put the 'more bandwidth is always better' rule to the test.",
           callout:
-            "Watch both the Live Inspector and `Slope ||∇e||`: overfitting CAD noise lowers training error while making clean test error and slopes far worse.",
+            "Compare `Train MSE` against clean `Test MSE` and `Slope ||∇e||`: overfitting CAD noise lowers training error while making clean test error and slopes far worse.",
           presetPatch: {
             archView: "both",
             rffSigma: 5.5,
@@ -780,9 +780,9 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
           camera: { scale: 1.06, nx: 0.48, ny: 0.52 }
         }
       ],
-      body: "On screen right now, realistic **CAD Sample Jitter** is active, shifting the `64` gray training dots slightly off the dashed black truth. At moderate bandwidth $\\sigma = 5.5$, the blue RFF curve stays well-behaved because its input harmonics are smooth enough to average out point-to-point mesh noise while still tracking the shock.\n\nNow intentionally break that balance to witness the high-bandwidth overfitting trap. Keep CAD jitter active and over-widen the Fourier bandwidth along the bottom $\\sigma$ rail until rapid **Runge-Gibbs ringing** erupts between training dots, clean `Test MSE` rises above `Train MSE`, and `Slope ||∇e||` spikes upward.",
+      body: "On screen right now, realistic **CAD Sample Jitter** ($\\delta = 0.06$) shifts the `64` gray training dots off the dashed black truth. At moderate bandwidth $\\sigma = 5.5$, blue RFF still tracks the shock cleanly while averaging through the mesh jitter.\n\nA developer extrapolates from Step 2 and claims that pushing Fourier bandwidth $\\sigma$ even higher under this CAD jitter must always improve surrogate fidelity whenever `Train MSE` keeps dropping. Keeping realistic CAD jitter active ($\\delta \\ge 0.05$), test whether you can falsify that claim and expose a regime where clean `Test MSE` reverses above noisy `Train MSE`.",
       tryPrompt:
-        "Keep CAD sample jitter active and over-widen the Fourier bandwidth until noise ringing erupts between dots and clean test error exceeds training error.",
+        "Keeping realistic CAD jitter active, falsify the 'more bandwidth is always better' claim by finding a regime where clean Test MSE reverses above noisy Train MSE.",
       presetPatch: {
         archView: "both",
         rffSigma: 5.5,
@@ -802,8 +802,8 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       showInspectorInGuided: true,
       goal: {
         prompt:
-          "Under active CAD jitter, over-tune the Fourier bandwidth into the noise-ringing regime where clean Test MSE exceeds noisy Train MSE.",
-        hint: "Keep CAD Sample Jitter near its starting noisy level and drag the $\\sigma$ handle far to the right end of the rail until wild blue wiggles trigger the ringing warning.",
+          "Under active CAD jitter, expose the noise-ringing regime where clean Test MSE exceeds noisy Train MSE.",
+        hint: "While keeping CAD sample jitter active, what happens to the blue curve between the jittered gray dots, and to clean Test MSE versus noisy Train MSE, when the Fourier basis oscillates faster than the sample spacing?",
         check: (sim, params) => {
           const r = ensureResult(sim, params);
           return (
@@ -819,22 +819,22 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       },
       microCheck: {
         question:
-          "When CAD sample jitter $\\delta > 0$ is present, why does cranking Fourier bandwidth $\\sigma$ far above the shock's natural scale degrade physical surrogate accuracy?",
+          "An over-tuned RFF surrogate fits noisy CAD dots by adding a tiny spurious ripple $e(x) = 0.02\\sin(2\\pi k x)$ at wavenumber $k = 15$. Why does its Sobolev slope error $\\|\\nabla e\\|$ explode even though pointwise value error stays below `0.02`?",
         options: [
-          "High-frequency Fourier modes fit point-to-point sample jitter between nodes, worsening unseen Test MSE and exploding Sobolev derivative error $\\|\\nabla e\\|$.",
-          "Large $\\sigma$ forces all ReLU activations to zero everywhere on $[0, 1]$.",
-          "CAD jitter removes the true pressure discontinuity at $x = 0.38$ from physics.",
-          "High $\\sigma$ turns off Adam momentum inside the output layer."
+          "Differentiating $\\sin(2\\pi k x)$ multiplies the ripple amplitude by $2\\pi k \\approx 94$, turning a `0.02` value error into a `~1.88` derivative spike.",
+          "Pointwise MSE ignores all errors located inside the trailing wake $x > 0.5$.",
+          "Large $\\sigma$ divides the spatial gradient by $2\\pi k$, making the true shock slope appear infinitely steep.",
+          "CAD jitter shifts the $x = 0.38$ shock physically to the right boundary $x = 1$."
         ],
         correctIndex: 0,
-        hint: "Look closely at the wild blue oscillations connecting the noisy gray dots between clean truth points.",
+        hint: "Take the derivative $\\frac{d}{dx}[0.02\\sin(2\\pi k x)]$ with respect to $x$: what factor scales the ripple amplitude at $k = 15$?",
         explanation:
-          "Excessively high bandwidth lets the network memorize sample noise between training points. While training loss on those jittered dots drops, wild inter-sample wiggles blow up spatial derivatives and hurt generalization on clean unseen coordinates."
+          "In Fourier space, taking one spatial derivative multiplies mode $k$ by $2\\pi k$, so the Sobolev $H^1$ energy weights mode $k$ by $4\\pi^2 k^2$. A tiny `0.02` inter-sample wiggle at $k = 15$ creates a massive $0.02 \\times 30\\pi \\approx 1.88$ slope error, corrupting physical fluxes and stresses."
       },
       takeaway:
         "Over-tuned Fourier bandwidth under noisy CAD samples triggers Runge-Gibbs ringing, reversing the train-test gap and spiking derivative error.",
       whyExplanation:
-        "Pushing $\\sigma$ into the extreme high-frequency regime under noisy CAD coordinates demonstrated the bias-variance tradeoff in frequency space. Too little bandwidth blurs real shocks, while excessive bandwidth memorizes point jitter and destroys spatial derivatives, which is why practical physics surrogates pair moderate $\\sigma$ with Sobolev derivative regularization or spectral mode truncation.",
+        "Driving $\\sigma$ into the extreme high-frequency regime under active CAD jitter falsified the monotonic-bandwidth claim and revealed the frequency-domain bias-variance tradeoff. Once input harmonics oscillate faster than sample spacing, the MLP memorizes point jitter between nodes, driving noisy `Train MSE` down while clean `Test MSE` reverses higher and Sobolev derivative error $\\|\\nabla e\\|$ surges by factor $2\\pi k$. Practical physics surrogates therefore match $\\sigma$ to the physical spectrum and pair it with Sobolev derivative supervision or spectral mode truncation.",
       camera: { scale: 1.06, nx: 0.48, ny: 0.52 },
       formalization: {
         label: "Formalize: Sobolev Derivative Regularization",
@@ -852,7 +852,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
           id: "bridge-4a-two-vane-channel",
           kicker: "Concept Bridge 1 of 2",
           title: "Meet the 2-Vane Channel: Pressure Side vs. Suction Side",
-          body: "Steps 1 through 3 mastered 1D frequency resolution and noise tradeoffs. Now we move to a 2D fluid passage between two curved turbine blades, controlled by blade bend (**camber** $\\kappa$) and chord position $x_c$ from `0` (leading nose) to `1` (trailing tail). Incoming air enters from left to right. Because the curved passage turns the flow, the upper orange blade wall experiences positive pressure ($C_p > 0$, labeled $P_+$), where **pressure coefficient** $C_p$ measures dimensionless push relative to ambient flow. The lower blue wall experiences negative suction ($C_p < 0$, labeled $P_-$) as air accelerates around its curve.\n\nNotice the vertical dashed line linking one orange dot near the upper wall and one blue dot near the lower wall. A popular local geometric feature is the **signed distance function** $\\mathrm{sdf}$, which records only the shortest scalar distance to the nearest solid wall. Because both dots sit equally close to their walls at the same chord slice, scalar $\\mathrm{sdf}$ alone cannot tell which side of the passage a point belongs to.",
+          body: "Steps 1 through 3 mastered 1D frequency resolution and noise tradeoffs. Now we move to a 2D fluid passage between two curved turbine blades, controlled by blade bend (**camber** $\\kappa$) and chord position $x_c$ from `0` (leading nose) to `1` (trailing tail). Incoming air enters from left to right. Because the curved passage turns the flow, the upper orange blade wall experiences positive pressure ($C_p > 0$, labeled $P_+$), where **pressure coefficient** $C_p$ measures dimensionless push relative to ambient flow, while the lower blue wall experiences negative suction ($C_p < 0$, labeled $P_-$).\n\nNotice the vertical dashed line linking one orange dot near the upper wall and one blue dot near the lower wall. A popular local geometric feature is the **signed distance function** $\\mathrm{sdf}$, which records only the shortest scalar distance to the nearest solid wall. Because both dots sit equally close to their walls at the same chord slice, scalar $\\mathrm{sdf}$ alone cannot tell which side of the passage a point belongs to. Next, we see why even infinite Fourier bandwidth cannot break this collision.",
           callout:
             "Upper orange $P_+$ carries positive pressure ($C_p > 0$) while lower blue $P_-$ carries negative suction ($C_p < 0$), yet both share identical local wall distance.",
           presetPatch: {
@@ -873,7 +873,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
           id: "bridge-4b-normals-uniqueness",
           kicker: "Concept Bridge 2 of 2",
           title: "Why Local-Only Inputs Collapse and How Surface Normals Fix It",
-          body: "Here is why even infinite Fourier bandwidth $\\sigma$ cannot solve the 2-vane channel from local coordinates alone. A deterministic neural network is a mathematical function: if you feed it the exact same input tuple twice, it can return only **one** output number. When opposite faces in a symmetric channel present identical local $(x, y, \\mathrm{sdf})$ features, minimizing squared error forces the MLP to output the compromise average of $P_+$ and $P_-$ for both walls, creating a severe prediction error called **identical-input collapse**.\n\nHow do modern neural CFD architectures like GeoTransolver break this symmetry? They inject **outward surface normals** $\\mathbf{n}_\\Gamma$ (unit arrows pointing perpendicular out of each wall into the fluid, shown in green on screen) together with global geometry tokens describing blade camber and channel orientation. Because the upper and lower walls point in opposite directions, their input vectors immediately become distinct and uniquely separable.",
+          body: "Here is why even infinite Fourier bandwidth $\\sigma$ cannot solve the 2-vane channel from local coordinates alone. A deterministic neural network is a single-valued mathematical function: if you feed it the exact same input tuple twice, it can return only **one** output number. When opposite faces in a symmetric channel present identical local $(x, y, \\mathrm{sdf})$ features, minimizing squared error forces the MLP to output the compromise conditional mean $\\frac{1}{2}(C_p(P_+) + C_p(P_-))$ for both walls, creating a severe prediction error called **identical-input collapse**.\n\nModern neural CFD architectures like GeoTransolver break this symmetry by injecting **outward surface normals** $\\mathbf{n}_\\Gamma$ (unit arrows pointing perpendicular out of each wall into the fluid, shown in green on screen) together with global geometry tokens describing blade camber and channel orientation. Because the upper and lower walls face opposite directions, their input vectors immediately become distinct. Next, you will test what breaks this collision on the live channel.",
           callout:
             "Green outward normal arrows $\\mathbf{n}_\\Gamma$ point oppositely from the upper and lower walls, restoring a unique one-to-one mapping.",
           presetPatch: {
@@ -891,9 +891,9 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
           camera: { scale: 1.10, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Right now **Global Geo / Normal Cond.** is turned OFF, so the coordinate MLP sees only local $(x, y, \\mathrm{sdf})$ inputs. Compare the true $C_p$ values against the predicted $\\hat{y}$ readouts on the upper orange pressure wall ($P_+$) and lower blue suction wall ($P_-$): both walls collapse to the exact same averaged prediction, leaving `2-Vane Cp Err` very large.\n\nDrag the chord probe handle $x_c$ from nose to tail (and optionally vary **2-Vane Camber** $\\kappa$) to verify that identical-input collapse persists along the entire blade. Then enable the missing geometric orientation context so outward surface normals $\\mathbf{n}_\\Gamma$ and global camber features break the symmetry and let the model predict both pressure and suction faces accurately.",
+      body: "Right now the coordinate MLP sees only local $(x, y, \\mathrm{sdf})$ inputs along the 2-vane turbine channel. Compare the true $C_p$ values against the predicted $\\hat{y}$ readouts on upper orange $P_+$ and lower blue $P_-$: both walls collapse to the exact same averaged number, leaving `2-Vane Cp Err` very large.\n\nAn aerodynamicist conjectures that increasing **2-Vane Camber** $\\kappa$ to widen the physical pressure difference between the two blades will help the local $(x, y, \\mathrm{sdf})$ network separate them. Test that conjecture along the chord probe $x_c$, then identify which input change actually collapses `2-Vane Cp Err` near zero.",
       tryPrompt:
-        "Inspect the local-only pressure collision along the blade chord, then supply geometric orientation context to separate the pressure and suction faces accurately.",
+        "Test whether changing blade camber resolves the 2-vane pressure collision along the chord, then supply the missing geometric context needed to drive `2-Vane Cp Err` near zero.",
       presetPatch: {
         archView: "both",
         rffSigma: 5.5,
@@ -912,8 +912,8 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       resetSimOnEnter: true,
       goal: {
         prompt:
-          "Break the 2-vane identical-input collapse by supplying surface-normal and global geometry conditioning so `2-Vane Cp Err` drops nearly to zero.",
-        hint: "Toggle Global Geo / Normal Cond. ON to reveal the green outward surface normals $\\mathbf{n}_\\Gamma$ and separate the upper orange and lower blue pressure predictions.",
+          "Resolve the 2-vane identical-input collapse so the surrogate separates pressure and suction faces with `2-Vane Cp Err` near zero.",
+        hint: "Why does increasing blade camber $\\kappa$ still leave upper $P_+$ and lower $P_-$ with the exact same local $(x, y, \\mathrm{sdf})$ tuple, and which available conditioning feature distinguishes opposite wall orientations?",
         check: (sim, params) =>
           Boolean(params.useGeoConditioning) && ensureResult(sim, params).vane.geoMlpError < 0.05,
         progressText: (sim, params) => {
@@ -925,7 +925,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       takeaway:
         "Identical local $(x, y, \\mathrm{sdf})$ inputs collapse opposite aerodynamic faces into one average unless surface normals and global geometry break symmetry.",
       whyExplanation:
-        "Enabling outward surface normals $\\mathbf{n}_\\Gamma$ and global camber conditioning resolved an architectural limitation that no amount of training data or Fourier frequency could fix. Because the upper and lower blade walls face opposite directions into the airflow, adding orientation and global shape tokens turned a many-to-one input collision into a clean one-to-one physical mapping.",
+        "Your test disproved the camber conjecture: stronger camber widens $|C_p(P_+) - C_p(P_-)|$ and actually increases the local-only Bayes error floor $\\frac{1}{2}|C_p(P_+) - C_p(P_-)|$ because opposite walls still map to identical $(x, y, \\mathrm{sdf})$ tuples. Enabling outward surface normals $\\mathbf{n}_\\Gamma$ and global geometry conditioning separates the two faces cleanly into a one-to-one mapping. The engineering tradeoff: computing reliable normals and global geometry tokens adds mesh preprocessing and attention overhead (as in GeoTransolver), yet is indispensable on symmetric blades and thin trailing edges.",
       camera: { scale: 1.10, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize: Geometry-Conditioned Neural Operators",
@@ -939,19 +939,20 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
   masteryQuiz: [
     {
       id: "lab06-q1-spectral-bias",
-      title: "Diagnosing NTK Spectral Bias",
+      title: "Quantitative NTK Convergence Scaling",
       question:
-        "When a plain ReLU coordinate MLP trains on a 1D pressure shock, why does it match the broad background slope quickly while leaving the sharp $x = 0.38$ jump blurred?",
+        "For a plain ReLU coordinate MLP whose NTK eigenvalues decay as $\\lambda_k \\sim k^{-2}$, suppose the broad $k = 1$ background slope drops to `1%` residual error in `20` steps of gradient flow. Roughly how many steps does a fine $k = 8$ wake ripple need under the same gradient flow?",
       options: [
-        "Gradient descent refuses to update weights on flat regions of the domain.",
-        "Its Neural Tangent Kernel eigenvalues decay rapidly with wavenumber $k$ ($\\lambda_k \\sim k^{-2}$), so smooth low-$k$ modes converge orders of magnitude faster than steep high-$k$ jumps.",
-        "Plain ReLU networks learn high-frequency noise first and completely ignore low-frequency slopes.",
-        "ReLU coordinate networks require periodic boundary conditions before Adam can compute gradients."
+        "Roughly `160` steps ($8\\times$ slower), because convergence time scales linearly with wavenumber $k$.",
+        "Roughly `1,280` steps ($64\\times$ slower), because mode decay rate scales as $1/k^2$ so convergence time grows as $k^2$.",
+        "Roughly `60` steps ($3\\times$ slower), because convergence time grows logarithmically as $\\log_2 k$.",
+        "Exactly `20` steps, because gradient flow reduces every Fourier mode simultaneously at the same rate."
       ],
       correctIndex: 1,
-      hint: "Compare the heights of the orange FFT error bars at low wavenumber $k = 1$ versus high wavenumber $k = 12$ to $16$.",
+      hint: "In $e^{-\\lambda_k t}$ with $\\lambda_k \\propto k^{-2}$, by what factor does $t$ need to grow to keep $\\lambda_k t$ constant when $k$ increases from `1` to `8`?",
       explanation:
-        "Under gradient flow, each spectral eigenmode shrinks as $e^{-\\lambda_k t}$. Because a plain ReLU network's NTK eigenvalues drop roughly as $k^{-2}$, smooth low-frequency shapes converge rapidly while steep discontinuities stall.",
+        "Reaching the same fractional decay $e^{-\\lambda_k t}$ requires $t \\propto 1/\\lambda_k \\propto k^2$. Raising wavenumber from $k = 1$ to $k = 8$ multiplies convergence time by $8^2 = 64$, turning `20` steps into roughly `1,280` steps."
+      ,
       presetPatch: {
         archView: "relu",
         rffSigma: 5.5,
@@ -965,19 +966,20 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
     },
     {
       id: "lab06-q2-sobolev-meaning",
-      title: "Role of Sobolev Derivative Error",
+      title: "Why Value MSE Misses Flux Errors",
       question:
-        "Why do computational physics surrogates monitor Sobolev slope error $\\|\\nabla e\\|$ alongside standard pointwise value MSE?",
+        "An engineer validates a neural temperature surrogate $\\hat{T}(x)$ on a heat-transfer problem, observes pointwise value MSE of `1e-4`, and concludes that predicted heat flux $q = -k_{\\text{cond}}\\nabla \\hat{T}$ must also be accurate to `1e-4`. What is the flaw in their conclusion?",
       options: [
-        "Ordinary MSE ignores every training point located near the middle of the domain.",
-        "Sobolev error automatically denoises raw CAD meshes without changing the network.",
-        "A ringing curve can pass close to noisy sample dots (low value MSE) while having wildly inaccurate slopes that ruin derived heat fluxes and shear stresses.",
-        "Sobolev regularization converts curved 2D airfoils into flat 1D plates."
+        "Pointwise MSE always overestimates derivative error by a factor of $2\\pi$.",
+        "Heat flux depends only on the spatial average of $\\hat{T}$, never on its local slope.",
+        "High-frequency ringing of tiny amplitude $\\epsilon$ at wavenumber $m$ contributes only $O(\\epsilon^2)$ to value MSE yet contributes $O(m^2 \\epsilon^2)$ to Sobolev gradient error $\\|\\nabla e\\|^2$, wrecking derived fluxes.",
+        "Squared-error loss automatically minimizes $\\|\\nabla e\\|$ whenever $N \\ge 64$ sample points are used."
       ],
       correctIndex: 2,
-      hint: "Think about high-$\\sigma$ ringing between gray sample dots: value error right at the dots looks tiny, while steep oscillations wreck the derivative.",
+      hint: "In Fourier space, how does the $H^1$ Sobolev norm $\\sum_m (1 + 4\\pi^2 m^2)|\\hat{e}_m|^2$ weight a small high-$m$ ripple compared to pointwise $L^2$ error $\\sum_m |\\hat{e}_m|^2$?",
       explanation:
-        "Engineering outputs such as heat flux, wall shear stress, and fluid velocity depend directly on spatial derivatives of the predicted field. Tracking Sobolev gradient error $\\|\\nabla \\hat{y} - \\nabla y\\|$ catches high-frequency ringing that pointwise MSE misses.",
+        "Differentiating a spurious ripple at wavenumber $m$ multiplies its amplitude by $2\\pi m$ and its squared slope error by $4\\pi^2 m^2$. A surrogate with tiny pointwise MSE can still exhibit wild inter-sample slopes that destroy derived physical quantities like heat flux and wall shear stress."
+      ,
       presetPatch: {
         archView: "both",
         rffSigma: 16.0,
@@ -991,19 +993,20 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
     },
     {
       id: "lab06-q3-optimal-sigma",
-      title: "Tuning RFF Bandwidth Under Noise",
+      title: "Diagnosing Over-Tuned RFF Bandwidth",
       question:
-        "You train an RFF surrogate on a CAD mesh with measurable coordinate jitter $\\delta = 0.06$. Which diagnostic signature reveals that your chosen bandwidth $\\sigma$ is too high?",
+        "You train an RFF surrogate on a CAD mesh carrying coordinate jitter $\\delta = 0.06$. Which diagnostic signature proves that your chosen bandwidth $\\sigma$ has entered the Runge-Gibbs noise-overfitting regime?",
       options: [
-        "Both training MSE and clean test MSE stay flat and identical across the shock.",
-        "Plain ReLU starts outperforming RFF strictly at the lowest mode $k = 1$.",
-        "Every high-wavenumber FFT error bar falls steadily toward $10^{-6}$.",
-        "Noisy Train MSE drops very low while clean Test MSE rises above Train MSE and slope error $\\|\\nabla e\\|$ spikes."
+        "Both noisy Train MSE and clean Test MSE remain equally high across $k = 1..16$, indicating spectral underfitting.",
+        "Clean Test MSE falls far below noisy Train MSE because the high-frequency Fourier basis automatically denoises CAD jitter.",
+        "Low-wavenumber $k = 1$ error spikes while Sobolev slope error $\\|\\nabla e\\|$ drops toward zero.",
+        "Noisy Train MSE drops very low while clean Test MSE reverses above Train MSE and Sobolev slope error $\\|\\nabla e\\|$ spikes sharply."
       ],
       correctIndex: 3,
-      hint: "Compare clean unseen test error against noisy training error when Runge-Gibbs ringing takes over.",
+      hint: "When a high-$\\sigma$ Fourier basis weaves rapidly between jittered gray training dots, how do error right at the noisy dots (`Train MSE`), error on clean unseen truth (`Test MSE`), and slope error $\\|\\nabla e\\|$ diverge?",
       explanation:
-        "When $\\sigma$ is set too wide for noisy samples, the model interpolates point-to-point jitter. Training MSE falls, yet unseen clean Test MSE reverses higher than Train MSE and derivative error $\\|\\nabla e\\|$ surges.",
+        "Over-tuned bandwidth lets the MLP memorize point-to-point CAD jitter: `Train MSE` on the noisy dots drops while inter-sample ringing drives clean unseen `Test MSE` above `Train MSE` and spikes Sobolev gradient error $\\|\\nabla e\\|$."
+      ,
       presetPatch: {
         archView: "both",
         rffSigma: 16.0,
@@ -1019,17 +1022,18 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       id: "lab06-q4-non-uniqueness",
       title: "Why Higher σ Cannot Fix 2-Vane Collapse",
       question:
-        "In the symmetric 2-vane turbine channel, why does raising RFF bandwidth $\\sigma$ from `5.5` to `16` still fail to separate the orange pressure face $P_+$ from the blue suction face $P_-$?",
+        "In the symmetric 2-vane turbine channel, a student observes high `2-Vane Cp Err` from a local $(x, y, \\mathrm{sdf})$ MLP and proposes either doubling hidden width or raising RFF bandwidth $\\sigma$ from `5.5` to `16`. Why will neither change break the error floor?",
       options: [
-        "Both faces share identical local $(x, y, \\mathrm{sdf})$ input tuples, and no deterministic function can output two distinct pressures for the exact same input.",
-        "Fourier features only represent positive pressures and clip negative suction values to zero.",
-        "Signed distance $\\mathrm{sdf}$ diverges to infinity near curved airfoil walls.",
-        "Increasing camber $\\kappa$ equalizes aerodynamic pressure across both walls."
+        "Opposite channel walls feed identical local $(x, y, \\mathrm{sdf})$ tuples into the network, so no deterministic function can return two distinct $C_p$ values regardless of width or $\\sigma$.",
+        "Increasing $\\sigma$ restricts Fourier features to 1D domains and cannot evaluate 2D $(x, y)$ coordinates.",
+        "Doubling hidden width lowers the NTK eigenvalues on curved boundaries, preventing Adam from converging.",
+        "Raising $\\sigma$ forces $\\mathrm{sdf}$ to become negative on both pressure and suction faces."
       ],
       correctIndex: 0,
-      hint: "Ask how many distinct outputs a single-valued function $f(\\text{input})$ can return when two targets share the exact same input vector.",
+      hint: "How many distinct scalar outputs can any single-valued function $f(x, y, \\mathrm{sdf})$ produce when two different walls share the exact same input vector?",
       explanation:
-        "Because opposite channel points feed identical local $(x, y, \\mathrm{sdf})$ values into the network, minimizing squared error forces any deterministic function to predict their average regardless of network width or Fourier bandwidth. Adding outward normals $\\mathbf{n}_\\Gamma$ and global shape context makes the inputs distinct.",
+        "This failure is an input-identifiability limit, not a capacity or spectral-bias limit. Because opposite walls share identical local $(x, y, \\mathrm{sdf})$ inputs, even an infinitely wide network with arbitrary $\\sigma$ has irreducible Bayes risk $\\mathrm{Var}(C_p \\mid x, y, \\mathrm{sdf}) > 0$ until surface normals $\\mathbf{n}_\\Gamma$ and global geometry make the inputs distinct."
+      ,
       presetPatch: {
         archView: "both",
         rffSigma: 5.5,
@@ -1043,19 +1047,20 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
     },
     {
       id: "lab06-q5-sdf-normal",
-      title: "Signed Distance vs Surface Normal",
+      title: "Bayes-Optimal Prediction Under Input Collision",
       question:
-        "What crucial physical information does an outward surface normal vector $\\mathbf{n}_\\Gamma$ carry that a scalar signed distance $\\mathrm{sdf}(\\mathbf{x})$ omits?",
+        "At chord slice $x_c = 0.5$, the upper pressure wall has true $C_p = +0.60$ and the lower suction wall has true $C_p = -0.40$, both presenting the exact same local $(x, y, \\mathrm{sdf})$ input with equal frequency. Under MSE loss, what does the Bayes-optimal local-only MLP predict, and how do outward normals $\\mathbf{n}_\\Gamma$ fix it?",
       options: [
-        "It replaces fluid viscosity inside the Navier-Stokes momentum equation.",
-        "It flattens curved turbine blades into straight horizontal plates.",
-        "It specifies which direction the solid boundary faces relative to incoming flow, distinguishing windward pressure faces from leeward suction faces.",
-        "It cuts the required number of Adam training epochs exactly in half."
+        "It predicts $+0.60$ on both walls because positive pressures dominate squared error; normals invert the sign on the lower wall.",
+        "It oscillates randomly between $+0.60$ and $-0.40$ at inference time; normals freeze the random seed.",
+        "It predicts the conditional mean $+0.10$ for both walls (leaving `0.50` error on each); opposite unit normals $\\mathbf{n}_\\Gamma$ make the two input vectors distinct so both pressures can be predicted accurately.",
+        "It predicts $0.00$ for both walls because MSE cancels positive and negative targets; normals rescale $\\mathrm{sdf}$ by camber $\\kappa$."
       ],
       correctIndex: 2,
-      hint: "Compare two points on opposite walls that both sit at the exact same scalar distance from solid metal.",
+      hint: "What single constant $c$ minimizes $(c - 0.60)^2 + (c - (-0.40))^2$, and what geometric vector points in opposite directions on the upper versus lower blade walls?",
       explanation:
-        "Scalar $\\mathrm{sdf}(\\mathbf{x})$ reports only how far a query point sits from the nearest boundary, throwing away orientation. Supplying the unit outward normal $\\mathbf{n}_\\Gamma$ alongside global geometry tokens lets architectures like GeoTransolver distinguish pressure faces from suction faces cleanly.",
+        "Under squared error, the unique minimizer for two equally weighted targets $+0.60$ and $-0.40$ sharing one input is their average $(0.60 - 0.40)/2 = +0.10$, leaving `0.50` error on every point. Appending outward unit normals $\\mathbf{n}_\\Gamma$ separates upper and lower wall inputs so the mapping becomes one-to-one."
+      ,
       presetPatch: {
         archView: "both",
         rffSigma: 5.5,
@@ -1072,10 +1077,10 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
     {
       id: "dd-intro-1-setup",
       slideId: "intro-1-setup",
-      title: "Coordinate MLPs, Implicit Neural Fields & Sharp PDE Discontinuities",
+      title: "Coordinate MLPs, Implicit Neural Fields & PINN Residual Amplification",
       category: "architecture",
       markdown:
-        "Coordinate networks (also called implicit neural representations or PINN backbones) map spatial coordinates $\\mathbf{x} \\in \\mathbb{R}^d$ directly to field values like pressure or velocity [@raissi2019pinn; @tancik2020fourier]. While mesh-free evaluation is attractive for complex geometries, standard ReLU MLPs exhibit a strong inductive bias toward low-frequency piecewise-linear functions, smearing compressible shocks and thin boundary layers unless their input representation is enriched.",
+        "Coordinate MLPs (implicit neural representations and PINN backbones) map spatial coordinates $\\mathbf{x} \\in \\mathbb{R}^d$ directly to field values [@raissi2019pinn; @tancik2020fourier]. While mesh-free evaluation handles complex CAD domains without structured grids, standard ReLU MLPs represent piecewise-linear functions whose spectral energy decays rapidly. In physics-informed losses containing PDE derivatives like $\\nabla^2 u$, spectral bias is doubly harmful because second derivatives weight high wavenumbers by $k^4$, stalling shock and boundary-layer convergence unless input embeddings or multi-scale features are introduced.",
       formula:
         "\\hat{y}_\\theta(x) = W_L\\,\\phi\\big(\\dots \\phi(W_1 x + b_1) \\dots\\big) + b_L, \\qquad \\mathcal{L}(\\theta) = \\frac{1}{N}\\sum_{i=1}^N \\big(\\hat{y}_\\theta(x_i) - y_i\\big)^2",
       citations: ["raissi2019pinn", "tancik2020fourier"]
@@ -1086,7 +1091,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       title: "Neural Tangent Kernel Spectral Decay in Plain ReLU MLPs",
       category: "theory",
       markdown:
-        "In the wide-network limit, gradient flow on squared loss evolves the residual vector $\\mathbf{e}(t) = \\hat{\\mathbf{y}}(t) - \\mathbf{y}$ linearly under the Neural Tangent Kernel $K(x, x') = \\nabla_\\theta f(x)^\\top \\nabla_\\theta f(x')$ [@tancik2020fourier]. Decomposing $\\mathbf{e}(0)$ into kernel eigenfunctions shows mode $k$ decays as $e^{-\\lambda_k t}$. For ReLU MLPs on raw 1D coordinates, the dot-product kernel is non-stationary and its eigenvalues decay polynomially as $\\lambda_k \\sim k^{-2}$, explaining why high-$k$ shock harmonics lag by orders of magnitude.",
+        "In the infinite-width lazy-training limit, gradient flow on squared loss evolves the residual $\\mathbf{e}(t) = \\hat{\\mathbf{y}}(t) - \\mathbf{y}$ linearly under the Neural Tangent Kernel $K(x, x') = \\nabla_\\theta f(x)^\\top \\nabla_\\theta f(x')$ [@tancik2020fourier]. Projecting onto NTK eigenfunctions yields $\\hat{e}_k(t) = e^{-\\lambda_k t}\\hat{e}_k(0)$. Because a plain ReLU MLP defines a dot-product kernel on $\\mathbb{S}^{d-1}$, spherical harmonic analysis proves its eigenvalues decay polynomially as $\\lambda_k \\sim k^{-d}$ (roughly $k^{-2}$ in 1D/circle projections), starving high-wavenumber shock harmonics by orders of magnitude relative to smooth modes.",
       formula:
         "\\frac{d\\mathbf{e}}{dt} = -K\\,\\mathbf{e} \\implies \\hat{e}_k(t) = e^{-\\lambda_k t}\\,\\hat{e}_k(0), \\qquad \\lambda_k^{\\text{ReLU}} \\sim k^{-2}",
       citations: ["tancik2020fourier"]
@@ -1094,10 +1099,10 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
     {
       id: "dd-intro-3-rff-preview",
       slideId: "intro-3-rff-preview",
-      title: "Bochner's Theorem and Stationary Random Fourier Kernels",
+      title: "Bochner's Theorem, Stationary RFF Kernels & Monte Carlo Variance",
       category: "theory",
       markdown:
-        "By Bochner's theorem, any continuous shift-invariant kernel $K(x - x')$ is the Fourier transform of a non-negative frequency distribution [@tancik2020fourier]. Sampling frequencies $b_j \\sim \\mathcal{N}(0, 1)$ and lifting $x$ via $\\gamma(x) = [\\cos(2\\pi\\sigma B x), \\sin(2\\pi\\sigma B x)]$ induces a stationary Gaussian-like NTK whose spectral width scales linearly with $\\sigma$. Tuning $\\sigma$ directly matches the network's fast-learning frequency passband to the shock and wake spectrum.",
+        "By Bochner's theorem, every continuous shift-invariant kernel $K(x - x')$ is the Fourier transform of a non-negative spectral measure [@tancik2020fourier]. Drawing $m$ frequencies $b_j \\sim \\mathcal{N}(0, 1)$ and encoding $\\gamma(x) = m^{-1/2}[\\cos(2\\pi\\sigma B x), \\sin(2\\pi\\sigma B x)]$ yields a Monte Carlo approximation to the stationary Gaussian kernel $\\exp(-2\\pi^2\\sigma^2(x - x')^2)$ whose variance shrinks as $O(1/m)$. Composing this stationary input kernel with a ReLU MLP produces a shift-invariant NTK whose passband scales linearly with $\\sigma$, letting standard optimizers learn high-$k$ features uniformly across the domain.",
       formula:
         "\\gamma(x) = \\frac{1}{\\sqrt{m}}\\begin{bmatrix}\\cos(2\\pi \\sigma B x) \\\\ \\sin(2\\pi \\sigma B x)\\end{bmatrix}, \\qquad \\mathbb{E}_B[\\gamma(x)^\\top \\gamma(x')] = e^{-2\\pi^2 \\sigma^2 (x - x')^2}",
       citations: ["tancik2020fourier"]
@@ -1105,12 +1110,12 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
     {
       id: "dd-intro-4-roadmap",
       slideId: "intro-4-roadmap",
-      title: "Frequency Overfitting vs. Geometric Identifiability in Neural CFD",
+      title: "Decomposing Surrogate Failure: Spectral Bias, Aliasing & Identifiability",
       category: "systems",
       markdown:
-        "Real-world physics surrogates fail in two distinct ways that require different fixes [@czarnecki2017; @geotransolver2025]. First, excessive spectral capacity under noisy CAD point clouds causes high-frequency overfitting that degrades spatial derivatives and fluxes. Second, even a perfectly regularized local MLP fails when distinct aerodynamic regions share identical local features, motivating global geometry conditioning and multi-scale attention.",
+        "Industrial neural PDE surrogates fail along three orthogonal axes that require separate architectural remedies [@czarnecki2017; @geotransolver2025]. Too-low $\\sigma$ creates approximation/optimization bias on shocks; pushing $\\sigma$ past the Nyquist sampling limit $\\sigma_{\\text{Nyq}} \\sim 1/(2\\Delta x)$ under CAD jitter $\\delta > 0$ aliases high-frequency basis waves onto sample noise and explodes gradients; and missing orientation features ($\\mathbf{n}_\\Gamma, \\mathbf{z}_{\\text{global}}$) leaves a non-zero Bayes risk floor that neither wider networks nor cleaner optimization can ever eliminate.",
       formula:
-        "\\text{Error} = \\underbrace{\\text{Spectral Bias}}_{\\text{too low } \\sigma} + \\underbrace{\\text{Jitter Ringing}}_{\\text{too high } \\sigma,\\; \\delta > 0} + \\underbrace{\\text{Input Non-Uniqueness}}_{\\text{missing } \\mathbf{n}_\\Gamma, \\mathbf{z}_{\\text{global}}}",
+        "\\text{Error} = \\underbrace{\\text{Spectral Bias}}_{\\text{too low } \\sigma} + \\underbrace{\\text{Jitter Ringing}}_{\\sigma \\gg 1/(2\\Delta x),\\; \\delta > 0} + \\underbrace{\\text{Input Non-Uniqueness}}_{\\text{missing } \\mathbf{n}_\\Gamma, \\mathbf{z}_{\\text{global}}}",
       citations: ["czarnecki2017", "geotransolver2025"]
     },
     {
@@ -1119,7 +1124,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       title: "Condition Number of the ReLU Gram Matrix Across Wavenumbers",
       category: "theory",
       markdown:
-        "Because the ratio between the largest and $k$-th NTK eigenvalue grows like $\\lambda_1 / \\lambda_k \\sim k^2$, resolving a $k = 16$ wake feature with plain ReLU requires roughly `256` times more gradient steps than fitting the $k = 1$ mean tilt [@tancik2020fourier]. Adaptive optimizers like Adam rescale per-parameter step sizes, yet the ill-conditioned input Gram matrix still strongly favors smooth global modes over localized discontinuities.",
+        "Because the ratio between the largest and $k$-th NTK eigenvalue scales as $\\kappa_K(k) = \\lambda_1 / \\lambda_k \\sim k^2$, resolving a $k = 16$ wake mode under gradient flow takes roughly `256` times more iterations than fitting the $k = 1$ background slope [@tancik2020fourier]. Even though adaptive optimizers like Adam normalize per-weight gradient scales diagonally, they cannot invert the dense off-diagonal spatial coupling of the ReLU Gram matrix, leaving sharp discontinuities under-resolved across realistic training budgets.",
       formula:
         "\\kappa_K(k_{\\max}) = \\frac{\\lambda_1}{\\lambda_{k_{\\max}}} \\sim k_{\\max}^2 \\implies t_{\\text{conv}}(k) \\propto k^2",
       citations: ["tancik2020fourier"]
@@ -1130,7 +1135,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       title: "Fourier Feature Lifting vs. Fourier Neural Operators (FNO)",
       category: "architecture",
       markdown:
-        "Random Fourier Features act pointwise on coordinates to tune a coordinate MLP's NTK spectrum [@tancik2020fourier], whereas a **Fourier Neural Operator (FNO)** transforms an entire grid field via FFT, multiplies low-to-mid frequency modes by learned weights $R_k$, and transforms back [@li2021fno]. Both methods exploit frequency-domain representations to conquer spectral bias, with RFF serving arbitrary unstructured point queries and FNO excelling on regular grids.",
+        "Random Fourier Features act pointwise on coordinates to recondition a coordinate MLP's NTK spectrum [@tancik2020fourier], whereas a **Fourier Neural Operator (FNO)** maps whole input functions to output functions by applying FFT, multiplying modes $|k| \\le k_{\\max}$ by learned complex weights $R_\\phi$, and inverting [@li2021fno]. Notice the systems tradeoff: RFF supports arbitrary unstructured CAD point clouds at $O(N)$ cost yet requires re-training or conditioning for each new geometry, whereas FNO learns resolution-invariant operators across entire PDE families but assumes regular grids unless paired with geometry-aware transforms.",
       formula:
         "(\\mathcal{K}v)(x) = \\mathcal{F}^{-1}\\!\\Big(R_\\phi \\cdot (\\mathcal{F}v)\\Big)(x), \\qquad |k| \\le k_{\\max}",
       citations: ["tancik2020fourier", "li2021fno"]
@@ -1138,10 +1143,10 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
     {
       id: "dd-step-2-random-fourier-features",
       slideId: "random-fourier-features",
-      title: "Tuning RFF Bandwidth σ to Match Target Spectral Energy",
+      title: "Matching RFF Passband σ to Target Spectral Decay & Aliasing",
       category: "theory",
       markdown:
-        "Choosing $\\sigma$ acts as an explicit spectral prior [@tancik2020fourier]. If $\\sigma$ is far below the highest active wavenumber of the PDE solution, the Gaussian kernel cuts off shock energy before training begins. Once $\\sigma$ matches the signal bandwidth (around `4` to `8` on this 1D shock-wake profile), the empirical NTK spectrum flattens across $k = 1..16$, dropping both test MSE and high-$k$ spectral error by over an order of magnitude.",
+        "In the Fourier domain, the induced Gaussian kernel spectrum decays as $\\hat{K}_\\gamma(k) \\propto \\exp(-k^2 / (2\\sigma^2))$ [@tancik2020fourier]. Choosing $\\sigma$ therefore acts as an explicit Tikhonov-like spectral prior: if $\\sigma$ sits far below the shock's active bandwidth, high-$k$ modes remain exponentially damped; if $\\sigma$ matches the physical signal band (around `4` to `8` here), the empirical NTK spectrum flattens across $k = 1..16$. Pushing $\\sigma$ far above the sample density creates an ill-conditioned interpolation kernel that oscillates wildly between training nodes.",
       formula:
         "K_\\gamma(x, x') = \\frac{1}{m}\\sum_{j=1}^m \\cos\\!\\big(2\\pi \\sigma b_j (x - x')\\big), \\qquad \\hat{K}_\\gamma(k) \\propto \\exp\\!\\left(-\\frac{k^2}{2\\sigma^2}\\right)",
       citations: ["tancik2020fourier", "li2021fno"]
@@ -1152,7 +1157,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       title: "Why Derivative Errors Matter More Than Value MSE in Physics",
       category: "systems",
       markdown:
-        "In fluid and thermal engineering, designers rarely care only about raw scalar field values: Fourier's law sets heat flux $q = -k\\,\\nabla T$, Newton's viscosity law sets wall shear stress $\\tau_w = \\mu\\,\\partial u / \\partial n$, and momentum balance relies on pressure gradients $\\nabla p$ [@anderson2010; @czarnecki2017]. A small $O(\\epsilon)$ ripple at frequency $k$ amplifies derivative error by factor $k\\epsilon$, making Sobolev norms essential for auditing surrogate fidelity.",
+        "In fluid and thermal engineering, downstream quantities depend directly on spatial derivatives: Fourier's law sets heat flux $q = -k\\,\\nabla T$, Newton's viscosity law sets wall shear stress $\\tau_w = \\mu\\,\\partial u / \\partial n$, and momentum balance relies on pressure gradients $\\nabla p$ [@anderson2010; @czarnecki2017]. By Parseval's identity, the Sobolev $H^1$ squared error weights wavenumber $k$ by $(1 + 4\\pi^2 k^2)$, so a tiny $O(\\epsilon)$ inter-sample ripple at frequency $k$ amplifies derivative error by $2\\pi k\\epsilon$ and corrupts physical loads.",
       formula:
         "\\|e\\|_{H^1}^2 = \\int_0^1 \\Big(|e(x)|^2 + |\\nabla_x e(x)|^2\\Big)\\,dx = \\sum_k (1 + 4\\pi^2 k^2)|\\hat{e}_k|^2",
       citations: ["anderson2010", "czarnecki2017"]
@@ -1163,7 +1168,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       title: "Sobolev Regularization & Mode Truncation Against Jitter Ringing",
       category: "architecture",
       markdown:
-        "When high-$\\sigma$ Fourier features meet sample jitter $\\delta > 0$, unconstrained MLPs memorize inter-sample noise and suffer a classic generalization gap reversal ($\\text{MSE}_{\\text{test}} > \\text{MSE}_{\\text{train}}$). **Sobolev training** [@czarnecki2017] adds explicit gradient supervision $\\lambda_\\nabla \\|\\nabla_x \\hat{y} - \\nabla_x y\\|_2^2$, while FNO truncates modes above $k_{\\max}$ [@li2021fno], cutting off noise frequencies while preserving legitimate shocks.",
+        "When high-$\\sigma$ Fourier features meet sample jitter $\\delta > 0$, unconstrained MLPs memorize inter-sample noise and suffer a generalization reversal ($\\text{MSE}_{\\text{test}} > \\text{MSE}_{\\text{train}}$). **Sobolev training** [@czarnecki2017] suppresses inter-sample wiggles by adding explicit gradient supervision $\\lambda_\\nabla \\|\\nabla_x \\hat{y} - \\nabla_x y\\|_2^2$ (requiring ground-truth or adjoint derivatives), while FNO [@li2021fno] enforces a hard low-pass cutoff $|k| \\le k_{\\max}$ and multi-scale RFF assigns smaller weights to higher-frequency bands.",
       formula:
         "\\mathcal{L}_{\\mathrm{Sobolev}}(\\theta) = \\frac{1}{N}\\sum_{i=1}^N \\Big(\\|\\hat{y}_i - y_i\\|_2^2 + \\lambda_{\\nabla}\\|\\nabla_x \\hat{y}_i - \\nabla_x y_i\\|_2^2\\Big)",
       citations: ["czarnecki2017", "li2021fno"]
@@ -1174,7 +1179,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       title: "Aerodynamic Loading Across Pressure and Suction Sides of a Turbine Vane",
       category: "theory",
       markdown:
-        "In a curved turbomachinery cascade, turning the incoming fluid requires a cross-channel pressure gradient balancing centripetal acceleration $\\partial p / \\partial n = \\rho V^2 / R_c$ [@dixon2014turbo; @anderson2010]. Consequently, the concave pressure wall develops higher static pressure ($C_p > 0$) while the convex suction wall accelerates the flow to lower static pressure ($C_p < 0$). That opposite-sign blade loading produces the net aerodynamic lift and shaft torque.",
+        "In a curved turbomachinery cascade, turning fluid along streamline curvature radius $R_c$ requires a normal pressure gradient balancing centripetal acceleration: $\\partial p / \\partial n = \\rho V^2 / R_c$ [@dixon2014turbo; @anderson2010]. Consequently, the concave pressure wall develops elevated static pressure ($C_p > 0$) while the convex suction wall accelerates flow to lower static pressure ($C_p < 0$). Integrating $(C_p(P_+) - C_p(P_-))$ along the chord yields the net blade lift and shaft torque, so averaging the two walls erases the entire aerodynamic load.",
       formula:
         "C_p(\\mathbf{x}) = \\frac{p(\\mathbf{x}) - p_\\infty}{\\frac{1}{2}\\rho_\\infty U_\\infty^2}, \\qquad \\frac{\\partial p}{\\partial n} = \\frac{\\rho V^2}{R_c}",
       citations: ["dixon2014turbo", "anderson2010"]
@@ -1185,7 +1190,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       title: "Conditional Expectation Collapse Under Many-to-One Input Mappings",
       category: "theory",
       markdown:
-        "Under squared-error loss, the Bayes-optimal predictor given local feature vector $\\mathbf{z} = (x, y, \\mathrm{sdf})$ is the conditional mean $\\mathbb{E}[C_p \\mid \\mathbf{z}]$ [@geotransolver2025]. Whenever two opposite faces map to the exact same $\\mathbf{z}$, the unique minimizer averages $C_p(P_+)$ and $C_p(P_-)$, leaving irreducible bias $\\mathrm{Var}(C_p \\mid \\mathbf{z}) > 0$ regardless of network depth, width, or Fourier scale. Appending outward surface normals $\\mathbf{n}_\\Gamma$ separates the conditioning sets cleanly.",
+        "Under squared-error loss, the Bayes-optimal predictor given local feature vector $\\mathbf{z} = (x, y, \\mathrm{sdf})$ is the conditional expectation $\\mathbb{E}[C_p \\mid \\mathbf{z}]$ [@geotransolver2025]. Whenever two opposite faces map to the exact same $\\mathbf{z}$, the unique minimizer outputs $\\frac{1}{2}(C_p(P_+) + C_p(P_-))$, leaving irreducible Bayes risk $\\mathrm{Var}(C_p \\mid \\mathbf{z}) = \\frac{1}{4}(C_p(P_+) - C_p(P_-))^2 > 0$ that increases quadratically with camber $\\kappa$. Appending outward surface normals $\\mathbf{n}_\\Gamma$ makes the conditioning sigma-algebra fine enough to drive conditional variance to zero.",
       formula:
         "f^*(\\mathbf{z}) = \\mathbb{E}[C_p \\mid \\mathbf{z}] = \\frac{C_p(P_+) + C_p(P_-)}{2}, \\qquad \\text{Bayes Risk} = \\mathrm{Var}(C_p \\mid \\mathbf{z}) > 0",
       citations: ["geotransolver2025"]
@@ -1196,7 +1201,7 @@ export const lab06SpectralBiasFourier: LabDefinition<Lab06Sim> = {
       title: "Physics-Attention and Global Geometry Conditioning in GeoTransolver",
       category: "systems",
       markdown:
-        "In full 3D external aerodynamics and multi-blade cascades, local coordinates and unsigned or signed wall distances collide frequently across symmetric wings, thin trailing edges, and adjacent vanes [@wu2024transolver; @geotransolver2025]. **GeoTransolver** combines local surface normals $\\mathbf{n}_\\Gamma$ with global multi-scale geometry tokens $\\mathbf{z}_{\\mathrm{global}}$ broadcast into learned physics-attention slices, giving every mesh node full awareness of flow direction and global body shape.",
+        "In 3D external aerodynamics and multi-blade turbomachinery cascades, local coordinates and unsigned or signed wall distances collide across thin trailing edges, symmetric wing skins, and adjacent passages [@wu2024transolver; @geotransolver2025]. **GeoTransolver** combines local surface normals $\\mathbf{n}_\\Gamma$ with multi-scale global geometry tokens $\\mathbf{z}_{\\mathrm{global}}$ broadcast into learned physics-attention slices, giving every mesh node awareness of global body orientation and inflow direction at $O(N \\cdot M)$ linear complexity in mesh nodes $N$ (with $M \\ll N$ physics slices).",
       formula:
         "\\hat{C}_p(\\mathbf{x}) = \\Phi_{\\theta}\\!\\big(\\gamma(\\mathbf{x}),\\; \\mathrm{sdf}(\\mathbf{x}),\\; \\mathbf{n}_\\Gamma,\\; \\mathbf{z}_{\\mathrm{global}}\\big)",
       citations: ["wu2024transolver", "geotransolver2025"]

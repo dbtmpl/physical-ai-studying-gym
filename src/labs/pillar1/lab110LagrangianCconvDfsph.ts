@@ -313,7 +313,7 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
       id: "intro-1-particles",
       kicker: "Meshless Fluids",
       title: "Why Splashing Liquids Break Fixed Eulerian Grids",
-      body: "Pouring honey into a bowl or dropping a column of water inside a glass tank sends thin sheets and droplets flying in every direction. Earlier CFD labs used an **Eulerian** grid, meaning fixed stationary cells watching fluid pass by like traffic cameras on a highway. When real liquid splashes wildly across empty air, fixed cells blur sharp droplets and waste memory tracking huge empty boxes.\n\n**Lagrangian particle methods** flip that viewpoint completely by riding directly along with the liquid itself. On screen right now is a 2D **dam break**, where a tall water block collapses under gravity against a tank wall. Each colored dot is a moving fluid packet carrying velocity and local **density** $\\rho$ compared to its target **rest density** $\\rho_0$ (blue marks loose droplets, red marks squeezed fluid). Stationary dark gray dots line the container walls so fluid particles feel smooth solid boundaries instead of sticking or leaking. Next, we see why naive spring-like particle forces make water bounce unnaturally like gelatin.",
+      body: "Pouring honey into a bowl or dropping a column of water inside a glass tank sends thin sheets and droplets flying in every direction. Earlier CFD labs used an **Eulerian** grid of stationary cells watching fluid pass by, which blurs thin droplets and wastes memory tracking empty air.\n\n**Lagrangian particle methods** flip that viewpoint by riding along with the liquid itself: each dot carries fixed mass $m_j$, velocity $\\mathbf{v}_j$, and estimates local **density** via the smoothed sum $\\rho_i = \\sum_j m_j W(\\|\\mathbf{x}_i - \\mathbf{x}_j\\|, R)$ over kernel $W$ of cutoff radius $R$. On screen is a 2D **dam break** collapsing under gravity, colored relative to target **rest density** $\\rho_0$ (blue marks loose droplets, red marks squeezed fluid), while stationary dark gray wall particles prevent boundary density deficits. Next, we see why naive spring-like particle forces make water bounce like gelatin.",
       callout: "Colors track local compression relative to rest density ρ₀: blue shows loose droplets while red shows squeezed packets.",
       presetPatch: { solver: "compressible", convMode: "unconstrained", radius: 0.22, gravity: 1.4, restState: false },
       canvasStage: "tank",
@@ -325,7 +325,7 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
       id: "intro-2-dfsph",
       kicker: "Incompressible Particles",
       title: "Soft EOS Springs vs. DFSPH Dual Projection",
-      body: "Slide 1 showed how Lagrangian particles track wild splashes naturally without a fixed mesh. Real liquid water is nearly **incompressible**, meaning you cannot squeeze a sealed bottle of water into a smaller volume. A simple particle method called **Equation of State (EOS)** waits until particles already overlap, then pushes them apart with a pressure spring $p(\\rho)$. That delay lets the collapsing column squish and bob like soft gelatin, a pure **solver compressibility artifact** rather than real water physics.\n\n**Divergence-Free Smoothed Particle Hydrodynamics (DFSPH)** replaces those mushy springs with two fast iterative projections at every time step. The first projection corrects positions so density $\\rho$ stays pinned near $\\rho_0$ (shrinking **Density Err** in the HUD). The second projection removes approaching relative velocities between neighbors so the **Div Proxy** (average rate particles rush together) stays close to zero. Next, we ask how a neural network can learn these particle interactions without a fixed pixel grid.",
+      body: "Slide 1 showed how Lagrangian particles track wild splashes naturally without a fixed mesh. Real liquid water is nearly **incompressible**, meaning its material density stays constant ($D\\rho/Dt = -\\rho\\,\\nabla \\cdot \\mathbf{v} = 0$). A simple **Equation of State (EOS)** solver waits until particles overlap and then pushes them apart with a stiff spring $p(\\rho)$; that reactive delay makes the collapsing column squish and bob like soft gelatin, a pure **solver compressibility artifact** rather than real water physics.\n\n**Divergence-Free Smoothed Particle Hydrodynamics (DFSPH)** replaces those mushy springs with two fast iterative projections at every step. The first projection corrects positions so $\\rho_i$ stays pinned near $\\rho_0$ (shrinking **Density Err** in the HUD), and the second removes approaching relative velocities so the **Div Proxy** ($\\nabla \\cdot \\mathbf{v} \\approx 0$) stays near zero. Next, we ask how a neural network can learn particle interactions without a pixel grid.",
       callout: "Switching from Soft EOS to DFSPH cuts both Density Err and Div Proxy sharply, stopping gelatinous bounce artifacts.",
       presetPatch: { solver: "dfsph", convMode: "antisymmetric", radius: 0.22, gravity: 1.4, restState: false },
       canvasStage: "tank",
@@ -349,7 +349,7 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
       id: "intro-4-odd-map",
       kicker: "Ball-to-Cube Kernel",
       title: "Odd Ball-to-Cube Map and Trainable 4x4 Kernel",
-      body: "Slide 3 gathered orange neighbor particles inside a circular ball of radius $R$ and weighted them smoothly by distance. Now comes the clever architectural question: how do you evaluate a fast, compact learnable filter at arbitrary continuous offsets $\\mathbf{d} = \\mathbf{x}_j - \\mathbf{x}_i$ without running a heavy neural network on every single particle pair?\n\n`CConv` stores its learnable weights on a tiny regular **`4x4` grid** (or `4x4x4` in 3D), shown on the right panel where blue cells hold negative weights and red or orange cells hold positive weights. To index that square grid from a circular ball, it applies a smooth geometric warp $\\Lambda$ called a **ball-to-cube map**. Crucially, $\\Lambda$ is **odd** (sign-preserving), meaning flipping an offset to $-\\mathbf{d}$ flips its mapped square coordinate to $-\\Lambda(\\mathbf{d})$. Black dots on the right show exactly where each orange fluid neighbor lands for smooth bilinear lookup. Next, we expose a hidden physics violation that breaks ordinary unconstrained `CConv` layers.",
+      body: "Slide 3 gathered orange neighbor particles inside a circular ball of radius $R$ and weighted them smoothly by distance. How do you evaluate a fast learnable filter at arbitrary continuous offsets $\\mathbf{d}_{ij} = \\mathbf{x}_j - \\mathbf{x}_i$ without running a heavy edge MLP on every particle pair?\n\n`CConv` stores trainable weights $g$ on a compact **`4x4` grid** (`4x4x4` in 3D), shown on the right panel (blue = negative, red/orange = positive), and evaluates $(f * g)(\\mathbf{x}_i) = \\frac{1}{a_N(i)} \\sum_j a(r_{ij}) f(\\mathbf{x}_j) g(\\Lambda(\\mathbf{d}_{ij}))$ where $a_N(i) = \\sum_j a(r_{ij})$ is the local window sum. The smooth **ball-to-cube map** $\\Lambda$ warps the circular ball onto the square grid and is strictly **odd** ($\\Lambda(-\\mathbf{d}) = -\\Lambda(\\mathbf{d})$). Black dots on the right show where each orange neighbor lands for bilinear lookup; next we expose a hidden physics violation inside unconstrained `CConv`.",
       callout: "Black dots mark where orange neighbors inside the circular support ball land on the square 4x4 trainable kernel via the odd map Λ.",
       presetPatch: { solver: "dfsph", convMode: "unconstrained", radius: 0.28, gravity: 1.0, restState: false },
       canvasStage: "cconv",
@@ -424,8 +424,8 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
     {
       id: "step-1-dfsph",
       title: "Eliminate Compressible Clumping With Dual Projection",
-      body: "Watch the dam-break column slam into the right tank wall under the starting **Soft EOS** solver. Because an equation of state only reacts with spring pressure *after* dots already overlap, packets squish into bright red compression clumps and rebound like gelatin, driving **Density Err** and **Div Proxy** upward in the HUD.\n\nReal liquid water resists compression almost instantaneously instead of bouncing like jelly. Switch the **Particle Pressure Solver** to the incompressible dual-projection method so constant-density and divergence-free velocity corrections hold both HUD errors tightly down while the wave crashes cleanly.",
-      tryPrompt: "Replace the springy compressible solver with the incompressible dual-projection solver and watch Density Err and Div Proxy drop in the HUD.",
+      body: "On screen, the dam-break column slams into the right tank wall under the starting **Soft EOS** solver at `Gravity = 1.4`, squishing into bright red compression clumps with elevated **Density Err** and **Div Proxy** readouts in the HUD.\n\nA graphics programmer inspects the bouncing wave and claims the red compression spikes are caused solely by strong gravity rather than the pressure solver itself. Put that claim to the test without turning off gravity: find a pressure-enforcement regime that eliminates the gelatinous compressibility artifact and pulls both HUD errors tightly down.",
+      tryPrompt: "Falsify the gravity-only claim by eliminating the springy compressibility artifact in the collapsing dam-break wave without disabling gravity.",
       presetPatch: { solver: "compressible", convMode: "unconstrained", radius: 0.22, gravity: 1.4, restState: false },
       canvasStage: "tank",
       focusHandles: [],
@@ -433,14 +433,14 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
       autoPlay: true,
       visibleControls: ["solver", "gravity"],
       goal: {
-        prompt: "Eliminate the springy compressibility artifact by activating the divergence-free particle pressure solver.",
-        hint: "Look at the Particle Pressure Solver control and switch away from Soft EOS to DFSPH.",
+        prompt: "Eliminate the compressible spring-clumping artifact in the collapsing wave while keeping gravity active.",
+        hint: "If Soft EOS reacts with pressure springs only *after* density $\\rho$ already exceeds $\\rho_0$, which solver directly projects out both density drift and inward velocity divergence at every step?",
         check: (_sim, p) => String(p.solver) === "dfsph",
         progressText: (_sim, p) => `Solver: ${String(p.solver).toUpperCase()}`
       },
       whyExplanation:
-        "You just traded reactive spring repulsion for explicit dual-constraint projection. By correcting both particle overlap (restoring rest density $\\rho_0$) and inward relative velocity between neighbors at every step, DFSPH suppresses mushy compression waves and lets particle fluids remain crisp and stable at larger time steps.",
-      takeaway: "DFSPH prevents compressible clumping in particle fluids by enforcing both constant density and low velocity divergence.",
+        "You just refuted the gravity-only claim by replacing reactive equation-of-state springs ($p(\\rho) \\propto (\\rho/\\rho_0)^7 - 1$) with explicit dual-constraint projection. At every step, DFSPH iteratively projects out both particle overlap ($\\rho_i = \\rho_0$) and approaching relative velocity ($\\nabla \\cdot \\mathbf{v} = 0$), suppressing mushy compression waves; the engineering tradeoff is extra per-step neighbor passes in exchange for much larger explicit time steps than stiff Tait EOS.",
+      takeaway: "DFSPH prevents compressible clumping in particle fluids by projecting out both density error and velocity divergence at each step.",
       formalization: {
         label: "SPH Density Estimate",
         formula: "\\rho_i = \\sum_{j} m_j\\, W(\\|x_i - x_j\\|, R) + \\sum_{b \\in \\text{wall}} m_b\\, W(\\|x_i - x_b\\|, R)",
@@ -456,29 +456,29 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
           id: "bridge-110-cconv",
           kicker: "Concept Bridge",
           title: "From Physics Particles to Continuous Convolutions",
-          body: "Step 1 stabilized real SPH fluid motion inside the tank. Now look at the newly opened right-hand panel: instead of hand-coded physics rules, a **Continuous Convolution (CConv)** learns fluid force updates directly from scattered particle clouds in $O(N \\cdot k)$ time for $k$ neighbors.\n\nEvery orange fluid particle inside the dashed probe circle on the left passes through the odd ball-to-cube map $\\Lambda$ and appears as a **black dot** inside the **`4x4` trainable kernel grid** on the right (blue cells are negative weights, red or orange cells are positive). Meanwhile, the cubic window $a(r)$ at the bottom right smoothly fades weights to zero at radius $R$. Next, you will expand the probe's reach across splashing droplets.",
+          body: "Step 1 stabilized real SPH fluid motion inside the tank. Now look at the newly opened right-hand panel: instead of hand-coded physics rules, a **Continuous Convolution (CConv)** learns fluid force updates directly from scattered particle clouds in $O(N \\cdot k)$ time for $k$ neighbors.\n\nEvery orange fluid particle inside the dashed probe circle on the left passes through the odd ball-to-cube map $\\Lambda$ and lands as a **black dot** inside the **`4x4` trainable kernel grid** on the right (blue = negative weights, red/orange = positive), weighted by the smooth cubic window $a(r) = (1 - r^2/R^2)^3$. Next, you will test how neighborhood support size governs sample coverage across the `4x4` filter.",
           callout: "Notice how a(r) drops gently to zero at radius R so particles enter and exit the filter smoothly without popping.",
           presetPatch: { solver: "dfsph", convMode: "unconstrained", radius: 0.24, gravity: 1.0, restState: false },
           canvasStage: "cconv",
           hudIndices: [2, 3]
         }
       ],
-      body: "Right now, the dashed search ball around **Probe R** starts quite tight, capturing only a tiny handful of orange neighbors. In a splashing liquid, an overly narrow support ball leaves sparse droplets isolated, starving the `4x4` continuous filter of enough local velocity and density samples to estimate smooth pressure gradients.\n\nExpand the neighborhood reach with **Search Radius (R)** until the probe gathers a well-populated local cluster of droplets (watch both the `Neighbors` HUD readout and the black dots filling the `4x4` kernel cells on the right). Drag **Probe R** across dense regions and splashing edges to see how local particle layouts map continuously through $\\Lambda$ into interpolated weights.",
-      tryPrompt: "Widen the neighborhood ball so the continuous filter integrates a well-populated cluster of fluid neighbors, and drag **Probe R** across the tank to inspect the `4x4` kernel lookup.",
+      body: "Right now, the dashed search ball around **Probe R** starts tight at $R = 0.14$, capturing only a sparse handful of orange neighbors and leaving most cells of the `4x4` continuous kernel grid empty.\n\nAn engineer keeps $R = 0.14$ to maximize GPU throughput and claims that just two or three nearest droplets already give the `4x4` continuous filter smooth directional coverage across splashing waves. Drag **Probe R** across dense regions and splashing edges to test that claim, then find a neighborhood support regime that populates multiple rings of neighbors across the `4x4` filter.",
+      tryPrompt: "Test the minimal-cutoff claim by dragging **Probe R** across splashing edges and reaching a neighborhood support regime that populates multiple rings of droplets across the `4x4` filter.",
       presetPatch: { solver: "dfsph", convMode: "unconstrained", radius: 0.14, gravity: 1.0, restState: false },
       canvasStage: "cconv",
       focusHandles: ["ball-probe"],
       autoPlay: true,
       visibleControls: ["radius"],
       goal: {
-        prompt: "Expand the ball-query support into a dense local neighborhood so the `4x4` continuous kernel samples across multiple rings of fluid particles.",
-        hint: "Increase Search Radius (R) well into the upper half of its slider range and watch the average Neighbors count climb as more black dots populate the 4x4 grid.",
+        prompt: "Reach a dense local neighborhood regime where the `4x4` continuous kernel integrates across multiple rings of fluid particles.",
+        hint: "In 2D, average neighbor count scales roughly as $k \\propto \\rho_0 \\pi R^2$; how must cutoff radius $R$ respond so black neighbor dots span multiple rings inside the `4x4` grid?",
         check: (_sim, p) => Number(p.radius) >= 0.26,
         progressText: (_sim, p) => `R = ${Number(p.radius).toFixed(2)}`
       },
       whyExplanation:
-        "Enlarging the support radius smooths out noisy local density fluctuations and bridges sparse gaps during violent splashes, giving the interpolated `4x4` filter a reliable view of surrounding flow gradients. The engineering tradeoff is compute cost: neighbor search and aggregation scale as $O(N \\cdot k)$, where $k$ grows like $R^2$ in 2D ($R^3$ in 3D), so oversized balls quickly saturate GPU memory bandwidth.",
-      takeaway: "Continuous Convolutions weight neighbors with smooth cubic falloff and warp the support ball onto a compact trainable 4x4 grid.",
+        "You just demonstrated the coverage-versus-compute tradeoff of continuous particle convolutions. Enlarging support radius $R$ raises neighbor count as $k \\propto R^2$ in 2D ($R^3$ in 3D), bridging sparse splash gaps so bilinear lookup over the `4x4` filter sees smooth multi-ring velocity gradients; the systems tradeoff is that doubling $R$ multiplies 3D neighbor interactions by `8x`, so production `CConv` networks stack several moderate-radius layers instead of using one giant support ball.",
+      takeaway: "Continuous Convolutions weight neighbors with smooth cubic falloff and warp the support ball onto a compact trainable `4x4` grid at $O(N R^d)$ cost.",
       formalization: {
         label: "Normalized Continuous Convolution",
         formula: "(f * g)(x) = \\frac{1}{a_{\\mathcal{N}}} \\sum_{i \\in \\mathcal{N}(x, R)} a(x_i, x)\\, f(x_i)\\, g(\\Lambda(x_i - x))",
@@ -494,22 +494,22 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
           id: "bridge-110-momentum-audit",
           kicker: "Concept Bridge",
           title: "The Zero-G Resting Puddle Test and Pair Normalization",
-          body: "Step 2 showed how `CConv` maps particle neighborhoods into fast learnable filters. Now we put that neural architecture through a strict conservation audit: turn gravity off (**Zero-G**) and suspend an isolated resting puddle in the middle of the tank. Because no external wall or gravity pushes the puddle, **Newton's third law** ($F_{ij} = -F_{ji}$) guarantees zero net internal force ($\\sum F = 0$).\n\nUnconstrained `CConv` fails this simple physical sanity check in two ways. Arbitrary weights violate $G(-\\mathbf{d}) = -G(\\mathbf{d})$, and dividing each particle's sum by its own local neighbor weight $a_N(i) = \\sum_j a(r_{ij})$ breaks symmetry whenever crowding varies across the puddle ($a_N(i) \\neq a_N(j)$). Next, you will trigger this zero-G audit to observe the phantom drift directly.",
-          callout: "In the next step, switch into the zero-G resting puddle test to reveal the red phantom net-force arrow.",
+          body: "Step 2 showed how `CConv` maps particle neighborhoods into fast learnable filters. Now we put that neural architecture through a strict conservation audit: in an isolated system with zero gravity and zero wall contact, **Newton's third law** ($F_{ij} = -F_{ji}$) guarantees exact zero net internal force ($\\sum F = \\mathbf{0}$).\n\nUnconstrained `CConv` can violate that law through both asymmetric filter weights ($G(-\\mathbf{d}) \\neq -G(\\mathbf{d})$) and asymmetric particle-specific normalization ($a_N(i) \\neq a_N(j)$). Next, you will isolate a motionless liquid in zero gravity to test whether unconstrained learned filters obey Newton's third law.",
+          callout: "An isolated zero-gravity resting puddle has zero external forces, exposing any nonzero net internal force immediately.",
           presetPatch: { solver: "dfsph", convMode: "unconstrained", radius: 0.24, gravity: 0.0, restState: false },
           canvasStage: "cconv",
           hudIndices: [2, 3]
         }
       ],
-      body: "Gravity is already set to zero, yet the dam-break tank is still sloshing from wall contact. To isolate pure internal neural forces from boundary collisions, switch the tank into the **Zero-G Resting Audit** configuration while keeping the **Unconstrained** kernel active.\n\nOnce the fluid sits suspended as a motionless puddle in mid-tank, a real liquid must have exact zero net force ($\\sum F = 0$). Look closely at the red arrow inside the tank and the `Drift` readout below it: unconstrained `CConv` invents a nonzero sideways push out of thin air, exposing a classic learned-physics violation.",
-      tryPrompt: "Place the tank into the isolated zero-gravity resting configuration with the unconstrained kernel active to expose the artificial phantom net force.",
+      body: "Gravity is already set to zero, yet the dam-break wave is still colliding with tank walls while the **Unconstrained** kernel is active. A researcher inspects this sloshing clip and argues that because fluid hits container walls anyway, you cannot prove an unconstrained `CConv` network breaks linear momentum conservation.\n\nDesign a clean physical audit with zero external wall collisions under the unconstrained kernel to test whether internal neural forces truly sum to zero or invent a nonzero phantom push out of thin air.",
+      tryPrompt: "Isolate the fluid from external wall impacts under the unconstrained kernel to falsify exact linear momentum conservation ($\\|\\sum F\\| = 0$).",
       presetPatch: { solver: "dfsph", convMode: "unconstrained", radius: 0.24, gravity: 0.0, restState: false },
       canvasStage: "cconv",
       autoPlay: true,
       visibleControls: ["restState", "convMode"],
       goal: {
-        prompt: "Run the isolated zero-G resting puddle audit under the unconstrained kernel to reveal a nonzero phantom net force.",
-        hint: "Toggle Zero-G Resting Audit on while leaving CConv Kernel Symmetry set to Unconstrained so the red net-force arrow appears.",
+        prompt: "Run an isolated zero-external-force resting audit under the unconstrained kernel to expose nonzero phantom net momentum drift.",
+        hint: "To prove a nonzero net force $\\sum F \\neq \\mathbf{0}$ comes purely from internal neural weights rather than tank wall collisions, which initial fluid configuration should you audit while keeping the unconstrained kernel active?",
         check: (sim, p) => {
           const r = refreshCconv(sim, p);
           return Boolean(p.restState) && String(p.convMode) === "unconstrained" && r.netMomentumErr > 0.01;
@@ -520,7 +520,7 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
         }
       },
       whyExplanation:
-        "You just caught a neural fluid surrogate breaking Newton's third law in broad daylight. Without opposite-cell weight symmetry and matched pairwise scaling, particle $i$ pushes neighbor $j$ harder than $j$ pushes back on $i$, creating a residual net impulse that makes a supposedly stationary liquid drift across the container over long rollouts.",
+        "You just caught a learned fluid surrogate violating Newton's third law in broad daylight. Inside an isolated zero-gravity puddle with zero wall contact, an unconstrained kernel evaluates unmatched weights on opposite offsets ($G(\\mathbf{d}) + G(-\\mathbf{d}) \\neq 0$) and weights pairs asymmetrically, injecting a persistent net impulse ($\\|\\sum F\\| > 0$) that makes a resting fluid drift sideways across long rollouts.",
       takeaway: "Unconstrained learned particle kernels leak linear momentum even inside an isolated zero-gravity resting puddle.",
       formalization: {
         label: "Newton's Third Law Condition",
@@ -532,15 +532,15 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
     {
       id: "step-4-antisymmetric-fix",
       title: "Restore Exact Momentum Conservation",
-      body: "Step 3 exposed how an unconstrained learned kernel accelerates an isolated resting puddle sideways. Trying to fix that leak with only a soft training loss penalty still leaves small residual errors that compound over thousands of settling frames.\n\nInstead, we can bake Newton's third law straight into the network architecture. Switch **CConv Kernel Symmetry** to enforce antisymmetric weight pairing ($G[3-r][3-c] = -G[r][c]$) together with the odd ball-to-cube warp $\\Lambda(-\\mathbf{d}) = -\\Lambda(\\mathbf{d})$ and symmetric constant pair normalization. Watch the `4x4` matrix cells lock into mirror-opposite colors, the red drift arrow vanish, and net momentum drift collapse to floating-point zero.",
-      tryPrompt: "Enforce antisymmetric pairwise kernel structure on the resting puddle so opposite forces cancel identically and phantom drift disappears.",
+      body: "On screen, the isolated zero-gravity resting puddle sits under the **Unconstrained** kernel with a red phantom net-force arrow and nonzero `||ΣF|| Drift` in the HUD.\n\nA colleague suggests that this phantom drift is merely a neighborhood-cutoff discretization artifact that can be eliminated down to floating-point zero simply by tuning search radius $R$, without constraining the `4x4` kernel weights. Test that hypothesis on the resting puddle, then find the kernel configuration that drives net momentum drift to exact floating-point zero (`< 1e-12`) and complete the concept check.",
+      tryPrompt: "Test whether radius tuning alone stops phantom drift, then find the configuration that drives net momentum error $\\|\\sum F\\|$ to floating-point zero on the resting puddle and answer the check.",
       presetPatch: { solver: "dfsph", convMode: "unconstrained", radius: 0.24, gravity: 0.0, restState: true },
       canvasStage: "cconv",
       autoPlay: true,
       visibleControls: ["convMode", "radius"],
       goal: {
-        prompt: "Eliminate phantom momentum drift completely by enforcing exact antisymmetric pair conservation on the resting puddle.",
-        hint: "Change CConv Kernel Symmetry from Unconstrained to Antisymmetric and inspect opposite cells in the 4x4 grid.",
+        prompt: "Eliminate phantom momentum drift on the isolated resting puddle down to floating-point precision.",
+        hint: "If changing search radius $R$ still leaves opposite entries $G(u, v)$ and $G(-u, -v)$ unequal, what algebraic symmetry across opposite `4x4` kernel cells forces every pair sum $F_{ij} + F_{ji}$ to cancel identically?",
         check: (sim, p) => {
           const r = refreshCconv(sim, p);
           return String(p.convMode) === "antisymmetric" && r.netMomentumErr < 1e-12;
@@ -551,8 +551,8 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
         }
       },
       whyExplanation:
-        "Enforcing structural symmetry guarantees conservation by algebra rather than hoping optimization converges perfectly. Because the radial window is symmetric ($a(r_{ij}) = a(r_{ji})$), the coordinate warp is odd ($\\Lambda(-\\mathbf{d}) = -\\Lambda(\\mathbf{d})$), the filter is antisymmetric ($G(-u,-v) = -G(u,v)$), and pair scaling is identical for both particles, every pair contribution $(i,j)$ cancels $(j,i)$ down to machine roundoff.",
-      takeaway: "Antisymmetric kernels, odd ball-to-cube maps, and symmetric pair normalization guarantee exact momentum conservation by construction.",
+        "You just proved that structural symmetry beats heuristic tuning. Radius changes merely re-weight an asymmetric filter, leaving nonzero net force. Projecting weights onto $G_{\\text{anti}}(u,v) = \\frac{1}{2}(G(u,v) - G(-u,-v))$ together with an odd warp $\\Lambda(-\\mathbf{d}) = -\\Lambda(\\mathbf{d})$, symmetric window $a(r_{ij}) = a(r_{ji})$, and symmetric pair scaling enforces $F_{ij} = -F_{ji}$ algebraically to machine precision; the tradeoff is halving the filter's independent degrees of freedom and requiring central forces if exact *angular* momentum conservation is also desired.",
+      takeaway: "Antisymmetric kernels, odd ball-to-cube maps, and symmetric pair normalization guarantee exact linear momentum conservation by construction.",
       formalization: {
         label: "Antisymmetric CConv Kernel Projection",
         formula: "G_{\\text{anti}}(u, v) = \\tfrac{1}{2}\\bigl(G(u, v) - G(-u, -v)\\bigr)",
@@ -568,7 +568,7 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
           "Because stationary boundary wall particles apply gravity even when gravity is turned off"
         ],
         correctIndex: 0,
-        hint: "Compare the force $F_{ij}$ scaled by $1/a_N(i)$ against the reverse force $F_{ji}$ scaled by $1/a_N(j)$ for a surface-interior pair.",
+        hint: "If $F_{ij}$ is divided by $a_N(i)$ while the reverse push $F_{ji}$ is divided by $a_N(j)$, when does $F_{ij} + F_{ji}$ fail to equal zero?",
         explanation:
           "Exact cancellation requires both equal-and-opposite filter values and identical scalar multipliers for the pair $(i, j)$. Near a free surface, boundary droplets have fewer neighbors than interior droplets, so $a_N(i) \\neq a_N(j)$ breaks Newton's third law even with a perfectly antisymmetric kernel."
       }
@@ -577,83 +577,83 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
   masteryQuiz: [
     {
       id: "lab110-q1",
-      title: "Why CConv Uses a Smooth Cubic Falloff Window",
+      title: "Cubic Window Smoothness vs. Step Cutoff",
       question:
-        "During a splashing simulation, particle $j$ moves smoothly across the search-ball boundary at $r = R$ of particle $i$. What artifact would appear if `CConv` replaced $a(r) = (1 - r^2/R^2)^3$ with a flat `0/1` indicator step function?",
+        "During a splashing simulation, particle $j$ drifts across the search cutoff $r = R$ of particle $i$. An engineer replaces `CConv`'s cubic window $a(r) = (1 - r^2/R^2)^3$ with a flat `0/1` indicator step function to save arithmetic ops. What mathematical and training failure appears?",
       options: [
-        "Particles would lose their mass permanently once they left the ball",
-        "Forces and gradients would jump discontinuously every time a neighbor crossed $r = R$, causing jittery pop-in artifacts and unstable training",
-        "The `4x4` kernel grid would become strictly antisymmetric automatically",
-        "Neighbor search complexity would jump from $O(N \\cdot k)$ to $O(N^3)$"
+        "Particles permanently lose conserved mass every time they exit the support ball",
+        "Pair forces and backpropagation gradients jump discontinuously whenever a neighbor crosses $r = R$, injecting pop-in jitter and noisy training gradients",
+        "The `4x4` kernel automatically satisfies antisymmetric conservation without odd mapping $\\Lambda$",
+        "Spatial-hash neighbor search complexity degrades from $O(N \\cdot k)$ to $O(N^3)$"
       ],
       correctIndex: 1,
-      hint: "Compare the weight at $r = 0.999 R$ versus $r = 1.001 R$ for a flat step function versus $(1 - r^2/R^2)^3$.",
+      hint: "How do the value and derivative at $r = 0.999 R$ versus $r = 1.001 R$ compare for a flat step function versus $(1 - r^2/R^2)^3$?",
       explanation:
-        "The cubic window $a(r) = (1 - r^2/R^2)^3$ and its first two derivatives vanish smoothly at $r = R$. A flat step function turns neighbor forces on and off abruptly at the cutoff, injecting noisy spikes into both physics rollouts and backpropagation gradients."
+        "The cubic window satisfies $a(R) = a'(R) = a''(R) = 0$ ($C^2$ continuity), so crossing the boundary injects zero force or gradient impulse. A flat `0/1` step creates Dirac-delta derivatives at $r = R$, destabilizing both rollouts and gradient descent."
     },
     {
       id: "lab110-q2",
-      title: "Role of the Odd Ball-to-Cube Map",
+      title: "What Breaks If the Ball-to-Cube Map Is Even",
       question:
-        "Why does `CConv` warp relative neighbor vectors $\\mathbf{d} = \\mathbf{x}_j - \\mathbf{x}_i$ through an odd ball-to-cube map $\\Lambda$ instead of indexing a regular square kernel directly with raw Euclidean coordinates?",
+        "Suppose a developer keeps an antisymmetric `4x4` kernel $G(-u,-v) = -G(u,v)$ and symmetric pair weights $w_{ij} = w_{ji}$, but accidentally replaces the odd ball-to-cube warp $\\Lambda$ with an *even* warp satisfying $\\Lambda(-\\mathbf{d}) = +\\Lambda(\\mathbf{d})$. What happens to pair force cancellation $F_{ij} + F_{ji}$?",
       options: [
-        "To sort particles vertically by height so gravity can be computed in one pass",
-        "To convert Lagrangian particle trajectories into fixed Eulerian finite-volume cells",
-        "To fill all corners of a compact trainable `4x4` (or `4x4x4`) grid efficiently while preserving sign reversal $\\Lambda(-\\mathbf{d}) = -\\Lambda(\\mathbf{d})$ for momentum symmetry",
-        "To eliminate the need for any radial search cutoff $R$"
+        "Cancellation stays exact because $G$ is still antisymmetric",
+        "Every pair force becomes identically zero because an even map collapses the ball to the origin",
+        "Both directions look up the exact same grid cell $G(\\Lambda(\\mathbf{d}))$, making $F_{ij} = +F_{ji}$ instead of $-F_{ji}$ and doubling phantom momentum drift instead of canceling it",
+        "The `4x4` grid turns into an Eulerian finite-volume mesh with zero discretization error"
       ],
       correctIndex: 2,
-      hint: "Think about what happens to corner cells of a cube inscribed around a sphere, and what symmetry property antisymmetric kernels require.",
+      hint: "If you substitute $\\Lambda(-\\mathbf{d}) = +\\Lambda(\\mathbf{d})$ into $F_{ji} = w_{ji} G(\\Lambda(-\\mathbf{d}))$ and add it to $F_{ij} = w_{ij} G(\\Lambda(\\mathbf{d}))$, do the two terms cancel or double?",
       explanation:
-        "Warping the spherical neighborhood ball onto the full unit cube puts every grid cell of the compact `4x4` or `4x4x4` filter to work without wasted corners, and keeping $\\Lambda$ strictly odd ensures opposite offsets map to opposite grid locations."
+        "Newton's third law requires $G(\\Lambda(-\\mathbf{d})) = -G(\\Lambda(\\mathbf{d}))$, which composes an *odd* coordinate map $\\Lambda(-\\mathbf{d}) = -\\Lambda(\\mathbf{d})$ with an *antisymmetric* filter $G(-\\mathbf{u}) = -G(\\mathbf{u})$. Making $\\Lambda$ even maps $+\\mathbf{d}$ and $-\\mathbf{d}$ to the identical cell, yielding $F_{ij} + F_{ji} = 2 F_{ij} \\neq \\mathbf{0}$."
     },
     {
       id: "lab110-q3",
-      title: "Real Liquid vs. Learned Phantom Drift",
+      title: "3D Compute Scaling of Continuous Convolutions",
       question:
-        "You deploy a trained unconstrained `CConv` fluid surrogate on an isolated puddle floating in zero gravity, and after 200 frames the entire puddle glides steadily to the right. What caused that motion?",
+        "In a 3D `CConv` particle fluid simulation at uniform density $\\rho_0$, an engineer doubles the search cutoff radius from $R$ to $2R$ to capture longer-range pressure waves in one layer. By roughly what factor does the number of pair interactions $O(N \\cdot k)$ grow?",
       options: [
-        "Real water exhibits subtle Brownian drift whenever gravity is absent",
-        "A neural-architecture symmetry artifact where asymmetric pair forces ($F_{ij} \\neq -F_{ji}$) generate fake net linear momentum",
-        "Atmospheric pressure gradients from the empty air surrounding the tank",
-        "Exact conservation of kinetic energy transferring rotation into translation"
+        "It doubles (`2x`), because cutoff radius $R$ enters linearly in the cubic window",
+        "It grows by roughly `8x`, because 3D ball volume and neighbor count scale as $k \\propto \\rho_0 R^3$",
+        "It stays constant (`1x`), because the trainable kernel tensor stays fixed at `4x4x4`",
+        "It shrinks by half (`0.5x`), because fewer stacked layers are required"
       ],
       correctIndex: 1,
-      hint: "Apply Newton's third law to internal forces inside a closed system with zero external force.",
+      hint: "How does the volume $\\frac{4}{3}\\pi R^3$ of a 3D support sphere change when you replace $R$ with $2R$?",
       explanation:
-        "No isolated physical liquid can move its own center of mass without an external push. Sideways drift is strictly a learned-filter artifact caused by violating opposite-pair cancellation in kernel weights or neighbor normalization."
+        "Although the `4x4x4` kernel weight table stays fixed in size, the number of neighbors inside a 3D sphere grows as $(2R)^3 / R^3 = 8\\times$, multiplying spatial-hash lookups and pair accumulations eightfold. Practical 3D `CConv` models keep $R$ moderate and stack layers instead."
     },
     {
       id: "lab110-q4",
       title: "Why SPH Walls Use Stationary Boundary Particles",
       question:
-        "In a particle tank simulation, what goes wrong near the solid floor and walls if you remove the stationary dark gray boundary particles and only reflect fluid positions geometrically?",
+        "In an SPH tank simulation, a developer deletes the stationary dark gray boundary particles along the floor and walls, keeping only geometric position reflection when a fluid dot touches the wall. What unphysical near-wall defect appears immediately?",
       options: [
-        "Fluid particles speed up past the speed of sound automatically",
-        "The ball-to-cube mapping $\\Lambda$ stops being differentiable in the tank center",
-        "DFSPH turns into an Eulerian finite-difference grid",
-        "Fluid particles near the wall miss half of their support ball, creating artificial low-density deficits that cause uneven sticking and clumping"
+        "Fluid particles exceed the speed of sound automatically upon touching the floor",
+        "The ball-to-cube mapping $\\Lambda$ stops being differentiable inside the fluid interior",
+        "DFSPH converts into an Eulerian finite-difference grid automatically",
+        "Half of a near-wall particle's support ball lies in empty space, causing an artificial density deficit ($\\rho_i < \\rho_0$) that pulls droplets unphysically toward the wall"
       ],
       correctIndex: 3,
-      hint: "Evaluate the density sum $\\rho_i = \\sum_j m_j W(\\|x_i - x_j\\|, R)$ when half of particle $i$'s circle sits inside an empty wall.",
+      hint: "When half of particle $i$'s smoothing circle sits outside the fluid with no boundary particles present, does $\\rho_i = \\sum_j m_j W(\\|\\mathbf{x}_i - \\mathbf{x}_j\\|, R)$ read too high or too low?",
       explanation:
-        "Without stationary wall particles filling the solid side of the smoothing circle, near-wall fluid particles sum far fewer neighbors, making $\\rho_i$ drop artificially below $\\rho_0$ and pulling droplets unphysically toward the boundary."
+        "Without stationary boundary particles contributing $m_b W(\\|\\mathbf{x}_i - \\mathbf{x}_b\\|, R)$ on the solid side of the kernel, near-wall fluid dots under-estimate local density ($\\rho_i \\ll \\rho_0$), producing spurious suction, sticking, and clumping along walls."
     },
     {
       id: "lab110-q5",
-      title: "DFSPH vs. Soft EOS Pressure Solvers",
+      title: "Why Tight Tait EOS Forces Tiny Explicit Time Steps",
       question:
-        "A dam-break simulation using a weak equation-of-state (Soft EOS) spring solver shows waves compressing noticeably and bouncing like gelatin. How does DFSPH remove that artifact?",
+        "A researcher tries to reduce density error in a weakly compressible Tait EOS solver ($p \\propto c_s^2 [(\\rho/\\rho_0)^7 - 1]$) by raising artificial sound speed $c_s$ by `10x` instead of switching to DFSPH. What numerical bottleneck hits immediately?",
       options: [
-        "DFSPH enforces both a constant-density projection and a divergence-free velocity projection at each step, stopping compression before particles pile up",
-        "DFSPH increases viscosity until the liquid freezes into a solid block",
-        "DFSPH replaces all pairwise neighbor interactions with a single global average velocity",
-        "DFSPH disables gravity whenever particle density rises above rest density $\\rho_0$"
+        "The explicit CFL stability bound $\\Delta t \\propto R / c_s$ forces a `10x` smaller time step, whereas DFSPH projects density and velocity divergence directly at much larger $\\Delta t$",
+        "Raising $c_s$ increases fluid viscosity until the dam-break column freezes into a rigid solid",
+        "Raising $c_s$ turns off Newton's third law between fluid-wall particle pairs",
+        "Raising $c_s$ eliminates all neighbor searches and cuts compute time by `10x`"
       ],
       correctIndex: 0,
-      hint: "Recall the two distinct constraints enforced iteratively inside Divergence-Free SPH.",
+      hint: "In the acoustic Courant-Friedrichs-Lewy (CFL) step limit $\\Delta t \\le C \\, R / c_s$, what happens to the maximum stable time step when wave speed $c_s$ grows by `10x`?",
       explanation:
-        "Soft EOS reacts only after particles overlap, causing springy oscillations unless tiny time steps are used. DFSPH iteratively projects out both density drift ($\\rho \\approx \\rho_0$) and approaching velocity divergence, achieving crisp incompressibility at larger steps."
+        "In explicit EOS SPH, stiffening the pressure spring raises the acoustic wave speed $c_s$, tightening the CFL stability limit $\\Delta t \\propto R / c_s$ inversely. DFSPH avoids stiff acoustic waves by solving two matrix-free constraint projections ($\\rho_i = \\rho_0$ and $\\nabla \\cdot \\mathbf{v} = 0$) per step."
     }
   ],
   diveDeeper: [
@@ -665,7 +665,7 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
       formula:
         "\\frac{D\\mathbf{v}}{Dt} = \\frac{\\partial \\mathbf{v}}{\\partial t} + (\\mathbf{v} \\cdot \\nabla)\\mathbf{v} = -\\frac{1}{\\rho}\\nabla p + \\nu \\nabla^2 \\mathbf{v} + \\mathbf{g}",
       markdown:
-        "In Eulerian CFD, advection $(\\mathbf{v}\\cdot\\nabla)\\mathbf{v}$ across fixed cells introduces numerical diffusion that blurs free surfaces, thin liquid sheets, and splashing droplets. Lagrangian Smoothed Particle Hydrodynamics (SPH) tracks fluid packets moving at velocity $\\mathbf{v}_i$, eliminating nonlinear grid advection completely while conserving mass trivially because every particle carries fixed mass $m_i$ [@thuerey2021pbdl]. The tradeoff is dynamic neighbor searching ($O(N \\cdot k)$ via spatial hashing) every step.",
+        "In Eulerian finite-volume CFD, discretizing nonlinear advection $(\\mathbf{v}\\cdot\\nabla)\\mathbf{v}$ across fixed cells introduces numerical dissipation that smears thin liquid sheets and splashing droplets, while requiring explicit free-surface tracking (VOF or level sets). Lagrangian SPH rides with material packets at velocity $\\mathbf{v}_i$, eliminating the advection term completely and conserving total mass identically since every particle holds fixed $m_i$ [@thuerey2021pbdl]. Edge case: particle disorder can trigger *tensile instability* (artificial clumping under negative pressure), and dynamic spatial-hash neighbor rebuilding dominates per-step runtime at $O(N \\cdot k)$ [@bender2015dfsph].",
       citations: ["thuerey2021pbdl", "bender2015dfsph"]
     },
     {
@@ -674,9 +674,9 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
       title: "Why Tait EOS Requires Tiny Steps While DFSPH Projects Directly",
       category: "systems",
       formula:
-        "p_{\\text{EOS}}(\\rho) = B\\left(\\left(\\frac{\\rho}{\\rho_0}\\right)^7 - 1\\right) \\quad \\text{vs.} \\quad \\frac{D\\rho}{Dt} = -\\rho\\,\\nabla \\cdot \\mathbf{v} = 0",
+        "p_{\\text{EOS}}(\\rho) = \\frac{\\rho_0 c_s^2}{7}\\left(\\left(\\frac{\\rho}{\\rho_0}\\right)^7 - 1\\right), \\qquad \\Delta t_{\\text{CFL}} \\le 0.4\\,\\frac{R}{c_s}",
       markdown:
-        "Weakly compressible SPH (WCSPH) uses a stiff Tait equation of state $p(\\rho)$ with artificial sound speed $c_s$; reducing density error below `1%` requires huge $c_s$, which forces tiny explicit CFL time steps $\\Delta t \\propto R / c_s$. `DFSPH` [@bender2015dfsph] replaces stiff springs with two lightweight matrix-free Jacobi/pressure iterations per step: one enforcing $\\rho_i = \\rho_0$ and another enforcing $\\dot{\\rho}_i = 0$ (divergence-free velocity), eliminating gelatinous oscillation while allowing much larger time steps.",
+        "Weakly compressible SPH (WCSPH) links density fluctuations to pressure via the stiff Tait equation of state; keeping relative density error $|\\Delta\\rho/\\rho_0| < 1\\%$ requires choosing artificial sound speed $c_s \\ge 10\\,v_{\\max}$, which severely restricts explicit CFL time steps $\\Delta t \\propto R / c_s$. `DFSPH` [@bender2015dfsph] replaces reactive springs with two matrix-free Jacobi/pressure iterations sharing one precomputed geometric stiffness factor $\\alpha_i$: a constant-density solve correcting $\\rho_i \\to \\rho_0$ and a divergence-free velocity solve enforcing $D\\rho_i/Dt = -\\rho_i \\nabla\\cdot\\mathbf{v}_i = 0$, permitting `5x` to `10x` larger steps without gelatinous bounce [@thuerey2021pbdl].",
       citations: ["bender2015dfsph", "thuerey2021pbdl"]
     },
     {
@@ -687,7 +687,7 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
       formula:
         "a(r) = \\begin{cases} (1 - r^2/R^2)^3 & r < R \\\\ 0 & r \\ge R \\end{cases}, \\qquad a(R) = a'(R) = a''(R) = 0",
       markdown:
-        "Ummenhofer et al. [@ummenhofer2020cconv] introduced `CConv` (*DeepLagrangianFluids*) to bring CNN efficiency to unstructured particle clouds. Weighting each neighbor by the cubic polynomial window $a(r)$ guarantees $C^2$ continuity at the cutoff radius $R$, preventing gradient spikes during training when particles cross the boundary. Using uniform grid spatial hashing, finding all neighbors within radius $R$ runs in expected $O(N \\cdot k)$ time on GPUs.",
+        "Ummenhofer et al. [@ummenhofer2020cconv] designed `CConv` (*DeepLagrangianFluids*) to bring grid-CNN speed to scattered fluid particles. Differentiating $a(r) = (1 - r^2/R^2)^3$ shows both $a'(r) = -6r(1-r^2/R^2)^2/R^2$ and $a''(r)$ vanish identically at $r = R$, ensuring $C^2$-smooth forces and well-behaved backpropagation gradients when particles cross the support boundary. Systems detail: GPU uniform-grid spatial hashing with cell width $R$ checks only $3^d$ (`9` in 2D, `27` in 3D) adjacent cells per particle, finding all $k$ neighbors in expected $O(N \\cdot k)$ time [@thuerey2021pbdl].",
       citations: ["ummenhofer2020cconv", "thuerey2021pbdl"]
     },
     {
@@ -696,9 +696,9 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
       title: "Why Ball-to-Cube Mapping Beats Full Edge MLPs on Throughput",
       category: "architecture",
       formula:
-        "\\Lambda: \\mathcal{B}_R^d \\to [-1, 1]^d, \\qquad \\Lambda(-\\mathbf{d}) = -\\Lambda(\\mathbf{d})",
+        "\\Lambda: \\mathcal{B}_R^d \\to [-1, 1]^d, \\qquad \\Lambda(-\\mathbf{d}) = -\\Lambda(\\mathbf{d}), \\qquad \\text{Mem} \\propto 4^d C_{\\text{in}} C_{\\text{out}}",
       markdown:
-        "General message-passing graph networks evaluate a multi-layer perceptron on every directed particle edge $(i, j)$, creating heavy activation memory and latency when each particle has $k \\approx 30$ to $60$ neighbors. `CConv` [@ummenhofer2020cconv] maps relative ball offsets onto $[-1,1]^d$ via a continuous odd radial-to-cube warp $\\Lambda$ and performs simple trilinear (or bilinear in 2D) interpolation over a compact $4^d$ tensor of learned weights, matching or beating GNN accuracy at a fraction of the compute.",
+        "General graph message-passing networks run a multi-layer perceptron on every directed edge $(i, j)$, allocating $O(N k C)$ intermediate edge activations that quickly saturate GPU memory when each 3D fluid particle has $k \\approx 40$ neighbors. `CConv` [@ummenhofer2020cconv] instead maps spherical offsets onto $[-1,1]^d$ via a continuous odd radial-to-cube warp $\\Lambda$ (using every corner cell of the filter without dead zero regions) and performs fused trilinear interpolation over a tiny $4^d$ learned weight tensor, matching GNN accuracy at a fraction of memory bandwidth and latency.",
       citations: ["ummenhofer2020cconv"]
     },
     {
@@ -707,9 +707,9 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
       title: "Why Resting Fluids Expose Tiny Momentum Asymmetries",
       category: "theory",
       formula:
-        "\\mathbf{P}(T) = \\mathbf{P}(0) + \\Delta t \\sum_{t=0}^{T-1} \\sum_i \\sum_{j \\in \\mathcal{N}(i)} F_{ij}^{(t)}",
+        "\\mathbf{P}(T) = \\mathbf{P}(0) + \\Delta t \\sum_{t=0}^{T-1} \\sum_{i<j} \\bigl(F_{ij}^{(t)} + F_{ji}^{(t)}\\bigr)",
       markdown:
-        "During short training rollouts of dramatic splashes, gravity and wall impacts dominate small symmetry errors. Prantl et al. [@prantl2022momentum] showed that once a fluid tries to settle at rest over hundreds or thousands of steps, tiny systematic asymmetries $\\sum_i F_i \\neq \\mathbf{0}$ integrate into unmistakable center-of-mass drift or artificial jitter. Enforcing $F_{ij} = -F_{ji}$ structurally guarantees exact linear momentum conservation at every single step.",
+        "During short training clips of energetic splashes, gravity and wall collisions mask small per-step violations of $\\sum_{i<j} (F_{ij} + F_{ji}) = \\mathbf{0}$. Prantl et al. [@prantl2022momentum] showed that once a fluid settles into equilibrium over hundreds of frames, tiny systematic biases integrate linearly in time into unmistakable center-of-mass drift or continuous thermal-like jitter. Subtlety: enforcing $F_{ij} = -F_{ji}$ guarantees exact *linear* momentum conservation, whereas conserving *angular* momentum $\\sum_i \\mathbf{x}_i \\times F_i = \\mathbf{0}$ additionally requires forces to be strictly central ($F_{ij} \\parallel \\mathbf{x}_j - \\mathbf{x}_i$).",
       citations: ["prantl2022momentum"]
     },
     {
@@ -720,7 +720,7 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
       formula:
         "\\alpha_i = \\frac{\\rho_i}{\\left\\|\\sum_j m_j \\nabla_i W_{ij}\\right\\|^2 + \\sum_j \\left\\|m_j \\nabla_i W_{ij}\\right\\|^2}",
       markdown:
-        "In `DFSPH` [@bender2015dfsph], each particle precomputes a single geometric stiffness factor $\\alpha_i$ from the kernel gradients of both fluid neighbors and stationary wall particles. Including wall particle mass $m_b$ in both $\\rho_i$ and $\\alpha_i$ prevents near-wall density deficits (which otherwise make fluid stick artificially to solid walls) and allows both the constant-density solver and the divergence-free velocity solver to reuse the exact same neighbor list.",
+        "In `DFSPH` [@bender2015dfsph], deriving the linearized density change $\\Delta \\rho_i$ under a pressure impulse yields a single diagonal Jacobi preconditioner $\\alpha_i$ computed once per step from kernel gradients of both fluid neighbors and stationary wall particles. Subtlety: omitting wall particles $m_b$ creates an artificial density drop near solid walls ($\\rho_i < \\rho_0$) that causes droplets to stick or collapse into walls, while clamping negative pressure corrections ($\\kappa_i = \\max(0, \\dots)$) prevents artificial surface tension clumping at free surfaces.",
       citations: ["bender2015dfsph"]
     },
     {
@@ -731,7 +731,7 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
       formula:
         "A_i \\approx \\sum_j \\frac{m_j}{\\rho_j} A_j W(\\|\\mathbf{x}_i - \\mathbf{x}_j\\|, R) \\;\\longrightarrow\\; (f * g)(\\mathbf{x}_i)",
       markdown:
-        "Classic SPH approximates differential operators by summing neighbor quantities weighted by a fixed analytic radial kernel $W(r, R)$ or its gradient $\\nabla W$. `CConv` [@ummenhofer2020cconv] generalizes that exact stencil: it replaces the fixed analytic kernel with a data-driven anisotropic spatial filter $g(\\Lambda(\\mathbf{x}_j - \\mathbf{x}_i))$ modulated by the radial window $a(r)$, allowing a few stacked layers to learn pressure, viscosity, and boundary responses end-to-end.",
+        "Classical SPH discretizes continuous spatial operators (density, pressure gradient, Laplacian viscosity) by convolving particle fields with fixed isotropic radial kernels $W(r, R)$ or $\\nabla W(r, R)$ [@bender2015dfsph]. `CConv` [@ummenhofer2020cconv] generalizes that exact quadrature stencil by replacing the hand-designed isotropic kernel with a trainable anisotropic vector-valued filter $g(\\Lambda(\\mathbf{x}_j - \\mathbf{x}_i))$ gated by $a(r)$, letting stacked layers learn both pressure-projection corrections and effective sub-grid viscosity directly from ground-truth particle trajectories.",
       citations: ["ummenhofer2020cconv", "bender2015dfsph"]
     },
     {
@@ -740,9 +740,9 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
       title: "Support Radius Scaling and Receptive Field in 2D vs. 3D",
       category: "systems",
       formula:
-        "k(R) \\propto \\rho_0 R^d \\implies \\text{Compute} = \\mathcal{O}(N R^d)",
+        "k(R) \\propto \\rho_0 R^d \\implies \\text{Compute} = \\mathcal{O}(N R^d), \\qquad R_{\\text{eff}} = L \\cdot R",
       markdown:
-        "Because particle count inside a ball scales as $R^2$ in 2D and $R^3$ in 3D, doubling the search radius multiplies neighbor interactions by $8\\times$ in 3D. Practical `CConv` networks [@ummenhofer2020cconv] therefore keep $R$ moderate (roughly $2\\times$ to $4.5\\times$ particle spacing, targeting `20` to `50` neighbors) and build wider pressure-wave receptive fields by stacking multiple `CConv` layers rather than blowing up a single ball radius.",
+        "Because enclosed neighbor count scales as $k \\propto R^d$, doubling cutoff radius $R$ raises interaction count by $4\\times$ in 2D and $8\\times$ in 3D, rapidly saturating GPU memory bandwidth and spatial-hash occupancy. Conversely, shrinking $R$ below `~2x` inter-particle spacing causes disconnected neighborhoods during violent splashes. Practical `CConv` architectures [@ummenhofer2020cconv] therefore set $R \\approx 3\\text{--}4.5$ particle spacings (`20` to `50` neighbors) and build wide elliptic pressure receptive fields $R_{\\text{eff}} = L \\cdot R$ by stacking $L$ layers [@thuerey2021pbdl].",
       citations: ["ummenhofer2020cconv", "thuerey2021pbdl"]
     },
     {
@@ -751,9 +751,9 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
       title: "Why Local Normalization a_N(i) Breaks Newton's Third Law",
       category: "theory",
       formula:
-        "F_{ij} = \\frac{a(r_{ij})}{a_{\\mathcal{N}}(i)} g(\\Lambda(\\mathbf{d}_{ij})), \\qquad a_{\\mathcal{N}}(i) \\neq a_{\\mathcal{N}}(j) \\implies F_{ij} + F_{ji} \\neq \\mathbf{0}",
+        "F_{ij} = \\frac{a(r_{ij})}{a_{\\mathcal{N}}(i)} g(\\Lambda(\\mathbf{d}_{ij})), \\qquad F_{ij} + F_{ji} = a(r_{ij}) g(\\Lambda(\\mathbf{d}_{ij}))\\!\\left(\\frac{1}{a_{\\mathcal{N}}(i)} - \\frac{1}{a_{\\mathcal{N}}(j)}\\right) \\neq \\mathbf{0}",
       markdown:
-        "Even when the filter itself is strictly antisymmetric ($g(-\\mathbf{u}) = -g(\\mathbf{u})$) and $\\Lambda$ is odd, normalizing each particle's output by its own local neighbor sum $a_{\\mathcal{N}}(i) = \\sum_k a(r_{ik})$ destroys exact cancellation whenever particle $i$ sits near a free surface (few neighbors) and particle $j$ sits in the interior (many neighbors). Replacing $1/a_{\\mathcal{N}}(i)$ with a constant or symmetric pair weight $w_{ij} = w_{ji}$ restores exact cancellation [@prantl2022momentum].",
+        "Even when the learned filter is strictly antisymmetric ($g(-\\mathbf{u}) = -g(\\mathbf{u})$) and $\\Lambda$ is strictly odd, dividing particle $i$'s sum by its own local crowding factor $a_{\\mathcal{N}}(i) = \\sum_k a(r_{ik})$ leaves a nonzero residual proportional to $a_{\\mathcal{N}}(i)^{-1} - a_{\\mathcal{N}}(j)^{-1}$ for every surface-to-interior pair where $a_{\\mathcal{N}}(i) \\neq a_{\\mathcal{N}}(j)$. Replacing asymmetric $1/a_{\\mathcal{N}}(i)$ with a constant factor or symmetric pair weight $w_{ij} = (a_{\\mathcal{N}}(i) a_{\\mathcal{N}}(j))^{-1/2}$ restores exact algebraic cancellation [@prantl2022momentum].",
       citations: ["prantl2022momentum"]
     },
     {
@@ -762,9 +762,9 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
       title: "Diagnostics: Zero-G Puddle Audits for Learned Physics Engines",
       category: "systems",
       formula:
-        "\\epsilon_{\\text{mom}} = \\left\\|\\sum_{i=1}^{N} m_i \\mathbf{a}_i^{\\text{pred}}\\right\\|_2",
+        "\\epsilon_{\\text{mom}} = \\left\\|\\sum_{i=1}^{N} m_i \\mathbf{a}_i^{\\text{pred}}\\right\\|_2, \\qquad \\Delta \\mathbf{x}_{\\text{CoM}}(T) \\approx \\frac{1}{2} \\frac{\\epsilon_{\\text{mom}}}{M_{\\text{tot}}} T^2",
       markdown:
-        "Standard one-step MSE validation on splashing clips can look deceptively low even when a particle network leaks significant momentum. Running an isolated zero-gravity resting puddle audit measures $\\epsilon_{\\text{mom}} = \\|\\sum F\\|_2$ directly with zero external forces present, cleanly separating true physical dynamics from artificial symmetry violations before deploying a learned simulator into long-horizon robotics or graphics loops [@prantl2022momentum].",
+        "One-step validation MSE on high-energy dam breaks frequently hides systematic symmetry drift because gravitational acceleration dwarfs $\\epsilon_{\\text{mom}} / M_{\\text{tot}}$ over a single frame. Under free-running equilibrium rollouts, however, a constant residual acceleration shifts the center of mass quadratically as $\\frac{1}{2} a_{\\text{err}} T^2$. An isolated zero-gravity resting puddle audit isolates $\\epsilon_{\\text{mom}} = \\|\\sum F\\|_2$ with zero boundary contamination, serving as a fast unit test before deploying learned particle engines into robotics or graphics loops [@prantl2022momentum; @thuerey2021pbdl].",
       citations: ["prantl2022momentum", "thuerey2021pbdl"]
     },
     {
@@ -773,9 +773,9 @@ export const lab110LagrangianCconvDfsph: LabDefinition<Lab110Sim> = {
       title: "Antisymmetric Continuous Convolutions and Exact Conservation",
       category: "architecture",
       formula:
-        "\\sum_{i} \\sum_{j \\in \\mathcal{N}(i)} w_{ij}\\, g_{\\text{anti}}(\\Lambda(\\mathbf{x}_j - \\mathbf{x}_i)) = \\mathbf{0}, \\quad w_{ij} = w_{ji}",
+        "\\sum_{i} \\sum_{j \\in \\mathcal{N}(i)} w_{ij}\\, h_{\\text{sym}}(f_i, f_j)\\, g_{\\text{anti}}(\\Lambda(\\mathbf{x}_j - \\mathbf{x}_i)) = \\mathbf{0}",
       markdown:
-        "Prantl et al. [@prantl2022momentum] enforce exact linear momentum conservation inside `CConv` by projecting kernel weights onto the antisymmetric subspace $g_{\\text{anti}}(\\mathbf{u}) = \\frac{1}{2}(g(\\mathbf{u}) - g(-\\mathbf{u}))$, using an odd ball-to-cube mapping $\\Lambda$, and combining symmetric neighbor pair features $h_{ij} = h_{ji}$ with symmetric pair weights $w_{ij} = w_{ji}$. Every interacting pair cancels algebraically to machine precision (`< 1e-13`), enabling indefinitely stable resting fluids.",
+        "Prantl et al. [@prantl2022momentum] prove that exact linear momentum conservation inside `CConv` [@ummenhofer2020cconv] requires four simultaneous ingredients: (1) antisymmetric filter projection $g_{\\text{anti}}(\\mathbf{u}) = \\frac{1}{2}(g(\\mathbf{u}) - g(-\\mathbf{u}))$, (2) strictly odd ball-to-cube warp $\\Lambda(-\\mathbf{d}) = -\\Lambda(\\mathbf{d})$, (3) symmetric scalar pair weights $w_{ij} = w_{ji}$, and (4) symmetric pair features $h_{\\text{sym}}(f_i, f_j) = h_{\\text{sym}}(f_j, f_i)$ (such as $f_i + f_j$ instead of $f_j$ alone). Every interacting pair then cancels algebraically down to IEEE-754 summation roundoff (`< 1e-13`).",
       citations: ["prantl2022momentum", "ummenhofer2020cconv"]
     }
   ],

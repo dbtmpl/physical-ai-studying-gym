@@ -478,8 +478,8 @@ export const labM4KernelsSvmGp: LabDefinition<LabM4Sim> = {
       id: "intro-svm-street",
       kicker: "Widest Safe Street",
       title: "1. The Widest Safe Street and Support Vectors",
-      body: "Imagine teaching a warehouse robot to separate safe object grasps from unstable ones inside a cluttered bin. Many different dividing lines can split the two groups cleanly, yet a boundary grazing right beside one training example leaves zero room for sensor noise on new objects. A **Support Vector Machine (SVM)** solves this by carving out the widest empty safety corridor, called the **margin street**, whose center line is $f(x) = 0$ and whose two outer curbs sit at $f(x) = +1$ and $f(x) = -1$.\n\nWhy is that geometry so useful? On the left $21 \\times 21$ score map, blue dots mark safe grasps, orange dots mark unstable grasps, and the dark strip traces the decision boundary $f(x) = 0$. On the right bar chart, each bar displays a **dual multiplier** $\\alpha_i$, a nonnegative vote weight assigned to training point $i$ when building the decision boundary. Safe points sitting comfortably outside the street receive zero vote ($\\alpha_i = 0$) and could be deleted without moving the boundary at all; only the circled **support vectors** ($\\alpha_i > 0$) prop up the street. Next, we see how kernels bend that street around curved data.",
-      callout: "On the left, circled support vectors hold up the margin street ($f(x) = \\pm 1$); on the right, every comfortable interior example has dual weight $\\alpha_i = 0$.",
+      body: "Imagine teaching a warehouse robot to separate safe object grasps from unstable ones inside a cluttered bin. Many dividing hyperplanes $f(x) = w^\\top x + b = 0$ can split two classes, yet a boundary grazing right beside one training example leaves zero room for sensor noise. A **Support Vector Machine (SVM)** carves out the widest empty safety corridor, called the **margin street**, whose two curbs sit at $f(x) = \\pm 1$ and whose perpendicular width equals $2 / \\|w\\|$, maximizing safety by minimizing $\\frac{1}{2}\\|w\\|^2$.\n\nWhy is that geometry so useful? On the left $21 \\times 21$ score map, blue dots mark safe grasps, orange dots mark unstable grasps, and the dark strip traces $f(x) = 0$. On the right bar chart, each bar displays a **dual multiplier** $\\alpha_i \\ge 0$, the vote weight of training point $i$ inside $f(x) = \\sum_i \\alpha_i t_i k(x, x_i) + b$. Comfortable points strictly outside the street receive zero vote ($\\alpha_i = 0$) and can be deleted without moving the boundary; only circled **support vectors** ($\\alpha_i > 0$) prop up the street. Next, we see how kernels bend that street around curved data.",
+      callout: "On the left, circled support vectors hold up the margin street ($f(x) = \\pm 1$, width $2/\\|w\\|$); on the right, every comfortable interior example has dual weight $\\alpha_i = 0$.",
       presetPatch: { view: "svm", C: 5.0 },
       visibleLayers: ["margin"],
       canvasStage: "svm-intro"
@@ -498,7 +498,7 @@ export const labM4KernelsSvmGp: LabDefinition<LabM4Sim> = {
       id: "intro-kkt-duality",
       kicker: "Dual Multipliers",
       title: "3. Soft-Margin Penalty C and KKT Dual Multipliers",
-      body: "Slides 1 and 2 assumed every training point sits cleanly on the right side of the street. Real sensor readings contain noise and overlap, where insisting on zero training mistakes either fails completely or twists the boundary wildly around a single mislabeled point. Introducing a **soft-margin penalty** $C$ lets the SVM tolerate controlled margin violations while capping every training point's vote weight inside $0 \\le \\alpha_i \\le C$, drawn as the dashed orange ceiling on the right bar chart.\n\nAt the optimal solution, a set of optimality rules called **Karush-Kuhn-Tucker (KKT) complementary slackness** sorts all `12` training points into three exact visual buckets. Comfortable points safely outside the street take $\\alpha_i = 0$ (muted gray bars). True **margin support vectors** sitting directly on the curb $f(x_i) = \\pm 1$ take $0 < \\alpha_i < C$ (dark rings on the left, blue bars on the right). Points slipping inside the street or onto the wrong side hit the ceiling $\\alpha_i = C$ (amber rings on the left, orange bars on the right). Next, we move from geometric margins to Bayesian probabilities.",
+      body: "Slides 1 and 2 assumed every training point sits cleanly on the right side of the street. Real sensor readings contain noise and overlap, where insisting on zero training mistakes either fails completely or twists the boundary wildly around a single mislabeled point. Introducing nonnegative **margin slack** $\\xi_i \\ge 0$ and a **soft-margin penalty** $C$ relaxes the objective to $\\frac{1}{2}\\|w\\|^2 + C\\sum_i \\xi_i$, capping every point's dual vote inside $0 \\le \\alpha_i \\le C$, drawn as the dashed orange ceiling on the right bar chart.\n\nAt the optimum, **Karush-Kuhn-Tucker (KKT) complementary slackness** $\\alpha_i[t_i f(x_i) - 1 + \\xi_i] = 0$ and $(C - \\alpha_i)\\xi_i = 0$ sorts all `12` training points into three exact visual buckets. Comfortable points safely outside the street take $\\alpha_i = 0$ (muted gray bars). True **margin support vectors** sitting directly on the curb $f(x_i) = \\pm 1$ take $0 < \\alpha_i < C$ (dark rings on the left, blue bars on the right). Points slipping inside the street or onto the wrong side hit the ceiling $\\alpha_i = C$ (amber rings on the left, orange bars on the right). Next, we move from geometric margins to Bayesian probabilities.",
       callout: "KKT complementary slackness partitions every sample into three exact regimes: safe ($\\alpha_i = 0$), curb support vector ($0 < \\alpha_i < C$), or bound/slack vector ($\\alpha_i = C$).",
       presetPatch: { view: "svm", C: 2.0 },
       visibleLayers: ["margin"],
@@ -531,27 +531,18 @@ export const labM4KernelsSvmGp: LabDefinition<LabM4Sim> = {
       id: "step-svm-duality",
       title: "Dual Soft-Margin SVM & KKT Support Vectors",
       presetPatch: { view: "svm", kernelType: "rbf", C: 0.35, ell: 0.8 },
-      body: "Begin in the **SVM** view at a very forgiving soft-margin setting. On the left $21 \\times 21$ score map, almost every training point sits inside or near the margin gutter with an amber bound ring, while on the right **Dual Multipliers** bar chart nearly all bars slam flat against the low dashed orange box ceiling $C$. Because violations are cheap right now, the classifier accepts wide slack rather than bending tightly around the two diagonal clusters.\n\nYour task is to move the classifier into a strict-margin regime by tightening the violation penalty strongly. Drag the orange Penalty C handle rightward inside the bar chart (or raise the Penalty C slider) until bound violations drop sharply, blue curb support bars separate cleanly from the orange ceiling, and the separating street narrows cleanly between the two clusters.",
-      tryPrompt: "Tighten the soft-margin penalty strongly in the SVM view until the classifier shifts from a loose bound-saturated street into a strict high-penalty margin regime.",
-      whyExplanation: "You just tuned the bias-variance lever of soft-margin KKT duality. Raising the box limit $C$ makes every margin violation far more expensive inside the dual quadratic program, forcing the solver to shrink slack variables and narrow the margin street. Fewer examples remain pinned at the upper bound $\\alpha_i = C$, leaving only the closest boundary examples with active nonzero weights to hold up the curved decision surface.",
+      body: "Begin in the **SVM** view at a loose baseline ($C = 0.35$, $\\ell = 0.8$). On the left $21 \\times 21$ score map, almost every training point wears an amber bound ring inside the margin gutter, while on the right **Dual Multipliers** chart nearly every bar hits the low dashed orange ceiling $C$.\n\nSeeing almost every sample pinned at the ceiling here, a student concludes that soft-margin SVMs lose sparsity altogether and always turn nearly the whole dataset into bound vectors. Falsify that claim by moving the classifier into a strict violation-penalty regime ($C \\ge 10$) and examining how bound saturation and the margin street respond.",
+      tryPrompt: "Falsify the student's non-sparsity claim in the SVM view by reaching a strict high-penalty regime where margin violations become costly and bound saturation lifts.",
+      whyExplanation: "You just refuted the non-sparsity claim and tuned the core bias-variance lever of soft-margin KKT duality. Raising the box limit $C$ makes every margin violation far more expensive inside $\\frac{1}{2}\\|w\\|^2 + C\\sum_n \\xi_n$, forcing the solver to shrink slack variables and narrow the margin street. Far fewer examples remain pinned at the upper bound $\\alpha_i = C$, leaving only the closest boundary examples with active nonzero weights to hold up the curved decision surface.",
       takeaway: "Support vector sparsity arises directly from KKT complementary slackness, restricting the classifier to critical boundary examples.",
       visibleControls: ["C", "kernelType"],
       focusHandles: ["m4-stage"],
       goal: {
-        prompt: "Shift the soft-margin SVM into a strict high-penalty regime where margin violations are heavily penalized and fewer points saturate at the box ceiling.",
-        hint: "Drag the orange Penalty C handle far to the right inside the Dual Multipliers chart (or push the Penalty C slider well into the upper half of its range).",
+        prompt: "Reach a strict high-penalty SVM regime where margin violations are heavily penalized and fewer points saturate at the box ceiling.",
+        hint: "In the soft-margin objective $\\frac{1}{2}\\|w\\|^2 + C\\sum_n \\xi_n$ and box constraint $0 \\le \\alpha_n \\le C$, what happens to slack $\\xi_n$ and the multiplier ceiling when violations are heavily penalized?",
         check: (sim: LabM4Sim, params: LabParams) => Math.max(sim.C, Number(params.C ?? sim.C)) >= 10.0,
         progressText: (sim: LabM4Sim) => `C = ${sim.C.toFixed(1)}`
       },
-      bridgePages: [
-        {
-          id: "bridge-svm-rbf",
-          kicker: "Concept Bridge",
-          title: "From Margin Streets to Smooth Similarity Bumps",
-          body: "In Step 1, you controlled how strictly the box ceiling $C$ polices violations against the margin street. Even with a strict penalty, a plain linear dot product can only draw flat straight boundaries, which fail whenever safe and unsafe robot states curve around each other in 2D space.\n\nNext, we keep the exact same KKT dual machinery and inspect how the **Mercer kernel** reshapes geometry without ever computing high-dimensional feature vectors explicitly. Under the **Radial Basis Function (RBF)** kernel, every training sample radiates a smooth Gaussian similarity bump across the $21 \\times 21$ plane, and the **lengthscale** $\\ell$ sets how far each local neighborhood reaches before fading out.",
-          callout: "Mercer kernels replace explicit high-dimensional coordinates with pairwise similarity evaluations $k(x, x')$."
-        }
-      ],
       formalization: {
         label: "Dual SVM Objective",
         formula: "L_D = \\sum_{n} \\alpha_n - \\frac{1}{2} \\sum_{n,m} \\alpha_n \\alpha_m t_n t_m k(x_n, x_m)",
@@ -562,13 +553,22 @@ export const labM4KernelsSvmGp: LabDefinition<LabM4Sim> = {
     {
       id: "step-rbf-kernel",
       title: "Non-Linear RBF Kernels & Lengthscale",
-      body: "Stay on the **RBF** kernel and test how **lengthscale** $\\ell$ controls the reach of each training point's Gaussian similarity hill on the left $21 \\times 21$ plane. Try a very small lengthscale first to see sharp localized decision islands pinch tightly around individual points, which memorizes training locations but generalizes poorly across empty gaps.\n\nNow broaden the RBF similarity reach until those tight local pockets dissolve into one smooth, sweeping decision band separating the blue and orange clusters across the plane. Watch how the circled support vector count and margin street width respond as the kernel relaxes from local memorization to global smoothness.",
-      tryPrompt: "With the RBF kernel active, broaden the kernel reach until isolated local decision pockets merge into a smooth, sweeping margin contour across the cluster gap.",
-      whyExplanation: "You just navigated the geometric smoothness tradeoff of RBF kernels. Widening lengthscale $\\ell$ flattens the exponential decay inside $k(x, x') = \\exp(-\\|x - x'\\|^2 / (2\\ell^2))$, allowing distant training points to share similarity smoothly across the plane. Local islands merge into a broad separation corridor that lowers variance on unseen test queries instead of hugging individual dots.",
+      bridgePages: [
+        {
+          id: "bridge-svm-rbf",
+          kicker: "Concept Bridge",
+          title: "From Margin Streets to Smooth Similarity Bumps",
+          body: "In Step 1, you controlled how strictly the box ceiling $C$ polices violations against the margin street. Even with a strict penalty, a plain linear dot product can only draw flat straight boundaries, which fail whenever safe and unsafe robot states curve around each other in 2D space.\n\nNext, we keep the exact same KKT dual machinery and inspect how the **Mercer kernel** reshapes geometry without ever computing high-dimensional feature vectors explicitly. Under the **Radial Basis Function (RBF)** kernel, every training sample radiates a smooth Gaussian similarity bump across the $21 \\times 21$ plane, and the **lengthscale** $\\ell$ sets how far each local neighborhood reaches before fading out.",
+          callout: "Mercer kernels replace explicit high-dimensional coordinates with pairwise similarity evaluations $k(x, x')$."
+        }
+      ],
+      body: "Stay on the **RBF** kernel at baseline lengthscale $\\ell = 0.8$ on the left $21 \\times 21$ plane. Notice how each training point radiates a Gaussian similarity hill $k(x, x') = \\exp(-\\|x - x'\\|^2 / (2\\ell^2))$ whose reach is set by $\\ell$.\n\nA teammate tests a very small lengthscale and sees `100%` training separation as tight decision islands wrap snugly around every individual dot, arguing that shrinking similarity bandwidth always yields a better classifier. Test that narrow-bandwidth claim on the live plane, then find a smooth global margin regime where isolated local pockets merge cleanly across the cluster gap.",
+      tryPrompt: "Test the narrow-bandwidth claim on the RBF kernel by contrasting isolated local pockets against a smooth global margin band across the cluster gap.",
+      whyExplanation: "You just navigated the geometric smoothness tradeoff of RBF kernels and refuted the narrow-bandwidth claim. While tiny $\\ell$ memorizes training dots inside isolated islands that fail on unseen points in the gaps, widening lengthscale $\\ell$ flattens the exponential decay inside $\\exp(-\\|x - x'\\|^2 / (2\\ell^2))$. Distant training points share similarity smoothly across the plane, merging local pockets into one broad separation corridor with lower generalization variance.",
       takeaway: "Kernel lengthscale directly trades off smooth global decision boundaries against local fitting flexibility.",
       visibleControls: ["kernelType", "ell"],
       microCheck: {
-        question: "A robotic grasp classifier uses an RBF kernel SVM and achieves `100%` training accuracy, yet misclassifies nearly every new grasp sitting a few centimeters away from the training points. What happens when its lengthscale $\\ell$ is set far too small?",
+        question: "A robotic grasp classifier uses an RBF kernel SVM and achieves `100%` training accuracy, yet misclassifies nearly every new grasp sitting a few centimeters away from the training points. What happens mathematically when lengthscale $\\ell$ is set far too small?",
         options: [
           "Each point's similarity bump shrinks into a tiny needle, carving isolated decision islands around training dots that fail to generalize into the gaps.",
           "The RBF kernel reduces mathematically to a rigid straight-line classifier.",
@@ -576,26 +576,17 @@ export const labM4KernelsSvmGp: LabDefinition<LabM4Sim> = {
           "Observation noise disappears completely from the training set."
         ],
         correctIndex: 0,
-        hint: "Check how fast $\\exp(-\\|x - x'\\|^2 / (2\\ell^2))$ decays away from a training point $x_i$ when $\\ell$ is tiny.",
+        hint: "How quickly does $\\exp(-\\|x - x_i\\|^2 / (2\\ell^2))$ decay to zero just outside training point $x_i$ when $\\ell$ is tiny?",
         explanation:
           "When $\\ell$ is very small, $k(x, x_i)$ drops nearly to zero just outside each training point, forming tight localized islands around training samples while leaving gaps poorly predicted."
       },
       goal: {
-        prompt: "Keep the RBF kernel selected and widen its similarity bumps enough to merge local pockets into a smooth global margin band.",
-        hint: "Make sure Kernel is set to RBF, then increase the Lengthscale slider into the broader smooth-contour regime.",
+        prompt: "Keep the RBF kernel active and find a lengthscale regime that merges local decision pockets into a smooth global margin band.",
+        hint: "In $k(x, x') = \\exp(-\\|x - x'\\|^2 / (2\\ell^2))$, how does changing $\\ell$ affect how far each point's Gaussian similarity hill reaches across the gap between clusters?",
         check: (sim: LabM4Sim, params: LabParams) =>
           readSvmKernel(params.kernelType ?? sim.kernelType) === "rbf" && Math.max(sim.ell, Number(params.ell ?? sim.ell)) >= 1.0,
         progressText: (sim: LabM4Sim) => `ell = ${sim.ell.toFixed(2)}`
       },
-      bridgePages: [
-        {
-          id: "bridge-rbf-rvm",
-          kicker: "Concept Bridge",
-          title: "From Geometric Margins to Probabilistic Relevance",
-          body: "In Steps 1 and 2, the kernelized SVM bent smooth boundaries around nonlinear clusters while keeping only support vectors active. Yet SVMs still carry two real limitations for robotics and scientific modeling: they output uncalibrated distance scores instead of true uncertainty bands, and their support vector count tends to grow linearly with dataset size.\n\nTo address both gaps, we pivot from margin optimization to a sparse Bayesian model called the **Relevance Vector Machine (RVM)**. Rather than capping votes with a box penalty $C$, the RVM assigns an independent Gaussian prior precision $\\alpha_i = 1 / \\sigma_{w_i}^2$ to every basis center and lets Bayesian marginal likelihood prune unneeded bumps automatically.",
-          callout: "Automatic Relevance Determination replaces geometric box constraints with hierarchical Gaussian weight precisions."
-        }
-      ],
       formalization: {
         label: "RBF Kernel Definition",
         formula: "k(x, x') = \\exp\\left(-\\frac{\\|x - x'\\|^2}{2\\ell^2}\\right)",
@@ -606,9 +597,18 @@ export const labM4KernelsSvmGp: LabDefinition<LabM4Sim> = {
     {
       id: "step-rvm-ard",
       title: "Relevance Vector Machine & Weight Pruning",
-      body: "Switch the **View** selector to **RVM** to move from geometric classification into sparse probabilistic regression over `15` noisy sine observations. On the left **RVM Mean & Bounds** panel, the solid blue curve traces the predictive mean, the shaded blue ribbon displays calibrated $\\pm 2\\sigma$ uncertainty, circled blue dots mark the few surviving **relevance vectors**, and muted gray dots mark pruned centers.\n\nOn the right **ARD Precisions** chart, inspect how orange bars have shot above the dashed $10^4$ pruning line, driving those weights cleanly to zero without needing a penalty $C$. After switching to RVM, drag the lengthscale handle along the bottom of the left panel to see how broader or narrower bumps change the number of surviving relevance vectors and the pruned percentage.",
-      tryPrompt: "Switch to the RVM view and observe how Automatic Relevance Determination prunes redundant basis centers down to a sparse set of circled relevance vectors.",
-      whyExplanation: "You just watched Bayesian Occam's razor perform automatic basis pruning. Maximizing the marginal log-likelihood rewards compact models that explain the observations without wasting prior volume. For any redundant kernel center, pushing its prior precision $\\alpha_i = 1 / \\sigma_{w_i}^2$ toward infinity collapses its posterior weight variance to zero and raises model evidence, typically leaving far fewer active centers than an SVM.",
+      bridgePages: [
+        {
+          id: "bridge-rbf-rvm",
+          kicker: "Concept Bridge",
+          title: "From Geometric Margins to Probabilistic Relevance",
+          body: "In Steps 1 and 2, the kernelized SVM bent smooth boundaries around nonlinear clusters while keeping only support vectors active. Yet SVMs still carry two real limitations for robotics and scientific modeling: they output uncalibrated distance scores instead of true uncertainty bands, and their support vector count tends to grow linearly with dataset size.\n\nTo address both gaps, we pivot from margin optimization to a sparse Bayesian model called the **Relevance Vector Machine (RVM)**. Rather than capping votes with a box penalty $C$, the RVM assigns an independent Gaussian prior precision $\\alpha_i = 1 / \\sigma_{w_i}^2$ to every basis center and lets Bayesian marginal likelihood prune unneeded bumps automatically.",
+          callout: "Automatic Relevance Determination replaces geometric box constraints with hierarchical Gaussian weight precisions."
+        }
+      ],
+      body: "In Steps 1 and 2, the SVM achieved sparsity only through a hinge-loss box constraint $0 \\le \\alpha_i \\le C$. A colleague argues that a Bayesian linear kernel model with smooth Gaussian weight priors can never drive redundant weights cleanly to zero unless you add an explicit L1 penalty or box constraint.\n\nTest and falsify that claim by opening the **RVM** view on `15` noisy sine observations. Inspect the **ARD Precisions** chart beside the circled blue **relevance vectors** on the left, and explore how changing lengthscale $\\ell$ shifts the active surviving set.",
+      tryPrompt: "Open the RVM view to falsify the claim that Gaussian priors cannot induce exact sparsity, and inspect how ARD precisions separate active relevance vectors from pruned centers.",
+      whyExplanation: "You just refuted the no-Gaussian-sparsity claim and watched Bayesian Occam's razor perform automatic basis pruning. Maximizing the marginal log-likelihood rewards compact models that explain observations without wasting prior volume. For any redundant kernel center, pushing its prior precision $\\alpha_i = 1 / \\sigma_{w_i}^2$ toward infinity collapses its posterior weight variance to zero and raises model evidence, typically leaving far fewer active centers than an SVM.",
       takeaway: "Hierarchical Gaussian priors automatically eliminate redundant basis functions during marginal likelihood maximization.",
       visibleControls: ["view", "ell"],
       focusHandles: ["m4-stage"],
@@ -621,25 +621,16 @@ export const labM4KernelsSvmGp: LabDefinition<LabM4Sim> = {
           "Because high precision removes the observation noise term $\\sigma^2$ from the likelihood."
         ],
         correctIndex: 0,
-        hint: "Distinguish the SVM dual vote weight $\\alpha_i$ from the RVM Gaussian prior precision $\\alpha_i = 1/\\sigma_{w_i}^2$.",
+        hint: "In an RVM, is $\\alpha_i$ an SVM dual vote weight or the inverse prior variance $1 / \\sigma_{w_i}^2$ of a zero-mean Gaussian weight $w_i$?",
         explanation:
           "Unlike SVM dual weights where large $\\alpha_i$ means strong influence, in an RVM $\\alpha_i$ is the inverse prior variance of weight $w_i$. Driving $\\alpha_i \\to \\infty$ shrinks $\\sigma_{w_i}^2 \\to 0$, pinning $w_i$ strictly to zero and pruning that basis center."
       },
       goal: {
-        prompt: "Switch the simulation into the RVM view to observe ARD precision pruning and the surviving relevance vectors.",
-        hint: "Click RVM in the View control to replace the SVM margin view with ARD sparse regression.",
+        prompt: "Open the RVM view to observe Automatic Relevance Determination pruning redundant basis centers down to sparse relevance vectors.",
+        hint: "Which View replaces geometric SVM margins with Bayesian ARD sparse regression where per-weight precisions $\\alpha_i = 1 / \\sigma_{w_i}^2$ can diverge?",
         check: (sim: LabM4Sim, params: LabParams) => readView(params.view ?? sim.view) === "rvm",
         progressText: (sim: LabM4Sim) => `view = ${sim.view}`
       },
-      bridgePages: [
-        {
-          id: "bridge-rvm-gp",
-          kicker: "Concept Bridge",
-          title: "From Sparse Basis Centers to Function-Space Priors",
-          body: "In Step 3, the RVM delivered calibrated error bars and extreme sparsity by keeping only a handful of kernel bumps centered on the data. Yet finite-basis models hide a subtle edge-case flaw: far outside the training cluster, all remaining bumps decay toward zero, which can make RVM uncertainty shrink unrealistically right where the model knows the least.\n\n**Gaussian Processes (GPs)** eliminate that artifact by placing a joint Gaussian prior directly over infinite-dimensional functions using the kernel covariance matrix $K_{ij} = k(x_i, x_j)$. Even better, choosing the kernel encodes physical smoothness directly: infinitely smooth **RBF**, twice-differentiable **Matérn** for rougher mechanics, or **Periodic** for repeating cycles.",
-          callout: "Gaussian Processes condition directly on function values across continuous space, reverting honestly to prior variance far from data."
-        }
-      ],
       formalization: {
         label: "RVM Hierarchical Prior",
         formula: "p(t|w, \\sigma^2) = \\mathcal{N}(t | \\Phi w, \\sigma^2 I)",
@@ -650,27 +641,34 @@ export const labM4KernelsSvmGp: LabDefinition<LabM4Sim> = {
     {
       id: "step-gp-regression",
       title: "Gaussian Process Regression & Cholesky Posterior",
-      body: "Switch the **View** selector to **GP** to enter nonparametric function-space inference over six draggable training observations. On the left **GP Posterior Tube** panel, the solid blue curve shows the exact analytical mean and the shaded ribbon spans $\\pm 2\\sigma$ uncertainty, pinching down to the observation noise floor at each dot and swelling across wide unmeasured gaps.\n\nDrag any observation handle vertically to watch the posterior tube bend instantaneously, and switch between **RBF** (infinitely smooth), **Matérn** (rougher physical bends), and **Periodic** (repeating cycles) kernels while tuning lengthscale and noise level. On the right **Posterior Samples** panel, watch all three correlated sample functions flex together whenever a single measurement moves.",
-      tryPrompt: "Switch to the GP view, drag an observation vertically, and compare how RBF, Matérn, and Periodic kernels reshape the uncertainty tube and correlated posterior draws.",
-      whyExplanation: "You just experienced exact Bayesian conditioning directly in function space. Measuring a target pins down the joint Gaussian at that coordinate, collapsing epistemic variance down to the observation noise floor $\\sigma_n^2$ while leaving unvisited regions governed by the kernel prior variance. Factoring $K + \\sigma_n^2 I = L L^\\top$ via Cholesky updates both the analytical tube and correlated posterior sample paths cleanly in $O(N^3)$ time.",
-      takeaway: "Exact Cholesky GP regression yields analytical posterior distributions with calibrated uncertainty bounds over function space.",
-      visibleControls: ["view", "gpKernel", "ell", "sigmaN"],
-      focusHandles: ["gp-pt-2"],
-      goal: {
-        prompt: "Switch the simulation into the GP view to explore exact Cholesky posterior tubes and correlated function draws.",
-        hint: "Click GP in the View selector to display the draggable Gaussian Process regression canvas.",
-        check: (sim: LabM4Sim, params: LabParams) => readView(params.view ?? sim.view) === "gp",
-        progressText: (sim: LabM4Sim) => `view = ${sim.view}`
-      },
       bridgePages: [
+        {
+          id: "bridge-rvm-gp",
+          kicker: "Concept Bridge",
+          title: "From Sparse Basis Centers to Function-Space Priors",
+          body: "In Step 3, the RVM delivered calibrated error bars and extreme sparsity by keeping only a handful of kernel bumps centered on the data. Yet finite-basis models hide a subtle edge-case flaw: far outside the training cluster, all remaining bumps decay toward zero, which can make RVM uncertainty shrink unrealistically right where the model knows the least.\n\n**Gaussian Processes (GPs)** eliminate that artifact by placing a joint Gaussian prior directly over infinite-dimensional functions using the kernel covariance matrix $K_{ij} = k(x_i, x_j)$. Even better, choosing the kernel encodes physical smoothness directly: infinitely smooth **RBF**, twice-differentiable **Matérn** for rougher mechanics, or **Periodic** for repeating cycles.",
+          callout: "Gaussian Processes condition directly on function values across continuous space, reverting honestly to prior variance far from data."
+        },
         {
           id: "bridge-gp-conclusion",
           kicker: "Concept Bridge",
           title: "One Unifying Kernel Thread Toward Bayesian Optimization",
-          body: "Across Steps 1 through 4, one mathematical building block powered three classic machine learning paradigms: the positive semi-definite kernel $k(x, x')$ drove sparse dual SVMs, evidence-pruned RVMs, and exact nonparametric Gaussian Processes. Comparing them reveals an honest engineering tradeoff: SVMs give fast geometric margins without calibrated variance, RVMs give extreme test-time sparsity, and GPs give exact out-of-distribution uncertainty tubes at $O(N^3)$ training cost.\n\nIn Physical AI, that expanding $\\pm 2\\sigma$ epistemic uncertainty tube tells an engineer or robot exactly where its model is guessing versus knowing. You can plug GP surrogates directly into active acquisition functions for Bayesian Optimization in [Lab 2.5](#lab=pareto-bayesian-opt-operators), and scale past the $O(N^3)$ bottleneck using inducing-point Sparse GPs in [Lab M.10](#lab=variational-inference-ep-sparse-gp).",
+          body: "Notice how one mathematical building block unites all three views of this lab: the positive semi-definite kernel $k(x, x')$ powers sparse dual SVMs, evidence-pruned RVMs, and exact nonparametric Gaussian Processes. Each choice carries an honest engineering tradeoff: SVMs give fast geometric margins without calibrated variance, RVMs give extreme test-time sparsity, and GPs give exact out-of-distribution uncertainty tubes at $O(N^3)$ Cholesky cost.\n\nIn Physical AI, that expanding $\\pm 2\\sigma$ epistemic uncertainty tube tells an engineer or robot exactly where its model is guessing versus knowing. Next, you will test exact GP conditioning live before plugging GP surrogates into Bayesian Optimization in [Lab 2.5](#lab=pareto-bayesian-opt-operators) and scaling past $O(N^3)$ via Sparse GPs in [Lab M.10](#lab=variational-inference-ep-sparse-gp).",
           callout: "GP uncertainty tubes balance exploration and exploitation inside Bayesian Optimization acquisition functions."
         }
       ],
+      body: "Step 3 showed that finite-basis RVMs can lose epistemic variance far from their surviving kernel centers. A skeptic wonders whether any kernel model can simultaneously pinch uncertainty tight down to the noise floor at measured points, expand honestly back to prior variance across unmeasured gaps, and bend correlated function samples instantaneously when one measurement moves.\n\nOpen the **GP** view to test exact Cholesky function-space conditioning on six draggable observations, and compare how **RBF**, **Matérn**, and **Periodic** kernels reshape both the $\\pm 2\\sigma$ tube and the three posterior draws.",
+      tryPrompt: "Open the GP view to test how exact Cholesky conditioning behaves at observations versus wide gaps, dragging an observation and comparing RBF, Matérn, and Periodic kernels.",
+      whyExplanation: "You just experienced exact Bayesian conditioning directly in function space. Measuring a target pins down the joint Gaussian at that coordinate, collapsing epistemic variance down to the observation noise floor $\\sigma_n^2$ while leaving unvisited regions governed by the kernel prior variance $k(x_*, x_*)$. Factoring $K + \\sigma_n^2 I = L L^\\top$ via Cholesky updates both the analytical tube and correlated posterior sample paths cleanly in $O(N^3)$ time.",
+      takeaway: "Exact Cholesky GP regression yields analytical posterior distributions with calibrated uncertainty bounds over function space.",
+      visibleControls: ["view", "gpKernel", "ell", "sigmaN"],
+      focusHandles: ["gp-pt-2"],
+      goal: {
+        prompt: "Open the GP view to examine exact Cholesky posterior uncertainty tubes and correlated function draws.",
+        hint: "Which View replaces finite-basis weight priors with nonparametric function-space inference powered by Cholesky factorization of $K + \\sigma_n^2 I$?",
+        check: (sim: LabM4Sim, params: LabParams) => readView(params.view ?? sim.view) === "gp",
+        progressText: (sim: LabM4Sim) => `view = ${sim.view}`
+      },
       formalization: {
         label: "GP Predictive Posterior",
         formula: "f_* | X, y, X_* \\sim \\mathcal{N}(K_* K_y^{-1} y, K_{**} - K_* K_y^{-1} K_*^T)",
@@ -683,78 +681,78 @@ export const labM4KernelsSvmGp: LabDefinition<LabM4Sim> = {
   masteryQuiz: [
     {
       id: "q1",
-      title: "KKT Support Vector Buckets",
-      question: "In a soft-margin dual SVM with box penalty $C$, you remove a training example that sat safely outside the margin street with $\\alpha_i = 0$ and retrain. What happens to the optimal decision boundary?",
+      title: "KKT Support Vector Deletion Test",
+      question: "In a soft-margin dual SVM with box penalty $C$, you delete one training point sitting safely outside the margin street ($\\alpha_i = 0$) and retrain from scratch, then repeat the test by deleting a curb support vector ($0 < \\alpha_j < C$). How does the optimal boundary respond in each case?",
       options: [
-        "The margin street collapses completely because every sample is required to define the hyperplane.",
-        "The boundary stays completely unchanged, because only support vectors with $\\alpha_i > 0$ (on the curb or violating the margin) contribute to the dual solution.",
-        "All remaining dual multipliers double to compensate for the missing point.",
-        "The kernel automatically switches from RBF to linear."
+        "Both deletions collapse the margin street completely because every sample is required to define the hyperplane.",
+        "Deleting the $\\alpha_i = 0$ point leaves the optimal boundary completely unchanged, whereas deleting the active curb support vector ($0 < \\alpha_j < C$) shifts the boundary.",
+        "Deleting the $\\alpha_i = 0$ point doubles all remaining multipliers, while deleting the curb vector has no effect.",
+        "Neither deletion moves the boundary as long as the RBF lengthscale $\\ell$ stays fixed."
       ],
       correctIndex: 1,
-      hint: "Look at the dual prediction formula $f(x) = \\sum_i \\alpha_i t_i k(x, x_i) + b$ when $\\alpha_i = 0$.",
+      hint: "Inspect the dual decision function $f(x) = \\sum_n \\alpha_n t_n k(x, x_n) + b$: which terms contribute zero weight versus nonzero weight to $f(x)$?",
       explanation:
-        "By KKT complementary slackness, comfortable points strictly outside the margin street have $\\alpha_i = 0$ and contribute zero weight to $f(x)$. Only support vectors ($\\alpha_i > 0$) determine the separating boundary."
+        "By KKT complementary slackness, comfortable points strictly outside the margin street satisfy $\\alpha_i = 0$ and drop out of $f(x)$ identically, so removing them does not change the solution. Removing an active curb support vector ($\\alpha_j > 0$) removes a binding constraint and shifts the margin street."
     },
     {
       id: "q2",
-      title: "Why Mercer Kernels Work",
-      question: "Why does the kernel trick let an SVM or Gaussian Process work seamlessly in an infinite-dimensional RBF feature space without running out of memory?",
+      title: "Why Mercer Positive Semi-Definiteness Matters",
+      question: "An engineer invents a custom symmetric similarity function $k(x, x')$ whose Gram matrix on a dataset has a negative eigenvalue $\\lambda_{\\min} = -0.5$, and plugs it into a dual SVM and a Gaussian Process. What breaks mathematically?",
       options: [
-        "Because a Mercer kernel $k(x, x')$ evaluates the exact high-dimensional inner product $\\phi(x)^\\top \\phi(x')$ directly from low-dimensional inputs without forming $\\phi(x)$.",
-        "Because the kernel explicitly lists all infinite feature coordinates and drops entries smaller than $10^{-4}$.",
-        "Because Mercer kernels set every off-diagonal element of the Gram matrix to zero.",
-        "Because kernels convert continuous sensor coordinates into binary integers."
+        "The kernel fails Mercer's positive semi-definite condition: it no longer corresponds to a valid inner product $\\phi(x)^\\top \\phi(x')$, the dual SVM QP becomes non-convex, and GP covariance can predict negative variance.",
+        "The kernel automatically converts into an infinite-dimensional RBF feature map with extra accuracy.",
+        "Negative eigenvalues only slow down computation by a constant factor without affecting convexity or variances.",
+        "The Cholesky factor $L$ simply drops negative eigenvalues and returns exact Bayesian posteriors."
       ],
       correctIndex: 0,
-      hint: "Ask what geometric operation the dual SVM objective actually needs from the lifted feature vectors $\\phi(x_n)$.",
+      hint: "What mathematical guarantee does positive semi-definiteness ($c^\\top K c \\ge 0$) enforce for both the SVM quadratic objective and a GP's predictive variance $c^\\top K c$?",
       explanation:
-        "Dual kernel algorithms depend solely on pairwise dot products $\\phi(x_n)^\\top \\phi(x_m)$. Mercer's theorem guarantees that any continuous, symmetric, positive semi-definite kernel computes that inner product implicitly in closed form."
+        "Mercer's theorem requires $K \\succeq 0$ so $k(x, x') = \\langle \\phi(x), \\phi(x') \\rangle_{\\mathcal{H}}$ is a valid inner product and covariance matrix. A negative eigenvalue makes the dual SVM QP non-convex (potentially unbounded) and causes Cholesky factorization $LL^\\top$ to fail because covariance matrices cannot have negative variance directions."
     },
     {
       id: "q3",
-      title: "ARD Sparsity in RVMs",
-      question: "How does Automatic Relevance Determination (ARD) prune redundant basis centers inside a Relevance Vector Machine during marginal likelihood optimization?",
+      title: "SVM Dual Multiplier vs. RVM Prior Precision",
+      question: "A student sees $\\alpha_i = 10^5$ for basis center $i$ in an RVM ARD chart and compares it to a large dual multiplier $\\alpha_i$ in an SVM, concluding that point $i$ dominates the RVM's prediction. What is the flaw in their comparison?",
       options: [
-        "It fixes every basis weight to `1.0` and sorts samples by label sign.",
-        "It randomly deletes half the training dataset at each iteration.",
-        "It drives the individual Gaussian prior precisions $\\alpha_i = 1 / \\sigma_{w_i}^2$ of uninformative basis functions toward infinity, squeezing their posterior weights to zero.",
-        "It caps dual multipliers at box penalty $C$ using hinge loss."
+        "RVM precisions are always capped at `1.0`, so $\\alpha_i = 10^5$ is an overflow error.",
+        "Both symbols actually mean the exact same thing, so point $i$ truly dominates both models.",
+        "In an SVM, large $\\alpha_i$ means strong vote weight, whereas in an RVM, $\\alpha_i = 1 / \\sigma_{w_i}^2$ is an inverse prior variance: sending $\\alpha_i \\to \\infty$ shrinks weight $w_i$ to zero and prunes basis $i$.",
+        "In an RVM, $\\alpha_i$ is the RBF kernel lengthscale rather than a weight parameter."
       ],
       correctIndex: 2,
-      hint: "Recall what happens to a zero-mean Gaussian weight prior $\\mathcal{N}(0, \\alpha_i^{-1})$ as precision $\\alpha_i \\to \\infty$.",
+      hint: "What happens to the variance $\\sigma_{w_i}^2 = 1 / \\alpha_i$ of a zero-mean Gaussian weight $w_i \\sim \\mathcal{N}(0, \\alpha_i^{-1})$ when precision $\\alpha_i$ shoots past $10^4$?",
       explanation:
-        "In an RVM, maximizing Bayesian evidence balances data fit against prior volume; for redundant kernel bumps, sending $\\alpha_i \\to \\infty$ collapses their prior and posterior variance to zero, cleanly pruning them from the model."
+        "Although both models use the Greek letter $\\alpha_i$, their meanings are opposite: SVM $\\alpha_i$ is a dual vote weight, whereas RVM $\\alpha_i = 1 / \\sigma_{w_i}^2$ is a Gaussian prior precision. Huge $\\alpha_i$ collapses $\\sigma_{w_i}^2 \\to 0$, pinning $w_i = 0$ and pruning that center."
     },
     {
       id: "q4",
-      title: "GP Uncertainty Pinches and Swells",
-      question: "In exact Gaussian Process regression with low observation noise $\\sigma_n$, why does the shaded $\\pm 2\\sigma$ uncertainty ribbon pinch tightly at each training point and swell across wide gaps between points?",
+      title: "Out-of-Distribution Variance: RVM vs. Stationary GP",
+      question: "Consider an unexplored query point $x_*$ far away from all training data where stationary RBF similarity decays to $k_* \\approx 0$. How does a stationary Gaussian Process's predictive variance compare to a finite-basis RVM's variance there?",
       options: [
-        "Because Cholesky decomposition zeros out every off-diagonal covariance entry near data.",
-        "Because the kernel function $k(x, x')$ equals zero at all training locations.",
-        "Because observation noise $\\sigma_n$ is only added inside empty gaps.",
-        "Because conditioning on measured points removes epistemic function ambiguity locally down to the noise floor, while distant gaps revert toward prior variance."
+        "The GP variance collapses to zero while the RVM variance explodes to infinity.",
+        "Both models return zero variance because $k_* = 0$ deletes all uncertainty.",
+        "The GP ignores signal variance $\\sigma_f^2$ and returns only $\\sigma_n^2$ everywhere.",
+        "The stationary GP honestly reverts to full prior variance $k(x_*, x_*) - 0 = \\sigma_f^2$, whereas a finite-basis RVM's localized bumps $\\phi(x_*) \\to 0$ can cause $\\phi(x_*)^\\top S_N \\phi(x_*)$ to shrink paradoxically toward zero."
       ],
       correctIndex: 3,
-      hint: "Examine the posterior variance formula $k(x_*, x_*) - k_*^\\top (K + \\sigma_n^2 I)^{-1} k_*$ near versus far from training inputs $X$.",
+      hint: "Evaluate both $\\sigma_{\\text{GP}}^2(x_*) = k(x_*, x_*) - k_*^\\top K_y^{-1} k_*$ and $\\sigma_{\\text{RVM}}^2(x_*) = \\phi(x_*)^\\top S_N \\phi(x_*)$ in the limit where $x_*$ moves infinitely far from the data; which one stays positive?",
       explanation:
-        "Near a training point, the cross-covariance $k_*$ is large so the subtracted information term cancels nearly all prior variance, leaving only noise $\\sigma_n^2$. Far from data, $k_* \\to 0$ and uncertainty honestly expands back to prior variance."
+        "Far from data, $k_* \\to 0$, so a stationary GP's variance $k(x_*, x_*) - k_*^\\top K_y^{-1} k_*$ climbs cleanly back to its prior variance $\\sigma_f^2$. In a finite-basis RVM with localized bumps, $\\phi(x_*) \\to 0$ makes epistemic variance $\\phi(x_*)^\\top S_N \\phi(x_*)$ collapse falsely toward zero."
     },
     {
       id: "q5",
-      title: "Scaling Bottleneck of Exact GPs",
-      question: "A robotics team tries to fit an exact Cholesky Gaussian Process directly to `200,000` sensor trajectory points on a single workstation and runs out of time and memory. What is the mathematical bottleneck?",
+      title: "Exact GP Compute and Memory Scaling",
+      question: "A robotics team scales an exact Cholesky Gaussian Process from $N = 1{,}000$ trajectory points to $N = 10{,}000$ points (`10x` more data). Roughly how do the required Gram-matrix memory and Cholesky factorization compute scale?",
       options: [
-        "Forming and Cholesky-factoring the dense $N \\times N$ covariance matrix $K + \\sigma_n^2 I$ requires $O(N^2)$ memory and $O(N^3)$ compute.",
-        "Computing pairwise kernel evaluations scales exponentially as $O(2^N)$.",
-        "Gaussian Processes require storing an explicit infinite-dimensional feature vector per sample.",
-        "The Matérn kernel requires discrete combinatorial search over every pair of points."
+        "Memory grows by `100x` ($O(N^2)$) and Cholesky compute grows by `1,000x` ($O(N^3)$), motivating sparse inducing-point GPs.",
+        "Both memory and compute grow linearly by `10x` ($O(N)$).",
+        "Memory grows by `10x` while compute grows exponentially as $O(2^N)$.",
+        "Compute stays constant because Cholesky factorization runs only on the support vectors."
       ],
       correctIndex: 0,
-      hint: "Count the memory size of an $N \\times N$ Gram matrix and the arithmetic cost of its triangular Cholesky factorization.",
+      hint: "If dense matrix storage scales as $N^2$ and triangular Cholesky factorization scales as $N^3$, what are $10^2$ and $10^3$ when $N$ increases tenfold?",
       explanation:
-        "Exact GP inference builds an $N \\times N$ kernel matrix ($O(N^2)$ storage) and computes its Cholesky factor $L L^\\top = K + \\sigma_n^2 I$ in $O(N^3)$ time, motivating sparse inducing-point GPs for large $N$."
+        "Exact GP inference stores the dense $N \\times N$ covariance matrix ($O(N^2)$, so `10x` data means `100x` memory) and factors $K + \\sigma_n^2 I = LL^\\top$ in $\\frac{1}{3}N^3$ flops ($O(N^3)$, so `10x` data means `1,000x` compute), motivating $O(NM^2)$ Sparse GPs."
     }
   ],
 
@@ -775,7 +773,7 @@ export const labM4KernelsSvmGp: LabDefinition<LabM4Sim> = {
       title: "Mercer's Theorem and Reproducing Kernel Hilbert Spaces",
       category: "theory",
       markdown:
-        "Mercer's theorem proves that any continuous, symmetric function $k(x, x')$ whose Gram matrix $K_{nm} = k(x_n, x_m)$ is positive semi-definite for every finite point set decomposes as an inner product $\\sum_j \\lambda_j \\psi_j(x)\\psi_j(x')$ in a Reproducing Kernel Hilbert Space (RKHS). For the RBF kernel, Taylor expansion of $\\exp(x^\\top x' / \\ell^2)$ reveals an infinite-dimensional polynomial basis whose weights decay factorially, keeping the RKHS norm smooth and well behaved.",
+        "Mercer's theorem proves that any continuous, symmetric function $k(x, x')$ whose Gram matrix $K_{nm} = k(x_n, x_m)$ is positive semi-definite for every finite point set decomposes as an inner product $\\sum_j \\lambda_j \\psi_j(x)\\psi_j(x')$ in a Reproducing Kernel Hilbert Space (RKHS). If a candidate similarity violates positive semi-definiteness (having a negative eigenvalue), the dual SVM QP loses convexity and GP covariance matrices become invalid; for RBF, Taylor expansion of $\\exp(x^\\top x' / \\ell^2)$ reveals an infinite polynomial basis with factorially decaying weights.",
       formula: "k(x, x') = \\langle \\phi(x), \\phi(x') \\rangle_{\\mathcal{H}}, \\quad \\sum_{n,m} c_n c_m k(x_n, x_m) \\ge 0",
       citations: ["bishop2006prml"]
     },
@@ -805,7 +803,7 @@ export const labM4KernelsSvmGp: LabDefinition<LabM4Sim> = {
       title: "Cholesky Factorization vs. Raw Matrix Inversion in Exact GP Inference",
       category: "systems",
       markdown:
-        "Explicitly forming $K_y^{-1} = (K + \\sigma_n^2 I)^{-1}$ is numerically unstable and twice as slow as computing the lower-triangular Cholesky factor $L L^\\top = K + \\sigma_n^2 I$ ($\\frac{1}{3}N^3$ flops). Once $L$ is factored, solving two triangular systems gives $\\alpha = L^{-\\top}(L^{-1} y)$ for the predictive mean $k_*^\\top \\alpha$ and $v = L^{-1} k_*$ for the predictive variance $k_{**} - v^\\top v$, while the log marginal likelihood determinant follows for free as $\\ln |K_y| = 2\\sum_i \\ln L_{ii}$.",
+        "Explicitly forming $K_y^{-1} = (K + \\sigma_n^2 I)^{-1}$ is numerically unstable and twice as slow as computing the lower-triangular Cholesky factor $L L^\\top = K + \\sigma_n^2 I$ ($\\frac{1}{3}N^3$ flops). Once $L$ is factored (adding tiny diagonal jitter $\\epsilon I \\approx 10^{-6} I$ when $\\sigma_n \\approx 0$ to prevent floating-point breakdown on closely spaced inputs), solving two triangular systems gives $\\alpha = L^{-\\top}(L^{-1} y)$ for $\\mu_* = k_*^\\top \\alpha$ and $v = L^{-1} k_*$ for $\\sigma_*^2 = k_{**} - v^\\top v$, while $\\ln |K_y| = 2\\sum_i \\ln L_{ii}$ follows for free.",
       formula: "L L^\\top = K + \\sigma_n^2 I, \\quad \\mu_* = k_*^\\top \\alpha, \\quad \\sigma_*^2 = k_{**} - \\|L^{-1} k_*\\|^2",
       citations: ["rasmussen2006gp"]
     },

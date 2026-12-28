@@ -342,7 +342,7 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
       id: "intro-1-rigid-jam",
       kicker: "Contact & Impedance",
       title: "Why Rigid Position Control Jams on Millimeter Contact",
-      body: "Try sliding a wooden peg into a tight socket with your eyes closed. If you lock your wrist completely stiff, even a `2 mm` alignment miss bangs straight into the rim and stops cold. On screen right now, a two-link robot arm pushes a vertical peg downward into a metal socket whose mouth has an angled bevel called a **chamfer**. That angled ramp is designed to guide slightly off-center parts inward.\n\nWatch what happens under rigid position gains: lateral stiffness $K_x = 3200\\,\\text{N/m}$ (sideways pushback per meter of error) and axial stiffness $K_z = 1800\\,\\text{N/m}$ (downward pushback per meter of error). Because the controller refuses to yield sideways, a `2.2 mm` vision offset $\\varepsilon_x$ fights the steel wall directly. Notice the narrow orange oval around the peg tip and the red contact force arrow spiking past the `100 N` safety limit into a hard jam. This spike is a controller artifact caused by rigid gains fighting real wall geometry, and next we see how directional softness solves it.",
+      body: "Try sliding a wooden peg into a tight socket with your eyes closed and a locked wrist, and even a `2 mm` miss bangs straight into the rim. **Position-controlled contact** fights misalignment like a stiff spring obeying $F_x = K_x \\varepsilon_x$, where lateral stiffness $K_x$ (measured in newtons per meter, `N/m`) multiplies horizontal offset $\\varepsilon_x$ into sideways pushback, while axial stiffness $K_z$ drives downward push. On screen right now, a two-link robot arm drives a vertical peg into a metal socket whose mouth has an angled guide bevel called a **chamfer**.\n\nUnder rigid position gains ($K_x = 3200\\,\\text{N/m}$, $K_z = 1800\\,\\text{N/m}$), the wrist refuses to yield sideways against the `2.2 mm` vision offset. Because the rigid steel socket has huge structural stiffness $K_{\\text{env}} \\gg K_x$, fighting the angled rim amplifies contact loads past the `100 N` safety limit, shown by the narrow orange oval and tall red force arrow. This spike is a **controller artifact** from rigid gains fighting real wall geometry, and next we see how directional softness clears it.",
       callout:
         "Rigid high-gain control turns a 2.2 mm vision offset into a hard mechanical jam past the 100 N safety limit.",
       presetPatch: { kx: 3200, kz: 1800, friction: 0.22, offsetMm: 2.2 },
@@ -356,9 +356,9 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
       id: "intro-2-soft-yield",
       kicker: "Passive & Active Yield",
       title: "Letting the Chamfer Guide a Soft Sideways Wrist",
-      body: "Slide 1 showed a stiff robot wrist jamming on a `2.2 mm` miss because it refused to flex sideways. Now keep the exact same `2.2 mm` offset, but soften sideways resistance to $K_x = 140\\,\\text{N/m}$ while keeping downward push firm at $K_z = 950\\,\\text{N/m}$. Using different stiffness along different axes is called **anisotropic stiffness**: soft horizontally, firm vertically.\n\nWhy does that directional split work so well? When the peg touches the angled chamfer, the ramp gently nudges the soft sideways wrist toward the hole center while the firm downward spring keeps pressing the peg deeper into the bore. Early assembly factories built this trick mechanically using spring-loaded **Remote Center of Compliance (RCC)** wrists. Modern torque-controlled robots reproduce that soft sideways feel purely in software, turning a violent collision into a smooth sub-`5 N` glide. Next, we trace how tip forces map back to the arm's shoulder and elbow motors.",
+      body: "Slide 1 showed a stiff robot wrist jamming on a `2.2 mm` miss because it refused to flex sideways. Now keep the exact same `2.2 mm` offset, but reshape the diagonal stiffness matrix $K = \\operatorname{diag}(K_x, K_z)$ to be soft horizontally ($K_x = 140\\,\\text{N/m}$) while staying firm vertically ($K_z = 950\\,\\text{N/m}$). Assigning different stiffnesses along orthogonal axes ($K_x \\ll K_z$) is called **anisotropic stiffness**.\n\nWhy does that directional split work so well? When the peg touches the angled chamfer, the wall's horizontal reaction easily deflects the soft sideways spring toward the bore center while the firm downward spring keeps advancing the peg into the hole. Early assembly factories built this trick mechanically using spring-loaded **Remote Center of Compliance (RCC)** wrists; modern torque-controlled robots reproduce that soft sideways feel purely in software, turning a `100+ N` collision into a sub-`5 N` glide. Next, we trace how tip forces map back to the arm's shoulder and elbow motors.",
       callout:
-        "Directional softness (soft sideways, firm downward) turns the exact same 2.2 mm miss into a clean sub-5 N slide.",
+        "Directional softness (K_x ≪ K_z) turns the exact same 2.2 mm miss into a clean sub-5 N slide.",
       presetPatch: { kx: 140, kz: 950, friction: 0.22, offsetMm: 2.2 },
       visibleLayers: ["arm", "peg"],
       focusHandles: [],
@@ -427,9 +427,9 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
     {
       id: "jacobian-virtual-work",
       title: "Geometric Jacobian & Joint Torque Mapping",
-      body: "Before adjusting wrist compliance at the peg tip, let us verify how tip contact forces travel back into the arm's two motors. On screen right now, the socket sits fixed while the two-link arm holds a posture with blue shoulder torque $\\tau_1$ and purple elbow torque $\\tau_2$ drawn as curved arcs around each joint. Remember from Slide 3 that the **geometric Jacobian** $J(q)$ relates joint speeds to tip speeds, and virtual work proves its transpose $\\tau = J^\\top(q)\\,F_{\\text{ext}}$ converts tip force into joint torques measured in `N·m`.\n\nBecause the entries of $J(q)$ depend on joint angles $(q_1, q_2)$, the exact same tip force loads the shoulder and elbow very differently when the arm bends versus stretches. Grab the blue **Wrist Target** handle directly on the canvas and reposition the wrist well away from its starting spot to reshape the elbow posture and shift the torque ratio between the two joints.",
+      body: "Before adjusting wrist compliance at the peg tip, let us test how tip contact forces travel back into the arm's two motors. On screen right now, the two-link arm holds its starting posture with blue shoulder torque $\\tau_1$ and purple elbow torque $\\tau_2$ drawn as curved arcs around each joint, governed by $\\tau = J^\\top(q)\\,F_{\\text{ext}}$ in `N·m`.\n\nA student watches those two torque arcs and conjectures that for a fixed tip contact force $F_{\\text{ext}}$, the shoulder-to-elbow torque ratio $|\\tau_1 / \\tau_2|$ stays roughly constant everywhere in the workspace because the same two rigid links carry the load. Test that conjecture by exploring a substantially different arm posture across the canvas.",
       tryPrompt:
-        "Drag the blue **Wrist Target** handle to a noticeably different arm posture and watch the blue shoulder and purple elbow torque arcs redistribute the same tip load.",
+        "Falsify or verify the constant torque-ratio conjecture by moving the **Wrist Target** into a substantially different arm posture and comparing $|\\tau_1 / \\tau_2|$.",
       presetPatch: { kx: 1800, kz: 950, friction: 0.22, offsetMm: 2.5 },
       visibleControls: ["offsetMm"],
       visibleLayers: ["arm"],
@@ -440,8 +440,8 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
       resetSimOnEnter: true,
       camera: { scale: 1.12, nx: 0.52, ny: 0.52 },
       goal: {
-        prompt: "Reposition the wrist into a substantially different posture so the Jacobian lever arms shift the shoulder-to-elbow torque ratio.",
-        hint: "Grab the blue Wrist Target handle near the peg tip and pull it several centimeters across the workspace to bend or extend the elbow.",
+        prompt: "Test the constant torque-ratio claim by moving the wrist into a substantially different posture across the workspace.",
+        hint: "How do the perpendicular lever arms in $J^\\top(q)$ from the shoulder and elbow pivots to the peg tip change when you reposition the Wrist Target handle into a more bent or extended pose?",
         check: (sim) => Math.hypot(sim.wristDx, sim.wristDy) >= 0.06,
         progressText: (sim, params) => {
           const dispCm = Math.hypot(sim.wristDx, sim.wristDy) * 100;
@@ -453,7 +453,7 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
           "Changing posture alters the Jacobian lever arms, redistributing how a single tip force loads each joint."
       },
       whyExplanation:
-        "You just tested the static torque-force duality $\\tau = J^\\top(q)\\,F_{\\text{ext}}$ across different arm geometries. Pulling the wrist to a new configuration altered the perpendicular lever arms from each joint axis to the contact force line of action, which redistributed the load between the shoulder and elbow actuators. Real torque-controlled manipulators evaluate this matrix at `1 kHz` so software can command safe Cartesian forces without tripping a single joint's current limit.",
+        "You just refuted the constant torque-ratio conjecture via $\\tau = J^\\top(q)\\,F_{\\text{ext}}$. Repositioning the wrist altered joint angles $(q_1, q_2)$ and reshaped the perpendicular lever arms from each pivot to the contact force's line of action, shifting load dramatically between shoulder and elbow. Real `1 kHz` torque controllers recompute $J^\\top(q)$ every tick, balancing workspace reach against single-motor current saturation.",
       takeaway:
         "End-effector contact forces map to joint torques through the transpose of the posture-dependent geometric Jacobian.",
       formalization: {
@@ -471,9 +471,9 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
           id: "bridge-jac-to-impedance",
           kicker: "Concept Bridge",
           title: "Turning Free-Space Torques Into Directional Wrist Springs",
-          body: "Step 1 proved that $J^\\top(q)$ converts any desired tip force into motor torques at the shoulder and elbow. Now we connect that torque map to real contact insertion by plugging in **Hogan Cartesian impedance**, $F = K(x_d - x) + D(v_d - v)$. Instead of demanding an exact position no matter how hard the wall pushes back, impedance makes the wrist act like a directional spring-damper.\n\nLook at the peg and chamfered socket now visible on screen. Even a tiny `2.2 mm` vision error makes the peg hit the angled rim first. When sideways spring stiffness $K_x$ is rigid, the wrist fights the steel ramp violently and drives contact force past `100 N`. Softening sideways stiffness lets the angled bevel steer the peg smoothly into the bore while the downward spring seats it home.",
+          body: "Step 1 proved that $J^\\top(q)$ converts any desired tip force into motor torques at the shoulder and elbow. Now we connect that torque map to real contact insertion by plugging in **Hogan Cartesian impedance**, $F = K(x_d - x) + D(v_d - v)$. Instead of demanding an exact position no matter how hard the wall pushes back, impedance makes the wrist act like a directional spring-damper.\n\nLook at the peg and chamfered socket now visible on screen. Even a tiny `2.2 mm` vision error makes the peg hit the angled rim first, where rigid lateral stiffness drives contact force past `100 N`. Next, you will test whether an arm can clear a misaligned chamfer safely without fixing the camera offset.",
           callout:
-            "Keep sideways stiffness soft enough to absorb calibration error while keeping downward stiffness firm enough to seat the peg.",
+            "Hogan impedance turns rigid position tracking into a programmable directional spring-damper at the peg tip.",
           presetPatch: { kx: 2400, kz: 1600, friction: 0.22, offsetMm: 2.2 },
           visibleLayers: ["arm", "peg"],
           focusHandles: [],
@@ -482,9 +482,9 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
           camera: { scale: 1.14, nx: 0.56, ny: 0.54 }
         }
       ],
-      body: "Now let us observe the classic failure mode of stiff vision-only policies on millimeter contact. The peg starts with a realistic `2.2 mm` camera calibration offset against the chamfered socket while sideways resistance $K_x$ is set rigidly high. Watch the narrow orange compliance oval and the red force arrow spike past the `100 N` safety limit as the wrist refuses to yield horizontally.\n\nYour goal is to clear this chamfer jam without moving the socket to zero error. Adjust the wrist's sideways compliance so the angled chamfer can self-center the peg gently into the bore and turn the status indicator green.",
+      body: "On screen right now, a vision-only VLA faces a realistic `2.2 mm` camera calibration offset against the chamfered socket while sideways resistance starts rigid ($K_x = 2600\\,\\text{N/m}$). Notice the narrow orange compliance oval and the red force arrow slamming past the `100 N` safety breaker into a hard jam.\n\nAn assembly engineer inspects the jam and argues that without physically re-centering the socket to `0.0 mm`, no stiffness adjustment can prevent the peg from locking on the angled rim. Keeping a nonzero misalignment on the socket, test whether you can falsify their claim and achieve a jam-free insertion.",
       tryPrompt:
-        "Clear the chamfer jam on the misaligned peg by making the wrist compliant in the direction that absorbs sideways error, and watch the compliance ellipse widen into green.",
+        "Falsify the engineer's claim on the misaligned socket by finding an impedance regime that clears the chamfer jam without moving the offset to zero.",
       presetPatch: { kx: 2600, kz: 1600, friction: 0.22, offsetMm: 2.2 },
       visibleControls: ["kx", "offsetMm"],
       visibleLayers: ["arm", "peg"],
@@ -495,8 +495,8 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
       resetSimOnEnter: true,
       camera: { scale: 1.16, nx: 0.58, ny: 0.56 },
       goal: {
-        prompt: "Eliminate the chamfer jam on the misaligned peg so the wrist yields laterally into a clean, safe insertion.",
-        hint: "Keep the socket offset nonzero and reduce Lateral Stiffness until the horizontal axis of the compliance ellipse widens and peak force drops well below 100 N.",
+        prompt: "Eliminate the chamfer jam on the misaligned peg so the wrist clears the bevel safely without zeroing the socket offset.",
+        hint: "On a chamfer with horizontal error $\\varepsilon_x$, how does the lateral restoring spring force $K_x \\varepsilon_x$ and compliance ellipse width $1/\\sqrt{K_x}$ respond when you change lateral resistance?",
         check: (sim, params) => {
           const { peg, kx } = evaluatePegAndArm(sim, params);
           return kx <= 400 && !peg.jammed;
@@ -509,7 +509,7 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
           "Soft lateral stiffness converts a geometric misalignment into gentle sliding instead of a hard collision."
       },
       whyExplanation:
-        "You just solved Hogan's directional compliance tradeoff on a real chamfered insertion. Reducing horizontal stiffness widened the lateral axis of the compliance ellipse ($1/\\sqrt{K_x}$), allowing the wall's angled reaction force to deflect the peg sideways toward the bore centerline instead of building a destructive collision spike. That mechanical yielding keeps peak contact force far below the `100 N` breaker limit even under millimeter visual noise.",
+        "You just refuted the zero-offset requirement via Hogan's directional compliance law. Lowering lateral stiffness $K_x$ widened the horizontal compliance ellipse semi-axis ($1/\\sqrt{K_x}$), reducing the opposing spring force $K_x \\varepsilon_x$ so the chamfer's normal reaction guided the peg smoothly into the bore well below `100 N`. The tradeoff is looser free-space lateral tracking, which motivates switching stiffness online upon contact.",
       takeaway:
         "Lowering lateral stiffness prevents rigid chamfer wedging when millimeter calibration errors occur.",
       formalization: {
@@ -527,9 +527,9 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
           id: "bridge-impedance-to-cone",
           kicker: "Concept Bridge",
           title: "Why Surface Friction Sets a Hard Limit on Passive Springs",
-          body: "Step 2 showed that softening sideways stiffness lets a peg glide smoothly down a chamfer. You might wonder whether soft springs alone can solve every insertion task. Unfortunately, real contact physics introduces a hard friction barrier once the peg tilts slightly inside the bore.\n\nWhen opposite corners of the peg touch opposite bore walls simultaneously, a condition called **two-point wedging**, tangential surface drag fights the downward insertion force. The new inset card in the top right plots the **Coulomb friction cone** $|F_t| < \\mu |F_n|$ with half-angle $\\theta_{\\text{cone}} = \\arctan(\\mu)$. If surface roughness $\\mu$ climbs too high, friction overpowers the downward push and locks the peg solid no matter how neatly you tuned the passive springs.",
+          body: "Step 2 showed that softening sideways stiffness lets a peg glide smoothly down a chamfer. You might wonder whether soft passive springs alone can solve every insertion task regardless of surface condition. Real contact physics introduces a hard friction barrier once the peg tilts slightly inside the bore.\n\nWhen opposite corners of the peg pinch opposite bore walls simultaneously (**two-point wedging**), tangential drag fights the downward push. The top-right inset card now plots the **Coulomb friction cone** $|F_t| < \\mu |F_n|$ with half-angle $\\theta_{\\text{cone}} = \\arctan(\\mu)$. Next, test whether passive compliance stays reliable when surface roughness changes.",
           callout:
-            "Watch the top-right Coulomb friction cone: when rough surfaces push the contact force vector outside the sliding cone, passive compliance locks in a two-point wedge.",
+            "The top-right Coulomb friction cone marks the real physical boundary between smooth wall sliding and two-point wedging.",
           presetPatch: { kx: 420, kz: 1200, friction: 0.22, offsetMm: 2.4 },
           visibleLayers: ["arm", "peg", "cone"],
           focusHandles: [],
@@ -538,9 +538,9 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
           camera: { scale: 1.08, nx: 0.60, ny: 0.48 }
         }
       ],
-      body: "Step 2 cleared the chamfer jam by softening the sideways wrist spring. Here we keep moderate compliance active and test the real physical boundary imposed by surface roughness $\\mu$. Look at the top-right **Friction Cone** card: the green interior marks force angles where sliding wins, while crossing the boundary $|F_t| = \\mu |F_n|$ transitions into sticking and two-point rim wedging.\n\nExplore how surface grip changes contact stability. Increase surface roughness until tangential drag breaches the sliding cone and locks the peg into a red wedge jam, then answer the Concept Check below.",
+      body: "At the starting baseline, moderate lateral compliance ($K_x = 420\\,\\text{N/m}$) slides cleanly down the `2.4 mm` offset because surface friction sits low ($\\mu = 0.22$) and the contact vector stays inside the green sliding interior of the top-right **Friction Cone** card.\n\nSeeing this clean insertion, a colleague concludes that once lateral compliance is tuned moderately soft, the passive wrist will never jam regardless of how rough or scratched the metal bore becomes. Test their claim by finding a surface-friction regime that breaches the sliding cone and locks the peg in a red wedge jam, then answer the Concept Check.",
       tryPrompt:
-        "Push the contact into a rough-surface regime where tangential drag breaches the sliding cone and triggers a red wedge lock, then complete the Concept Check.",
+        "Falsify the colleague's passive-spring claim by finding a surface-friction regime that breaches the sliding cone and locks the peg in a red wedge jam, then complete the Concept Check.",
       presetPatch: { kx: 420, kz: 1200, friction: 0.22, offsetMm: 2.4 },
       visibleControls: ["friction", "kx", "offsetMm"],
       visibleLayers: ["arm", "peg", "cone"],
@@ -551,8 +551,8 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
       resetSimOnEnter: true,
       camera: { scale: 1.08, nx: 0.60, ny: 0.48 },
       goal: {
-        prompt: "Create a high-friction contact regime that breaches the sliding cone and triggers a two-point wedge lock.",
-        hint: "Watch the top-right Friction Cone card and increase the Friction slider until the contact vector crosses into the sticking region and the peg jams red.",
+        prompt: "Falsify the passive-spring guarantee by reaching a rough-surface regime that breaches the friction cone into a two-point wedge lock.",
+        hint: "In $|F_t| < \\mu |F_n|$ and $\\theta_{\\text{cone}} = \\arctan(\\mu)$, how does raising surface roughness $\\mu$ shift the sticking boundary relative to the contact vector?",
         check: (sim, params) => {
           const { peg, friction } = evaluatePegAndArm(sim, params);
           return friction >= 0.45 && peg.jammed;
@@ -565,20 +565,20 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
           "High surface friction turns lateral wall contact into an unyielding axial brake that jams insertion."
       },
       whyExplanation:
-        "You just reproduced real two-point wedging governed by the Coulomb friction cone $|F_t| \\le \\mu |F_n|$. Increasing the roughness coefficient widened the sticking cone until tangential drag against opposing bore walls balanced the downward push completely. Because pushing harder only increases normal wall pressure and drag proportionally, passive springs alone cannot unstick a wedged part without active force sensing and corrective wiggle.",
+        "You just refuted the universal passive-spring claim by triggering real two-point wedging governed by the Coulomb cone $|F_t| \\le \\mu |F_n|$. Raising roughness $\\mu$ widened $\\theta_{\\text{cone}} = \\arctan(\\mu)$ until opposing rim drag completely balanced axial thrust. Because pushing harder scales normal pinch and tangential drag together, unsticking a wedged part requires active force sensing and corrective wiggle rather than fixed springs.",
       microCheck: {
         question:
-          "A compliant robot arm inserts a slightly tilted metal peg into a dry, scratched bore with high friction $\\mu$, and the peg suddenly locks partway down. Why does simply pushing downward harder fail to free a two-point wedge lock?",
+          "A compliant robot arm inserts a slightly tilted metal peg into a dry, scratched bore with high friction $\\mu$, and the peg locks partway down. A technician suggests doubling the downward axial push force $F_z$ to break the lock. What is the physical flaw in their suggestion?",
         options: [
-          "Tangential drag grows proportionally with wall normal force ($|F_t| = \\mu |F_n|$), so extra downward push tightens the opposing rim pinch instead of sliding past the friction cone.",
-          "High surface friction forces the 2-link geometric Jacobian $J(q)$ to become mathematically singular regardless of elbow angle.",
-          "Increasing $\\mu$ automatically narrows the lateral compliance ellipse axis $1/\\sqrt{K_x}$ inside the impedance controller.",
-          "Dry Coulomb friction reverses the direction of the chamfer normal force so gravity pushes the peg upward."
+          "Tangential static drag scales proportionally with normal wall force ($|F_t| \\le \\mu |F_n|$), so doubling downward push doubles opposing rim pinch and locks the wedge tighter instead of sliding.",
+          "Doubling axial force forces the 2-link geometric Jacobian $J(q)$ to become mathematically singular regardless of elbow angle.",
+          "High friction automatically shrinks the lateral compliance ellipse axis $1/\\sqrt{K_x}$ inside the impedance software.",
+          "Dry Coulomb friction reverses the sign of the chamfer normal vector once $F_z$ exceeds `50 N`."
         ],
         correctIndex: 0,
-        hint: "Compare how both the normal pinch force and the opposing tangential friction drag scale when you push harder on a tilted peg.",
+        hint: "If doubling downward push doubles normal pinch $F_n$ at both opposing bore corners, how does the maximum opposing static drag $\\mu F_n$ scale at the same time?",
         explanation:
-          "During two-point wedging, the contact force angle lies inside the sticking boundary governed by $\\theta_{\\text{cone}} = \\arctan(\\mu)$. Pushing harder raises both normal force $F_n$ and maximum static drag $\\mu F_n$ together, locking the peg tighter until the controller senses the wrench and relieves the tilt."
+          "During two-point wedging, the contact force vector lies inside the self-locking friction cone $\\theta_{\\text{cone}} = \\arctan(\\mu)$. Pushing harder multiplies both normal force $F_n$ and static friction drag $\\mu F_n$ by the exact same factor, tightening the lock until active wrench feedback relieves the tilt."
       },
       takeaway:
         "Breaching the Coulomb friction cone locks the peg in two-point wedging even when compliance is moderate.",
@@ -597,7 +597,7 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
           id: "bridge-wedge-to-compvla",
           kicker: "Concept Bridge",
           title: "Teaching Vision-Language-Action Policies to Modulate Stiffness",
-          body: "Steps 1 through 3 uncovered why a single fixed set of position gains always fails somewhere: stiff gains track fast in open air but jam on millimeter contact, while blind passive springs still lock on rough walls. Two 2026 policy architectures solve this directly inside learned robot controllers.\n\n**CompVLA** predicts directional stiffness targets $(K_x, K_z)$ online right alongside the target pose $x_d$, softening the wrist immediately before touching a chamfer. **FACT** pairs that compliance with a rolling window of recent wrist wrench readings $F_{t-H:t}$ fed straight into the flow-matching policy, allowing tiny sub-millimeter corrections that keep contact forces below `5 N`. Next, you will find that balanced low-force operating window yourself.",
+          body: "Steps 1 through 3 uncovered why a single fixed set of position gains always fails somewhere: stiff gains track fast in open air but jam on millimeter contact, while blind passive springs still lock on rough walls. Two 2026 policy architectures resolve this directly inside learned robot controllers.\n\n**CompVLA** predicts directional stiffness targets $(K_x, K_z)$ online alongside target pose $x_d$, softening the wrist right before contact. **FACT** pairs that compliance with a rolling window of wrist wrench history $F_{t-H:t}$ fed into flow denoising so sub-millimeter corrections keep contact forces below `5 N`. Next, you will test how both stiffness axes interact inside that delicate operating window.",
           callout:
             "Online stiffness shaping (CompVLA) and force-history conditioning (FACT) turn harsh impacts into gentle sub-5 N insertions.",
           presetPatch: { kx: 1600, kz: 1500, friction: 0.22, offsetMm: 2.2 },
@@ -608,9 +608,9 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
           camera: { scale: 1.12, nx: 0.56, ny: 0.52 }
         }
       ],
-      body: "Now bring all three physical principles together: Jacobian torque mapping, directional impedance, and friction-aware contact force limits. Right now, both lateral and axial stiffness start high on a `2.2 mm` misalignment, causing violent jamming forces well above `100 N`.\n\nAct as a **CompVLA + FACT** controller tuning the wrist's impedance tensor $K = \\operatorname{diag}(K_x, K_z)$ right before chamfer contact. Shape both the sideways and downward stiffnesses so the peg centers itself softly, slides deep into the bore, and holds live contact force cleanly under `5 N`.",
+      body: "On screen right now, both lateral and axial stiffness start rigid (`2200 N/m` and `1600 N/m`) against a `2.2 mm` socket offset, jamming past `100 N`. Act as a **CompVLA + FACT** controller tuning the diagonal impedance matrix $K = \\operatorname{diag}(K_x, K_z)$ right before chamfer contact.\n\nA junior engineer claims that once sideways resistance is softened enough to clear the chamfer, axial stiffness $K_z$ has no effect on live bore contact force and can remain maximally rigid. Test that claim while finding a compliant window that seats the peg deeply (`>= 13 mm`) and holds live contact force cleanly under `5 N`.",
       tryPrompt:
-        "Shape both lateral and axial wrist stiffness so the misaligned peg clears the chamfer, seats deeply into the bore, and keeps live contact force below `5 N`.",
+        "Test the engineer's axial-stiffness claim by finding an impedance operating window on the misaligned peg that seats deeply (`>= 13 mm`) with jam-free live contact force below `5 N`.",
       presetPatch: { kx: 2200, kz: 1600, friction: 0.22, offsetMm: 2.2 },
       visibleControls: ["kx", "kz", "offsetMm"],
       visibleLayers: ["arm", "peg", "cone"],
@@ -621,8 +621,8 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
       resetSimOnEnter: true,
       camera: { scale: 1.14, nx: 0.56, ny: 0.54 },
       goal: {
-        prompt: "Achieve a deep, jam-free compliant insertion that keeps live contact force below `5 N`.",
-        hint: "Make lateral stiffness very soft so the chamfer self-centers easily, and dial down axial stiffness from rigid levels so downward wall drag stays gentle.",
+        prompt: "Achieve a deep (`>= 13 mm`), jam-free insertion on the misaligned socket while holding live contact force strictly below `5 N`.",
+        hint: "If soft $K_x$ clears the chamfer yet live contact force still exceeds `5 N`, how does rigid axial $K_z$ affect downward wall loading and bore drag?",
         check: (sim, params) => {
           const { peg, kx, kz } = evaluatePegAndArm(sim, params);
           return kx <= 220 && kz <= 1200 && !peg.jammed && peg.finalDepthMm >= 13 && peg.currentForceN < 5;
@@ -635,7 +635,7 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
           "Paired compliance shaping and force-aware flow schedules turn violent impacts into sub-5 N insertions."
       },
       whyExplanation:
-        "You just tuned the exact anisotropic impedance sweet spot that CompVLA learns to predict online. Very soft lateral stiffness allowed the chamfer to guide the peg smoothly into alignment, while moderating axial stiffness kept normal wall pressure and friction drag low enough to sustain sub-`5 N` insertion forces deep in the bore. Pairing this variable stiffness with FACT's wrist-wrench history gives modern VLAs human-like delicacy on tight tolerances.",
+        "You just refuted the single-axis claim and located the exact anisotropic impedance window CompVLA learns to schedule online. Softening $K_x$ let the chamfer self-center the `2.2 mm` error, while moderating $K_z$ kept downward normal loading and wall drag low enough to sustain sub-`5 N` seating deep in the bore. The tradeoff is slower insertion speed when $K_z$ drops too far, which is why CompVLA + FACT adapt both gains dynamically from wrench history.",
       takeaway:
         "CompVLA adapts anisotropic stiffness online, while FACT adds force-history conditioning and late-step flow precision.",
       formalization: {
@@ -650,19 +650,19 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
     {
       id: "lab51-q1",
       kicker: "Concept Check",
-      title: "Virtual Work and the Transpose Jacobian",
+      title: "Virtual Work vs Jacobian Inverse in Static Contact",
       question:
-        "A torque-controlled 2-link arm must exert a specific Cartesian contact force $F_{\\text{ext}}$ at its peg tip. Which formula converts that tip force into shoulder and elbow motor torques $\\tau$, and why?",
+        "A robotics intern needs the motor torques $\\tau$ required to push a peg downward with Cartesian force $F_{\\text{ext}}$. Remembering that $\\dot{x} = J(q)\\dot{q}$, they propose computing $\\tau = J^{-1}(q)\\,F_{\\text{ext}}$. What is the mathematical flaw in their formula?",
       options: [
-        "Multiply by the Jacobian inverse, $\\tau = J^{-1}(q)\\,F_{\\text{ext}}$, because force scales inversely with link length.",
-        "Multiply by the Jacobian transpose, $\\tau = J^\\top(q)\\,F_{\\text{ext}}$, derived from equating virtual work $\\tau^\\top dq = F_{\\text{ext}}^\\top dx$.",
-        "Split $F_{\\text{ext}}$ equally between both motors because joint geometry cancels out in static contact.",
-        "Multiply the tip force by lateral stiffness $K_x$ directly so both motors apply identical torque."
+        "They forgot to multiply $J^{-1}(q)$ by the lateral stiffness $K_x$ before inverting.",
+        "Virtual work conservation $\\tau^\\top dq = F_{\\text{ext}}^\\top J(q)\\,dq$ proves $\\tau = J^\\top(q)\\,F_{\\text{ext}}$; using $J^{-1}$ mis-scales lever arms and even blows up at kinematic singularities where $J^\\top$ remains completely well-defined.",
+        "Joint torques $\\tau$ are independent of posture angles $q$ whenever the peg is stationary.",
+        "Cartesian forces map through $J(q)$ directly without transpose or inverse because $J(q)$ is always symmetric."
       ],
       correctIndex: 1,
-      hint: "Equate mechanical power in joint space ($\\tau^\\top dq$) with power in Cartesian tip space ($F_{\\text{ext}}^\\top J(q)\\,dq$).",
+      hint: "Equate infinitesimal mechanical work in joint space ($\\tau^\\top dq$) with Cartesian work ($F_{\\text{ext}}^\\top dx = F_{\\text{ext}}^\\top J(q)\\,dq$): which matrix operation acts on $F_{\\text{ext}}$?",
       explanation:
-        "Conservation of virtual mechanical work requires $\\tau^\\top dq = F_{\\text{ext}}^\\top dx = F_{\\text{ext}}^\\top J(q)\\,dq$ for every small displacement $dq$, which proves $\\tau = J^\\top(q)\\,F_{\\text{ext}}$.",
+        "Because $\\tau^\\top dq = (J^\\top(q) F_{\\text{ext}})^\\top dq$ for every virtual displacement $dq$, static force-torque duality uses the transpose $J^\\top(q)$, never the inverse $J^{-1}(q)$. Unlike $J^{-1}$, $J^\\top(q)$ stays finite even at singular outstretched poses.",
       presetPatch: { kx: 1800, kz: 950, friction: 0.22, offsetMm: 2.5 },
       visibleLayers: ["arm"],
       camera: { scale: 1.12, nx: 0.52, ny: 0.52 }
@@ -670,19 +670,19 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
     {
       id: "lab51-q2",
       kicker: "Concept Check",
-      title: "Why Anisotropic Stiffness Beats Rigid Position Gains",
+      title: "Scaling the Compliance Ellipse and Chamfer Load",
       question:
-        "Your robot inserts a chamfered metal connector with a `2 mm` camera calibration offset. Which Cartesian stiffness profile prevents violent rim jamming while still seating the part firmly?",
+        "During chamfer contact at fixed offset $\\varepsilon_x = 2.0\\,\\text{mm}$, CompVLA lowers lateral stiffness $K_x$ by a factor of `16x`, from `3200 N/m` down to `200 N/m`. How do the horizontal compliance ellipse semi-axis $r_x = 1/\\sqrt{K_x}$ and static lateral spring force $F_x = K_x \\varepsilon_x$ each respond?",
       options: [
-        "Very stiff sideways ($K_x = 3400\\,\\text{N/m}$) and zero downward stiffness ($K_z = 0$) so the peg cannot bend.",
-        "Maximally stiff in both horizontal and vertical directions so the motors overpower the socket chamfer.",
-        "Soft laterally (low $K_x$) so the chamfer self-centers the wrist, paired with moderate axial stiffness ($K_z$) to push cleanly into the bore.",
-        "Zero stiffness along every axis so gravity alone guides the connector without active control."
+        "Semi-axis $r_x$ grows `16x` wider while lateral spring force $F_x$ drops by `4x`.",
+        "Both semi-axis $r_x$ and lateral spring force $F_x$ drop by `16x` together.",
+        "Semi-axis $r_x$ widens by `4x` ($\\sqrt{16} = 4$), while static lateral spring resistance $F_x$ drops by `16x` (from `6.4 N` to `0.4 N`).",
+        "Semi-axis $r_x$ stays unchanged because ellipse geometry depends only on elbow angle $q_2$."
       ],
       correctIndex: 2,
-      hint: "Separate the direction that must absorb alignment error from the direction that drives insertion depth.",
+      hint: "When $K_x$ drops by `16x`, what happens to $1/\\sqrt{K_x / 16}$ for the compliance ellipse radius versus $(K_x / 16)\\varepsilon_x$ for the restoring force?",
       explanation:
-        "Anisotropic impedance keeps the horizontal compliance ellipse wide (low $K_x$) so the angled chamfer deflects the peg softly toward center without spiking forces past `100 N`, while firm axial $K_z$ drives smooth seating.",
+        "Because unit-energy compliance radius scales as $1/\\sqrt{K_x}$, cutting $K_x$ by `16x` widens the horizontal ellipse by $\\sqrt{16} = 4\\times$. Meanwhile, the linear spring force $F_x = K_x \\varepsilon_x$ drops directly by `16x`, letting the chamfer center the peg gently.",
       presetPatch: { kx: 220, kz: 1000, friction: 0.22, offsetMm: 2.2 },
       visibleLayers: ["arm", "peg", "cone"],
       camera: { scale: 1.14, nx: 0.56, ny: 0.54 }
@@ -690,19 +690,19 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
     {
       id: "lab51-q3",
       kicker: "Concept Check",
-      title: "Coulomb Friction Cone Sliding Threshold",
+      title: "Evaluating the Coulomb Friction Cone Boundary",
       question:
-        "A peg pushes against a socket wall with normal force $F_n$ and tangential force $F_t$ on a surface with friction coefficient $\\mu$. What cone half-angle $\\theta_{\\text{cone}}$ marks the boundary between smooth sliding and sticking?",
+        "A peg contacts a chamfer wall with friction coefficient $\\mu = 0.50$, exerting normal load $F_n = 40\\,\\text{N}$ and tangential push $F_t = 22\\,\\text{N}$. Does the contact stick or slide, and what is the cone half-angle $\\theta_{\\text{cone}}$?",
       options: [
-        "$\\theta_{\\text{cone}} = 90^\\circ$, independent of surface roughness $\\mu$.",
-        "$\\theta_{\\text{cone}} = \\arcsin(\\mu)$, because tangential drag never depends on normal load.",
-        "$\\theta_{\\text{cone}} = 1/\\mu$, making rougher surfaces easier to slide along.",
-        "$\\theta_{\\text{cone}} = \\arctan(\\mu)$, corresponding to the Coulomb sliding limit $|F_t| < \\mu |F_n|$."
+        "It sticks firmly because $\\mu = 0.50$ gives cone angle $45^\\circ$ and static drag limit `40 N`.",
+        "It sticks firmly because tangential force `22 N` is smaller than normal force `40 N`.",
+        "It slides only if lateral stiffness $K_x$ exceeds `3000 N/m`.",
+        "It slides cleanly because $|F_t| = 22\\,\\text{N}$ exceeds the static drag ceiling $\\mu F_n = 20\\,\\text{N}$, lying outside $\\theta_{\\text{cone}} = \\arctan(0.50) \\approx 26.6^\\circ$."
       ],
       correctIndex: 3,
-      hint: "Evaluate the ratio of tangential force to normal force, $\\tan(\\theta_{\\text{cone}}) = |F_t|/|F_n|$, right at the sticking threshold.",
+      hint: "Compare tangential push $|F_t| = 22\\,\\text{N}$ against the Coulomb sticking limit $\\mu |F_n| = 0.50 \\times 40\\,\\text{N}$; which side of $\\theta_{\\text{cone}} = \\arctan(\\mu)$ is sliding?",
       explanation:
-        "Because Coulomb friction caps static tangential resistance at $|F_t| = \\mu |F_n|$, the angle of the resultant contact force from the wall normal satisfies $\\tan(\\theta_{\\text{cone}}) = \\mu$, giving $\\theta_{\\text{cone}} = \\arctan(\\mu)$.",
+        "Maximum static friction drag is $\\mu F_n = 0.50 \\times 40 = 20\\,\\text{N}$ (cone half-angle $\\arctan(0.50) \\approx 26.6^\\circ$). Because applied tangential pull `22 N` exceeds `20 N`, the force vector exits the sticking cone and slides along the wall.",
       presetPatch: { kx: 420, kz: 1200, friction: 0.48, offsetMm: 2.4 },
       visibleLayers: ["arm", "peg", "cone"],
       camera: { scale: 1.08, nx: 0.6, ny: 0.48 }
@@ -710,19 +710,19 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
     {
       id: "lab51-q4",
       kicker: "Concept Check",
-      title: "Why Pure Vision VLAs Struggle With Tight Assembly",
+      title: "Why Higher Position Gains Worsen 15 Hz Vision Jams",
       question:
-        "A vision-only VLA runs at `15 Hz` and commands stiff position targets ($K_x = 3400\\,\\text{N/m}$) during tight peg-in-hole assembly. Why does it frequently trip motor safety limits on a `2 mm` camera error?",
+        "A `15 Hz` vision-only VLA jams on a `2 mm` chamfer offset at $K_x = 1700\\,\\text{N/m}$. An engineer proposes doubling lateral stiffness to $K_x = 3400\\,\\text{N/m}$ so the controller corrects visual offsets twice as aggressively. Why does this make safety trips worse?",
       options: [
-        "High stiffness multiplies even a `2 mm` offset into massive contact force spikes faster than low-rate visual frames can observe and correct the jam.",
-        "Camera encoders only measure horizontal pixel shifts and cannot estimate vertical insertion depth.",
-        "Stiff position controllers drive the surface friction coefficient $\\mu$ to zero, causing uncontrolled acceleration.",
-        "Vision policies cannot compute the Jacobian transpose $J^\\top(q)$ once the elbow bends."
+        "Doubling $K_x$ doubles the effective contact stiffness $K_{\\text{eff}} = (K_x^{-1} + K_{\\text{env}}^{-1})^{-1}$ against rigid steel, building `> 100 N` collision spikes in milliseconds before the next `67 ms` camera frame arrives.",
+        "Raising $K_x$ lowers the surface friction coefficient $\\mu$ until the peg slips backward out of the gripper.",
+        "A `15 Hz` camera cannot observe a peg once $K_x$ exceeds `2000 N/m`.",
+        "Higher lateral stiffness makes the Jacobian transpose $J^\\top(q)$ non-invertible."
       ],
       correctIndex: 0,
-      hint: "Think about how fast contact force climbs when a rigid spring hits steel versus how long one camera frame takes to arrive.",
+      hint: "How fast does a stiff spring hitting a rigid steel rim build a `> 100 N` contact spike compared to the `67 ms` gap between `15 Hz` camera frames?",
       explanation:
-        "Rigid walls have huge physical stiffness, so a stiff position controller facing a `2 mm` calibration miss generates violent reaction spikes (`> 100 N`) in milliseconds, long before a visual feedback loop sees any pixel displacement.",
+        "Because steel sockets have $K_{\\text{env}} \\gg K_x$, doubling $K_x$ nearly doubles impact stiffness and drives contact spikes past `100 N` in milliseconds, far faster than a `15 Hz` (`67 ms`) visual loop can detect the jam.",
       presetPatch: { kx: 3400, kz: 1800, friction: 0.22, offsetMm: 2.2 },
       visibleLayers: ["arm", "peg", "cone"],
       camera: { scale: 1.16, nx: 0.6, ny: 0.52 }
@@ -730,19 +730,19 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
     {
       id: "lab51-q5",
       kicker: "Concept Check",
-      title: "How CompVLA and FACT Complement Each Other",
+      title: "Linking Online Compliance (CompVLA) and Wrench Flow (FACT)",
       question:
-        "How do the 2026 architectures CompVLA and FACT work together to turn brittle vision-only policies into reliable sub-`5 N` assembly controllers?",
+        "Suppose a robot already runs CompVLA to soften $(K_x, K_z)$ right before chamfer contact, yet encounters an unexpectedly dry, high-friction bore ($\\mu = 0.48$) that begins two-point wedging. Why does pairing CompVLA with FACT's wrist-wrench history solve what compliance alone misses?",
       options: [
-        "Both remove wrist force sensors and double lateral position gains to push straight through chamfers.",
-        "CompVLA adapts directional stiffness gains $(K_x, K_z)$ online before contact, while FACT conditions flow-matching denoising on recent wrist wrench history $F_{t-H:t}$.",
-        "CompVLA discretizes continuous torques into `256` text tokens while FACT replaces impedance with open-loop replay.",
-        "FACT locks lateral motion whenever friction $\\mu$ exceeds `0.1` so the peg only moves vertically."
+        "FACT raises lateral stiffness $K_x$ back to `4000 N/m` so the arm shears through the bore wall.",
+        "CompVLA prevents rigid chamfer impacts by lowering $K_x$ proactively, while FACT feeds recent wrist wrench history $F_{t-H:t}$ into late-step flow denoising so the policy detects rising pinch torques and actively wiggles free of the wedge.",
+        "FACT eliminates the Coulomb friction cone mathematically by quantizing actions into `256` discrete bins.",
+        "CompVLA and FACT disable the `1 kHz` Jacobian transpose loop so motors run open-loop."
       ],
       correctIndex: 1,
-      hint: "Compare what extra output CompVLA predicts with what extra sensory history FACT feeds into the flow policy.",
+      hint: "Recall from Step 3 why fixed passive compliance alone cannot escape a two-point wedge lock: what extra sensory signal lets FACT adapt active motion mid-insertion?",
       explanation:
-        "CompVLA shapes mechanical compliance proactively by predicting $(K_x, K_z)$ alongside target pose, while FACT feeds high-rate wrist force/torque history into flow denoising so the arm senses and resolves wedging immediately.",
+        "Soft passive stiffness absorbs initial chamfer error (CompVLA), but once high friction closes the passive sliding cone into two-point wedging, active high-rate wrist wrench feedback (FACT) is required to detect incipient lockup and steer corrective sub-millimeter release motions.",
       presetPatch: { kx: 220, kz: 1000, friction: 0.22, offsetMm: 2.2 },
       visibleLayers: ["arm", "peg", "cone"],
       camera: { scale: 1.14, nx: 0.56, ny: 0.54 }
@@ -752,11 +752,11 @@ export const lab51ImpedancePeg: LabDefinition<PegSimState> = {
     {
       id: "dd-51-intro-1",
       slideId: "intro-1-rigid-jam",
-      title: "Series Stiffness and Millimeter Contact Force Spikes",
+      title: "Series Stiffness, Millimeter Force Spikes, and Discrete Stability Limits",
       category: "theory",
       markdown:
-        "When a stiff position-controlled robot contacts a rigid metal chamfer, the robot controller stiffness $K_x$ acts in series with the structural environment stiffness $K_{\\text{env}}$. The effective contact stiffness is $K_{\\text{eff}} = (K_x^{-1} + K_{\\text{env}}^{-1})^{-1}$. Because steel sockets have $K_{\\text{env}} \\gg K_x$, a stiff gain like $K_x = 3200\\,\\text{N/m}$ multiplied by a `2.2 mm` vision calibration error produces severe lateral contact loads, which combine with chamfer wedging geometry to blow past `100 N` safety limits in milliseconds.",
-      formula: "F_{\\text{contact}} = K_{\\text{eff}}\\,\\Delta x = \\frac{K_x K_{\\text{env}}}{K_x + K_{\\text{env}}}\\,\\Delta x",
+        "When a stiff position-controlled robot contacts a rigid metal chamfer, the robot controller stiffness $K_x$ acts in series with the structural environment stiffness $K_{\\text{env}}$, giving effective contact stiffness $K_{\\text{eff}} = (K_x^{-1} + K_{\\text{env}}^{-1})^{-1}$. Because steel sockets have $K_{\\text{env}} \\gg K_x$, a stiff gain like $K_x = 3200\\,\\text{N/m}$ multiplied by a `2.2 mm` vision calibration error creates harsh lateral contact loads that amplify across chamfer geometry past `100 N` in milliseconds. Moreover, in discrete-time control at period $\\Delta t$, Colgate's passivity bound restricts virtual stiffness by $K_x < \\frac{2B}{\\Delta t}$ (where $B$ is physical viscous damping); exceeding it injects active energy during rigid contact and causes violent contact chatter.",
+      formula: "F_{\\text{contact}} = K_{\\text{eff}}\\,\\Delta x = \\frac{K_x K_{\\text{env}}}{K_x + K_{\\text{env}}}\\,\\Delta x, \\qquad K_{\\text{max}} \\lesssim \\frac{2 B_{\\text{phys}}}{\\Delta t}",
       citations: ["hogan1985", "fact2026"]
     },
     {

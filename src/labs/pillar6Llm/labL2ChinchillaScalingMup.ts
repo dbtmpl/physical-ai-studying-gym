@@ -357,7 +357,7 @@ export const labL2ChinchillaScalingMup: LabDefinition<LabL2Sim> = {
       id: "intro-1",
       kicker: "Compute Budget Trade-Off",
       title: "Bigger Brain or More Reading Under Fixed FLOPs?",
-      body: "Imagine studying for a high-stakes exam with only 100 hours on the clock: should you build a giant stack of flashcards you barely have time to read, or smaller notes you master deeply? Training a language model faces the exact same choice under a fixed **FLOP budget** $C$, where one **FLOP** is a single floating-point multiply or add on a GPU. Each trainable weight (**parameter**) costs roughly `2` FLOPs per token in the forward pass and `4` FLOPs in the backward pass, giving $C \\approx 6ND$ for $N$ parameters and $D$ training tokens.\n\nAn **isoFLOP** (\"equal compute\") curve holds $C$ fixed (here $10^{21}$ FLOPs) and sweeps every split between $N$ and $D$. On the left panel, the blue U-shaped curve plots validation loss (vertical axis, lower is better) against log parameter count $N$ (horizontal axis), with a green dot at the optimal minimum, an orange dot at your current split, and a draggable ratio handle below. Tiny models underfit on the left wall while oversized models starve for tokens on the right wall. On the right panel, horizontal bars compare green **Optimal Loss**, orange **Current Loss**, and amber legacy **Kaplan Loss**, setting up Slide 2's comparison of scaling laws.",
+      body: "Imagine studying for a high-stakes exam with only 100 hours on the clock: should you build a giant stack of flashcards you barely have time to read, or smaller notes you master deeply? Training a language model faces the exact same choice under a fixed **FLOP budget** $C$, where one **FLOP** is a single floating-point multiply or add on a GPU. Each trainable weight (**parameter**) costs roughly `2` FLOPs per token in the forward pass and `4` FLOPs in the backward pass, giving $C \\approx 6ND$ for $N$ parameters and $D$ training tokens.\n\nAn **isoFLOP** (\"equal compute\") curve holds $C$ fixed (here $10^{21}$ FLOPs) and sweeps every split between $N$ and $D$, obeying the parametric loss law $L(N,D) = E + A/N^\\alpha + B/D^\\beta$ above irreducible entropy floor $E$. On the left panel, the blue U-shaped curve plots validation loss against log parameter count $N$, with a green dot at the optimal minimum, an orange dot at your current split, and a draggable ratio handle below. Tiny models underfit on the left wall ($A/N^\\alpha$ dominates) while oversized models starve for tokens on the right wall ($B/D^\\beta$ dominates). On the right, bars compare green **Optimal**, orange **Current**, and amber **Kaplan** losses, setting up Slide 2.",
       callout:
         "Because training cost obeys $C \\approx 6ND$, a fixed FLOP budget locks model size $N$ and token count $D$ onto a U-shaped validation-loss frontier.",
       presetPatch: { view: "isoflop", log10Flops: 21.0, paramTokenRatioScale: 2.5 }
@@ -366,7 +366,7 @@ export const labL2ChinchillaScalingMup: LabDefinition<LabL2Sim> = {
       id: "intro-2",
       kicker: "Scaling Laws",
       title: "Kaplan vs Chinchilla Optimal Frontiers",
-      body: "Slide 1 showed that every fixed compute budget $C$ has one sweet-spot split between model size $N$ and training data $D$. Now we scale the budget tenfold to $C = 10^{22}$ FLOPs and ask how that green optimal dot moves. A **scaling law** predicts the best allocation as power laws $N \\propto C^a$ and $D \\propto C^b$, where exponents $a$ and $b$ add up to one.\n\nEarly work by Kaplan et al. (2020) urged spending most extra compute on parameters ($N \\propto C^{0.73}, D \\propto C^{0.27}$). Why did they overestimate model size? They ran every experiment on a fixed learning-rate schedule, measuring smaller models before their cosine decay had finished, an experimental artifact that made giant undertrained models look artificially efficient. Hoffmann et al. (2022) matched cosine decay strictly to each run's length and discovered **Chinchilla scaling**: grow parameters and tokens roughly equally ($N \\propto C^{0.5}, D \\propto C^{0.5}$, near `20` tokens per parameter, with our smooth parametric curve choosing `5.16B` params and `322.97B` tokens at $10^{22}$ FLOPs). Look at the right bars: amber Kaplan loss sits `0.078` above green Optimal, wasting compute on undertrained weights. Next, we see why making a model wider also breaks standard learning-rate rules.",
+      body: "Slide 1 showed that every fixed compute budget $C$ has one sweet-spot split between model size $N$ and training data $D$. Now we scale the budget tenfold to $C = 10^{22}$ FLOPs and ask how that green optimal dot moves. Minimizing $L(N,D) = E + A/N^\\alpha + B/D^\\beta$ under $C = 6ND$ yields power laws $N \\propto C^a$ and $D \\propto C^b$, where $a + b = 1$.\n\nEarly work by Kaplan et al. (2020) urged spending most extra compute on parameters ($N \\propto C^{0.73}, D \\propto C^{0.27}$). Why did they overestimate model size? They ran every experiment on a fixed learning-rate schedule, measuring smaller models before their cosine decay had finished, an experimental artifact that made giant undertrained models look artificially efficient. Hoffmann et al. (2022) matched cosine decay strictly to each run's length and discovered **Chinchilla scaling**: grow parameters and tokens roughly equally ($N \\propto C^{0.5}, D \\propto C^{0.5}$, near `20` tokens per parameter, with our smooth curve picking `5.16B` params and `322.97B` tokens at $10^{22}$ FLOPs). Look at the right bars: amber Kaplan loss sits `0.078` above green Optimal, wasting compute on undertrained weights. Next, we see why widening layers breaks standard learning-rate rules.",
       callout:
         "Matching cosine decay to each run length shifts compute-optimal scaling from parameter-heavy ($C^{0.73}$) to balanced $N$ and $D$ ($C^{0.5}$).",
       presetPatch: { view: "isoflop", log10Flops: 22.0, paramTokenRatioScale: 2.8 }
@@ -375,7 +375,7 @@ export const labL2ChinchillaScalingMup: LabDefinition<LabL2Sim> = {
       id: "intro-3",
       kicker: "Hyperparameters",
       title: "Why Standard Parametrization Breaks at Width 4096",
-      body: "Slides 1 and 2 showed how to choose parameter count $N$ and tokens $D$, yet training still fails if you pick the wrong learning rate. Sweeping learning rates directly on a massive frontier model would burn millions of dollars, so engineers test learning rates on a tiny width-128 proxy network first. **Standard Parametrization (SP)** is the default deep-learning rule that initializes weights and applies one shared learning rate regardless of how wide each layer becomes.\n\nWe now switch to the **muP & Emergence** view. On the left panel, the horizontal axis doubles layer width from `128` to `4096` while the vertical log axis plots validation loss at fixed base learning rate `0.04`, with a draggable learning-rate handle below. Why does the red dashed **SP** curve shoot upward? As layer width grows, each neuron sums more incoming products, inflating feature updates until the effective step size explodes. Loss climbs from `2.22` at width `128` to `3.06` at width `1024`, then slams past the red `>=12` divergence ceiling at widths `2048` and `4096`. Because SP's safe learning rate drifts as width changes, small-proxy tuning fails to transfer. Slide 4 shows how to fix that drift cleanly.",
+      body: "Slides 1 and 2 chose parameter count $N$ and tokens $D$, yet training still fails if you pick the wrong learning rate. Sweeping rates on a frontier model burns millions, so teams tune on a tiny width-128 proxy first. **Standard Parametrization (SP)** initializes weights and applies one shared learning rate $\\eta$ regardless of layer width $n$.\n\nWe now switch to **muP & Emergence**. On the left, the horizontal axis doubles layer width $n$ from `128` to `4096` while the vertical log axis plots validation loss at base learning rate `0.04`, with a learning-rate handle below. Why does red dashed **SP** shoot upward? As width $n$ grows, each neuron sums $n$ aligned weight-update products, inflating feature updates as $\\Delta h_{\\text{SP}} = (\\Delta W)x = \\Theta(\\eta n)$ until effective step size explodes. Loss climbs from `2.22` at width `128` to `3.06` at `1024`, then slams past the red `>=12` divergence ceiling at `2048` and `4096`. Because SP's safe rate drifts with width, proxy tuning fails to transfer; Slide 4 fixes that drift.",
       callout:
         "Under Standard Parametrization, wider layers sum more incoming terms and blow up feature updates, breaking learning-rate transfer across width.",
       presetPatch: { view: "mup_emergence", baseLr: 0.04, useMuP: false, taskStepsK: 4 }
@@ -393,7 +393,7 @@ export const labL2ChinchillaScalingMup: LabDefinition<LabL2Sim> = {
       id: "intro-5",
       kicker: "Capabilities",
       title: "Smooth Loss vs Discontinuous Emergence Cliffs",
-      body: "Across Slides 1 through 4, validation **cross-entropy loss** (average next-token surprise) improved smoothly with compute and width. Why, then, do large language models sometimes look completely broken on a benchmark until a sudden \"emergent\" jump appears at huge scale? Look at the right panel (\"Capability Emergence\"), which plots accuracy from `0.0` to `1.0` across log compute from $10^{18}$ to $10^{24}$ FLOPs: solid green tracks single-token accuracy $p$, while purple tracks $K$-step exact-match accuracy (here $K = 6$).\n\nNotice the distinction between smooth model improvement and an evaluation-metric artifact. Single-token accuracy $p$ climbs steadily along the green curve with no sudden phase transition inside the weights. Multi-step exact-match benchmarks, however, award credit only when every single step in a $K$-step reasoning chain is correct, multiplying probabilities into $p^K$. Lifting $p$ smoothly from `0.50` to `0.85` catapults $p^6$ from `1.6%` to `37.7%`, making the purple curve hug zero below $10^{21}$ FLOPs before bending sharply upward. Together with [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) and [Lab L.3](#lab=distributed-5d-parallelism-zero-fsdp), this links architecture, compute planning, and evaluation. Now take the controls to explore each scaling law directly.",
+      body: "Across Slides 1 through 4, validation **cross-entropy loss** (average next-token surprise) improved smoothly with compute and width. Why, then, do language models sometimes look flat on a benchmark until a sudden \"emergent\" leap appears at huge scale? On the right panel (\"Capability Emergence\"), accuracy runs from `0.0` to `1.0` across log compute ($10^{18}$ to $10^{24}$ FLOPs): solid green tracks single-token accuracy $p$, while purple tracks $K$-step exact-match accuracy (here $K = 6$).\n\nNotice the split between smooth model progress and an evaluation-metric artifact. Single-token accuracy $p$ climbs steadily along green with no phase transition inside the weights. Multi-step exact-match benchmarks, however, award credit only when all $K$ dependent steps succeed, multiplying probabilities into $p^K$. Lifting $p$ smoothly from `0.50` to `0.85` catapults $p^6$ from `1.6%` to `37.7%`, making purple hug zero below $10^{21}$ FLOPs before bending sharply upward. Linking [Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder) and [Lab L.3](#lab=distributed-5d-parallelism-zero-fsdp), you now take the controls to test each law directly.",
       callout:
         "Multiplying smooth single-token accuracy $p$ across $K$ dependent steps turns gradual loss improvements into sharp $p^K$ emergence cliffs.",
       presetPatch: { view: "mup_emergence", baseLr: 0.04, useMuP: true, taskStepsK: 6 }
@@ -404,21 +404,21 @@ export const labL2ChinchillaScalingMup: LabDefinition<LabL2Sim> = {
     {
       id: "step-1",
       title: "Reaching the Chinchilla Optimal Frontier",
-      body: "You are in the IsoFLOP Frontier view at a fixed compute budget of $C = 10^{21}$ FLOPs, where $C \\approx 6ND$ forces model size $N$ and training tokens $D$ to trade off directly. The left blue U-curve traces validation loss across parameter counts, marking the compute-optimal valley floor with the green dot (`1.82B` params, `91.36B` tokens, loss `2.329`).\n\nRight now, your orange run sits far up the right flank (`3.50x` too many parameters for its data allowance), leaving its weights token-starved and lifting validation loss to `2.376`. Use the ratio slider or the bottom-left handle to shift compute back from parameters into training tokens until the orange dot settles cleanly onto the green Chinchilla minimum.",
+      body: "You are in the **IsoFLOP Frontier** view at a fixed compute budget of $C = 10^{21}$ FLOPs, where $C \\approx 6ND$ locks model size $N$ and training tokens $D$ into a direct trade-off. The left blue U-curve traces validation loss across parameter counts, marking the compute-optimal valley floor with the green dot (`1.82B` params, `91.36B` tokens, loss `2.329`), while your orange run sits up the right slope at `3.50x` ratio scale (loss `2.376`).\n\nA teammate sees the higher orange loss and insists that bigger models always learn better representations, suggesting you push even further right along the curve to lower validation loss. Put that intuition to the test under this fixed FLOP budget and locate the allocation where the orange run meets the green Chinchilla minimum.",
       tryPrompt:
-        "Rebalance parameters and training tokens under this fixed compute budget so the orange run settles onto the green Chinchilla minimum.",
+        "Test the 'bigger model is always better' claim under this fixed FLOP budget and locate the parameter-token balance where the orange run settles onto the green Chinchilla minimum.",
       presetPatch: { view: "isoflop", log10Flops: 21.0, paramTokenRatioScale: 3.5 },
       visibleControls: ["view", "log10Flops", "paramTokenRatioScale"],
       visibleLayers: ["isoflop"],
       focusHandles: ["sim-handle"],
       whyExplanation:
-        "You just located the compute-optimal point on an isoFLOP frontier. Along either slope of the U-curve, marginal returns go out of balance: shrinking parameters too far hits a capacity ceiling on the left, while building an oversized model starves it of tokens on the right. Balancing both terms equalizes marginal loss reduction per FLOP spent on weights versus data.",
+        "You just refuted the 'bigger is always better' intuition under fixed training compute. Along the right slope of the U-curve, inflating parameters $N$ forces training tokens $D = C/(6N)$ down so sharply that the finite-data penalty $B/D^\\beta$ swamps the capacity gain in $A/N^\\alpha$. Rebalancing toward the valley floor equalizes marginal loss reduction per FLOP across weights and tokens. The practical caveat is inference economics: when a model will serve billions of queries, teams intentionally move left of this valley, over-training a smaller model on far more tokens to cut serving latency.",
       takeaway:
         "Compute-optimal training balances parameters and training tokens evenly around the valley floor of the isoFLOP curve.",
       goal: {
         prompt:
-          "Eliminate token-starvation waste by moving the orange current run into the green compute-optimal valley.",
-        hint: "Your model currently has far too many parameters for its fixed FLOP budget; lower the Token/Param Ratio Scale toward `1.0x` so the orange dot meets the green dot.",
+          "Eliminate token-starvation waste by locating the balanced parameter-token split where the orange run meets the green compute-optimal valley.",
+        hint: "When $C = 6ND$ is fixed and the orange dot sits on the right-hand parameter-heavy slope, how does rebalancing $N$ back toward the valley change training tokens $D = C/(6N)$?",
         check: (sim: LabL2Sim) =>
           sim.view === "isoflop" &&
           sim.paramTokenRatioScale >= 0.85 &&
@@ -435,23 +435,23 @@ export const labL2ChinchillaScalingMup: LabDefinition<LabL2Sim> = {
         question:
           "A lab doubles its training compute budget $C$ from $10^{21}$ to $2 \\times 10^{21}$ FLOPs and follows Chinchilla compute-optimal scaling ($a \\approx 0.5, b \\approx 0.5$). How should it scale parameters $N$ and tokens $D$?",
         options: [
-          "Double parameters $N$ while keeping training tokens $D$ completely fixed.",
+          "Double parameters $N$ (`2x`) while keeping training tokens $D$ fixed.",
           "Multiply both parameters $N$ and training tokens $D$ by roughly $\\sqrt{2} \\approx 1.41\\times$.",
-          "Keep parameters $N$ fixed and quadruple training tokens $D$.",
-          "Halve parameters $N$ so the ratio stays below `2` tokens per parameter."
+          "Multiply $N$ by $2^{0.73} \\approx 1.66\\times$ and $D$ by $2^{0.27} \\approx 1.21\\times$.",
+          "Keep parameters $N$ fixed and double training tokens $D$ (`2x`)."
         ],
         correctIndex: 1,
-        hint: "Check how $C = 6ND$ behaves when $N \\propto C^{0.5}$ and $D \\propto C^{0.5}$.",
+        hint: "When $N \\propto C^{0.5}$ and $D \\propto C^{0.5}$, by what factor does each quantity multiply when $C$ becomes $2C$?",
         explanation:
-          "Under balanced Chinchilla exponents ($a \\approx 0.5, b \\approx 0.5$), doubling $C$ scales both $N$ and $D$ by $2^{0.5} \\approx 1.41\\times$, preserving their optimal token-to-parameter ratio."
+          "Under balanced Chinchilla exponents ($a \\approx 0.5, b \\approx 0.5$), doubling $C$ scales both $N$ and $D$ by $2^{0.5} \\approx 1.41\\times$ (so $6ND$ doubles cleanly while keeping the optimal tokens-per-parameter ratio intact). Option 3 is legacy Kaplan scaling."
       }
     },
     {
       id: "step-2",
       title: "Outperforming Kaplan at Scale",
-      body: "Step 1 matched the optimal ratio at one budget; now see why small experiments hid the cost of legacy scaling laws. At $C = 10^{19.5}$ FLOPs on the right bar chart, green **Optimal Loss** (`2.776`) and amber **Kaplan Loss** (`2.781`) are almost indistinguishable, separated by just `0.005`. That tiny gap explains why modest-scale sweeps easily missed how costly parameter-heavy rules become.\n\nKeep your allocation balanced and expand the compute budget upward into the frontier regime. Watch how the amber Kaplan bar pulls steadily further past the green Optimal bar as every decade of compute widens Kaplan's token deficit.",
+      body: "Step 1 matched the optimal ratio at one budget; now examine why small-scale experiments hid the cost of legacy scaling laws. At $C = 10^{19.5}$ FLOPs on the right bar chart, green **Optimal Loss** (`2.776`) and amber **Kaplan Loss** (`2.781`) are almost indistinguishable, separated by just `0.005`.\n\nSeeing that tiny `0.005` gap, an advisor argues that legacy Kaplan scaling ($N \\propto C^{0.73}$) is close enough to Chinchilla at any realistic scale and not worth changing for larger runs. Test that claim across orders of magnitude of compute to find the scale regime where Kaplan's loss penalty exceeds `0.07` above Chinchilla Optimal.",
       tryPrompt:
-        "Scale the total FLOP budget into the frontier regime so the validation-loss penalty of legacy Kaplan scaling grows clearly larger than `0.07` above Chinchilla Optimal.",
+        "Falsify the 'Kaplan is close enough' claim by finding a compute regime where legacy Kaplan scaling incurs more than a `0.07` loss penalty above Chinchilla Optimal.",
       presetPatch: { view: "isoflop", log10Flops: 19.5, paramTokenRatioScale: 1.0 },
       bridgePages: [
         {
@@ -467,13 +467,13 @@ export const labL2ChinchillaScalingMup: LabDefinition<LabL2Sim> = {
       visibleLayers: ["isoflop"],
       focusHandles: ["sim-handle"],
       whyExplanation:
-        "You just watched a small exponent error compound into a major frontier-scale penalty. Because Kaplan allocates parameters as $C^{0.73}$ instead of $C^{0.50}$, every extra order of magnitude in compute starves the model of tokens by another factor of $10^{0.23} \\approx 1.7\\times$. That widening data deficit opens a gap exceeding `0.078` loss units at $10^{22}$ FLOPs and `0.105` at $10^{23.5}$ FLOPs.",
+        "You just refuted the 'close enough' claim by watching a modest exponent bias compound into a major frontier-scale penalty. Because Kaplan allocates parameters as $C^{0.73}$ instead of $C^{0.50}$, every extra order of magnitude in compute starves the model of tokens by another factor of $10^{0.23} \\approx 1.7\\times$. That compounding data deficit opens a gap exceeding `0.078` loss units at $10^{22}$ FLOPs and `0.105` at $10^{23.5}$ FLOPs, translating into massive wasted cluster spend.",
       takeaway:
         "Even a small scaling-exponent bias compounds into large validation-loss waste when extrapolated to frontier compute budgets.",
       goal: {
         prompt:
-          "Scale the compute budget into the frontier regime where legacy Kaplan scaling incurs at least a `0.07` validation-loss penalty over Chinchilla Optimal.",
-        hint: "Raise the Log10 FLOP Budget C slider by several orders of magnitude and compare the green Optimal Loss bar against the amber Kaplan Loss bar.",
+          "Find a compute regime where legacy Kaplan scaling incurs at least a `0.07` validation-loss penalty over Chinchilla Optimal.",
+        hint: "Because Kaplan puts $N \\propto C^{0.73}$ while Chinchilla puts $N \\propto C^{0.50}$, does the ratio $N_{\\text{Kaplan}} / N_{\\text{Chinchilla}} \\propto C^{0.23}$ shrink or widen across higher orders of magnitude of compute $C$?",
         check: (sim: LabL2Sim) => sim.view === "isoflop" && sim.log10Flops >= 22.0,
         progressText: (sim: LabL2Sim) =>
           `Compute Budget = 10^${sim.log10Flops.toFixed(1)} FLOPs`
@@ -485,25 +485,25 @@ export const labL2ChinchillaScalingMup: LabDefinition<LabL2Sim> = {
       },
       microCheck: {
         question:
-          "Why did modern inference-heavy open models (such as 7B to 8B models trained on 15T tokens) intentionally train far past the Chinchilla `20` tokens-per-parameter frontier?",
+          "Why did modern inference-heavy open models (such as 8B models trained on 15T tokens) intentionally train far past the Chinchilla `20` tokens-per-parameter frontier?",
         options: [
-          "Because Chinchilla scaling breaks down whenever a model exceeds 1B parameters.",
-          "Because Chinchilla minimizes training compute alone, whereas over-training a smaller model reduces long-term inference serving cost.",
-          "Because training past 20 tokens per parameter reduces training FLOPs to zero.",
-          "Because Kaplan scaling proved that smaller models cannot use cosine decay."
+          "Because Chinchilla scaling breaks down mathematically once a model exceeds `1B` parameters.",
+          "Because Chinchilla minimizes pre-training compute alone, whereas over-training a smaller model amortizes extra training FLOPs to slash ongoing inference serving costs.",
+          "Because training on more tokens shrinks the irreducible entropy floor $E$ of natural language.",
+          "Because cosine learning-rate decay only converges when $D / N > 1000$."
         ],
         correctIndex: 1,
-        hint: "Distinguish one-time pre-training FLOPs from millions of downstream inference queries.",
+        hint: "When minimizing total lifecycle cost $6ND_{\\text{train}} + 2ND_{\\text{inf}}$ over billions of queries, how does serving cost shift the optimal model size $N$?",
         explanation:
-          "Chinchilla optimizes validation loss per training FLOP. When a model will serve billions of inference requests, teams deliberately spend extra training FLOPs on more tokens so a smaller, cheaper-to-serve model reaches high quality."
+          "Chinchilla optimizes validation loss per pre-training FLOP alone. When a model will serve trillions of inference tokens ($D_{\\text{inf}} \\gg D_{\\text{train}}$), spending extra pre-training FLOPs on a smaller model yields dramatic lifetime serving savings."
       }
     },
     {
       id: "step-3",
       title: "Stabilizing Width with muP",
-      body: "In the **muP & Emergence** view, inspect the left panel tracking validation loss across layer widths `128` to `4096` at base learning rate `0.04`. Notice why tuning on a cheap width-128 proxy misleads under **Standard Parametrization (SP, red dashed curve)**: loss starts calmly at `2.22`, deteriorates to `3.06` at width `1024`, and explodes past the red `>=12` divergence ceiling at widths `2048` and `4096`.\n\nInstead of shrinking the learning rate by guesswork at every new width, we want the proxy learning rate itself to stay optimal all the way to width `4096`. Change the parametrization rule so hidden updates rescale cleanly with layer width and solid blue loss decreases smoothly as the network widens.",
+      body: "In the **muP & Emergence** view, inspect the left panel tracking validation loss across layer widths `128` to `4096` at base learning rate `0.04`. Under **Standard Parametrization (SP, red dashed curve)**, loss starts calmly at width `128` (`2.22`), climbs to `3.06` at width `1024`, and explodes past the red `>=12` divergence ceiling at widths `2048` and `4096`.\n\nAn engineer concludes that `0.04` is fundamentally too large a learning rate for any width-4096 network and insists you must slash and re-sweep the base learning rate at every new width. Refute that claim at this exact same `0.04` proxy learning rate so validation loss decreases monotonically all the way to width `4096`.",
       tryPrompt:
-        "Eliminate wide-layer divergence at this aggressive proxy learning rate so validation loss decreases monotonically from width `128` to width `4096`.",
+        "Refute the claim that `0.04` cannot train a width-4096 network: keep the proxy learning rate stable so validation loss decreases monotonically from width `128` to `4096`.",
       presetPatch: { view: "mup_emergence", baseLr: 0.04, useMuP: false, taskStepsK: 4 },
       bridgePages: [
         {
@@ -519,13 +519,13 @@ export const labL2ChinchillaScalingMup: LabDefinition<LabL2Sim> = {
       visibleLayers: ["mup"],
       focusHandles: ["sim-handle"],
       whyExplanation:
-        "You just unlocked zero-shot hyperparameter transfer across a 32x jump in model width. Scaling hidden weight steps inversely with layer width cancels the extra fan-in sum inside every matrix multiplication. As a result, feature evolution stays invariant to layer size, turning red SP divergence (`>=12`) into steady blue improvement from `2.10` down to `1.85`.",
+        "You just refuted the re-sweeping claim across a 32x jump in model width. Scaling hidden weight updates inversely with layer width ($1/n$) cancels the $n$-term fan-in sum inside every matrix multiplication, keeping representation updates at $\\Theta(1)$ and turning red SP divergence (`>=12`) into steady blue improvement from `2.10` down to `1.85` at the exact same `0.04` base learning rate. The engineering tradeoff is strict implementation discipline: forgetting even one scaling rule (such as readout or $1/d_k$ attention scaling) silently breaks transfer, so teams run multi-width coordinate checks first.",
       takeaway:
         "Maximal Update Parametrization keeps feature updates width-invariant so learning rates tuned on tiny proxies transfer zero-shot.",
       goal: {
         prompt:
-          "Stabilize wide-network training at the proxy learning rate so width-4096 loss improves below width-128 loss instead of diverging.",
-        hint: "Switch the parametrization toggle from Standard Parametrization to width-aware Maximal Update Parametrization.",
+          "Keep the width-128 proxy learning rate transferable so width-4096 validation loss improves monotonically below width-128 loss.",
+        hint: "If SP diverges because hidden updates sum $n$ incoming terms as $\\Theta(\\eta n)$, which parametrization cancels that fan-in factor automatically without changing the base learning rate?",
         check: (sim: LabL2Sim) => sim.view === "mup_emergence" && sim.useMuP === true,
         progressText: (sim: LabL2Sim) =>
           `Parametrization = ${sim.useMuP ? "muP Enabled" : "Standard (SP)"}`
@@ -537,25 +537,25 @@ export const labL2ChinchillaScalingMup: LabDefinition<LabL2Sim> = {
       },
       microCheck: {
         question:
-          "Under Maximal Update Parametrization (muP) with Adam, what happens to the optimal hidden-layer learning rate if you quadruple layer width from `512` to `2048`?",
+          "Under Maximal Update Parametrization (muP) with Adam, you tune a base learning rate on a width-512 proxy and then quadruple layer width to `2048`. How should the hidden-layer and embedding learning rates scale?",
         options: [
-          "The hidden-layer learning rate scales down by $1/4$ automatically via muP rules, while the base proxy learning rate stays unchanged.",
-          "Both embedding and hidden-layer learning rates must quadruple to match the wider matrix.",
-          "The optimal base learning rate drops to zero so weights stop updating.",
-          "Hidden-layer initialization variance must increase by a factor of `16`."
+          "The hidden-layer learning rate scales down by $1/4$ automatically while the embedding learning rate stays constant at $\\Theta(1)$.",
+          "Both embedding and hidden-layer learning rates scale down by $1/\\sqrt{4} = 1/2$ to match standard Xavier variance.",
+          "Both embedding and hidden-layer learning rates scale up by $4\\times$ to fill the wider matrices.",
+          "The hidden-layer learning rate stays fixed while the embedding learning rate scales down by $1/4$."
         ],
         correctIndex: 0,
-        hint: "Recall how muP separates a shared base hyperparameter from per-layer $1/\\mathrm{width}$ scaling factors.",
+        hint: "Which layer type sums $n$ incoming hidden channels in $(\\Delta W) x$, and which layer maps a sparse one-hot token index?",
         explanation:
-          "In muP, you keep the tuned base learning rate fixed from the small proxy and automatically scale hidden-layer step sizes by $1/\\mathrm{width}$, cutting hidden LR by $4\\times$ when width quadruples so feature updates remain $\\mathcal{O}(1)$."
+          "Hidden matrices multiply width-$n$ vectors, so Adam updates $\\Delta W$ sum $n$ aligned coordinates and require $\\eta_{\\text{hid}} \\propto 1/n$ (`1/4` when width quadruples). Input embeddings select one row per token regardless of width, so $\\eta_{\\text{emb}} = \\Theta(1)$ stays unchanged."
       }
     },
     {
       id: "step-4",
       title: "Sharpening Emergence Knees",
-      body: "Focus on the right panel of the **muP & Emergence** view, which plots smooth single-token accuracy $p$ (solid green) against $K$-step exact-match accuracy (purple) across compute from $10^{18}$ to $10^{24}$ FLOPs. Right now, the task requires only one step (`K = 1`), so the dashed purple curve lies directly on top of the green curve (`48.0%` at $10^{21}$ FLOPs).\n\nWhy do real reasoning benchmarks suddenly appear to \"wake up\" only at frontier scale even when training loss falls smoothly? Increase the multi-step reasoning chain length until compounding per-step errors flatten low-compute exact match near zero (`~1%` at $10^{21}$ FLOPs) and carve out a dramatic upward emergence knee at high compute.",
+      body: "Focus on the right panel of the **muP & Emergence** view, which plots smooth single-token accuracy $p$ (solid green) against $K$-step exact-match accuracy (purple) across compute from $10^{18}$ to $10^{24}$ FLOPs. Starting at a single-step task (`K = 1`), the purple curve lies directly atop the green curve (`48.0%` at $10^{21}$ FLOPs).\n\nA commentator argues that a smooth, predictable single-token learning curve can never generate a sudden benchmark 'emergence knee' where accuracy stays near `1%` at $10^{21}$ FLOPs before shooting upward at frontier scale. Falsify that claim without altering the underlying green learning curve, finding a task-horizon regime that carves out a dramatic upward emergence cliff.",
       tryPrompt:
-        "Extend the multi-step reasoning chain length until compounding probabilities pull the purple exact-match curve far below green token accuracy and create a steep emergence knee.",
+        "Falsify the 'smooth loss cannot produce sharp knees' claim by finding a multi-step task regime where low-compute exact match collapses near `1%` at $10^{21}$ FLOPs before bending steeply upward.",
       presetPatch: { view: "mup_emergence", baseLr: 0.04, useMuP: true, taskStepsK: 1 },
       bridgePages: [
         {
@@ -571,13 +571,13 @@ export const labL2ChinchillaScalingMup: LabDefinition<LabL2Sim> = {
       visibleLayers: ["emergence"],
       focusHandles: ["sim-handle"],
       whyExplanation:
-        "You just reproduced an apparent emergence cliff without changing the model's smooth learning curve at all. Raising any fractional probability $p < 1$ to a larger power $K$ crushes modest low-compute accuracy near zero. Once smooth power-law scaling lifts token reliability into a high-confidence regime, $p^K$ rebounds steeply, mimicking a discontinuous phase transition.",
+        "You just refuted the commentator's claim without touching the model's smooth learning curve at all. Raising any fractional probability $p < 1$ to a larger exponent $K$ crushes modest low-compute accuracy tightly toward zero (`0.48^6 ≈ 1.2%` at $10^{21}$ FLOPs), then rebounds steeply once smooth scaling pushes $p$ near `0.85..0.95`. The practical caveat is that not every jump is purely metric-driven (circuit formation like induction heads also creates rapid gains), so eval teams track continuous log-likelihood alongside exact match.",
       takeaway:
         "Multi-step exact-match metrics produce sharp capability cliffs even when underlying cross-entropy loss decays smoothly.",
       goal: {
         prompt:
-          "Create a long multi-step reasoning chain where compounding errors suppress low-compute exact match near zero and form a sharp emergence knee.",
-        hint: "Raise Task Complexity K until at least six dependent steps must all succeed in sequence, pulling the purple curve cleanly away from green token accuracy.",
+          "Carve out a sharp emergence knee where multi-step exact-match accuracy collapses near `1%` at $10^{21}$ FLOPs despite smooth green token progress.",
+        hint: "If single-step accuracy sits at $p = 0.48$ at $10^{21}$ FLOPs, how many consecutive all-or-nothing steps $K$ make $p^K$ plunge near `1%` while higher-compute $p = 0.85$ still rebounds sharply?",
         check: (sim: LabL2Sim) => sim.view === "mup_emergence" && sim.taskStepsK >= 6,
         progressText: (sim: LabL2Sim) => `Task Steps K = ${sim.taskStepsK}`
       },
@@ -590,15 +590,15 @@ export const labL2ChinchillaScalingMup: LabDefinition<LabL2Sim> = {
         question:
           "A model's per-token accuracy improves smoothly from `0.60` to `0.90` across a compute sweep. Why does an 8-step exact-match coding benchmark suddenly leap from `1.7%` to `43.0%`?",
         options: [
-          "Because cross-entropy loss jumped discontinuously to zero at that exact parameter count.",
+          "Because cross-entropy loss experienced a discontinuous phase transition to zero at that parameter count.",
           "Because requiring all `8` sequential steps to succeed raises token accuracy to the 8th power ($0.6^8 \\approx 0.017$ vs $0.9^8 \\approx 0.430$).",
-          "Because muP disables gradients on the first 7 steps below $10^{22}$ FLOPs.",
-          "Because GPU floating-point rounding snaps probabilities below `0.65` to exact zero."
+          "Because exact-match scoring averages token accuracy linearly across steps rather than multiplying probabilities.",
+          "Because switching from SP to muP multiplies downstream benchmark accuracy by `25x`."
         ],
         correctIndex: 1,
-        hint: "Evaluate $0.6^8$ versus $0.9^8$ to see how exponentiation amplifies smooth gains.",
+        hint: "What do $0.6^8$ and $0.9^8$ evaluate to when every step in an 8-step chain must succeed?",
         explanation:
-          "Exponentiating per-step reliability $p$ to $p^K$ compresses low scores tightly toward zero and amplifies gains once $p$ approaches one, creating a sharp cliff from smooth underlying progress."
+          "Exponentiating per-step reliability $p$ to $p^8$ suppresses modest accuracy (`0.6^8 = 1.7%`) near zero and amplifies smooth gains once $p$ approaches one (`0.9^8 = 43.0%`), turning continuous progress into a `25x` benchmark cliff."
       }
     }
   ],
@@ -606,88 +606,88 @@ export const labL2ChinchillaScalingMup: LabDefinition<LabL2Sim> = {
   masteryQuiz: [
     {
       id: "quiz-1",
-      title: "FLOP Accounting",
+      title: "FLOP Accounting Error",
       kicker: "Compute Budgets",
       question:
-        "Why does standard dense Transformer training cost roughly $C \\approx 6ND$ floating-point operations for $N$ parameters and $D$ tokens?",
+        "A team plans to train a `10B`-parameter dense Transformer on `200B` tokens and estimates $C \\approx 4ND = 8 \\times 10^{21}$ FLOPs (counting `2` FLOPs/param forward and `2` FLOPs/param backward). What did they omit, and what is the true approximate compute budget?",
       options: [
-        "Because forward and backward passes each use `1` FLOP per parameter per token, totaling `2ND`.",
-        "Because forward propagation uses `2` FLOPs per weight (multiply-add) and the backward pass uses `2` more, totaling `4ND`.",
-        "Because each token costs about `2` FLOPs per parameter in the forward pass and `4` FLOPs in the backward pass (input and weight gradients), totaling `6ND`.",
-        "Because AdamW optimizer updates dominate compute at `12` FLOPs per parameter per token."
+        "They overcounted: dense Transformers need only `2ND` FLOPs (`4e21`), because backward reuses forward products.",
+        "Their estimate of `4ND` (`8e21`) is exact because AdamW optimizer updates are negligible.",
+        "They omitted the second backward matrix multiply (backprop computes both activation gradients and weight gradients, totaling `4` FLOPs/param backward + `2` forward = `6ND`), so true cost is $1.2 \\times 10^{22}$ FLOPs.",
+        "They omitted AdamW momentum FLOPs, which add `6ND` on top of backprop for `10ND` total."
       ],
       correctIndex: 2,
-      hint: "Add multiply-add FLOPs for the forward pass plus both activation-gradient and weight-gradient matrix multiplies in backward.",
+      hint: "For each weight matrix $W$ in $y = xW$, how many equal-sized matrix multiplies are required during backpropagation to compute both $\\delta x$ and $\\delta W$?",
       explanation:
-        "Each weight executes one multiply and one add (`2` FLOPs) per token forward, and twice as many (`4` FLOPs) during backpropagation to compute both activation gradients and weight gradients, totaling $C \\approx 6ND$."
+        "Forward propagation spends `2` FLOPs per weight per token (one multiply + one add). Backpropagation requires two GEMMs of equal size, one for activation gradients ($\\delta x = \\delta y W^\\top$) and one for weight gradients ($\\delta W = x^\\top \\delta y$), adding `4` FLOPs for a total of $C \\approx 6ND = 1.2 \\times 10^{22}$ FLOPs."
     },
     {
       id: "quiz-2",
-      title: "Scaling Exponents",
+      title: "Kaplan Schedule Artifact",
       kicker: "Kaplan vs Chinchilla",
       question:
-        "What experimental flaw led Kaplan et al. (2020) to recommend parameter-heavy scaling ($N \\propto C^{0.73}$) compared with Chinchilla's balanced law ($N \\propto C^{0.50}, D \\propto C^{0.50}$)?",
+        "What experimental confound led Kaplan et al. (2020) to fit parameter-heavy scaling ($N \\propto C^{0.73}$) compared with Hoffmann et al.'s balanced Chinchilla law ($N \\propto C^{0.50}, D \\propto C^{0.50}$)?",
       options: [
-        "Kaplan trained exclusively on images rather than text tokens.",
-        "Kaplan evaluated runs under a fixed learning-rate schedule before smaller models finished cosine decay, making oversized models look artificially stronger.",
-        "Kaplan used Maximal Update Parametrization while Chinchilla used Standard Parametrization.",
-        "Chinchilla omitted all embedding parameters from its compute budget."
+        "Kaplan trained with Standard Parametrization while Chinchilla used Maximal Update Parametrization.",
+        "Kaplan evaluated runs under a fixed learning-rate decay horizon, measuring smaller models before cosine decay finished and making oversized models look artificially stronger.",
+        "Kaplan counted attention sequence FLOPs ($6 n_{\\text{layer}} d L D$) while Chinchilla dropped them.",
+        "Chinchilla trained exclusively on synthetic tokens with lower irreducible entropy $E$."
       ],
       correctIndex: 1,
-      hint: "Think about what happens to a smaller model's validation loss if its learning rate has not yet decayed to zero.",
+      hint: "In cosine learning-rate decay, what happens to validation loss during the final `15%` to `20%` of steps when a smaller model is evaluated mid-schedule instead of at full decay?",
       explanation:
-        "Because Kaplan et al. did not match cosine decay length to each compute budget, smaller models were evaluated mid-decay. Matching cosine schedules shifted the compute-optimal rule to roughly equal scaling of $N$ and $D$."
+        "Evaluating smaller models along a single long fixed decay curve stopped them while their learning rate was still high, inflating their validation loss. Matching cosine decay strictly to each run's token budget restored symmetric $N \\propto C^{0.5}, D \\propto C^{0.5}$ scaling."
     },
     {
       id: "quiz-3",
-      title: "IsoFLOP Allocation",
+      title: "IsoFLOP Perturbation",
       kicker: "Frontiers",
       question:
-        "On a single IsoFLOP curve holding compute $C$ constant, why does validation loss rise sharply on both the far left and the far right?",
+        "Under a fixed compute budget $C = 6ND$, a team quadruples model size $N$ (`4x`) above the Chinchilla optimum without increasing $C$. How does token count $D$ respond, and which term in $L(N,D) = E + A/N^\\alpha + B/D^\\beta$ drives validation loss upward?",
       options: [
-        "Too few parameters on the left cause capacity underfitting, while too many parameters on the right starve the model of training tokens.",
-        "Left-side runs exceed GPU HBM capacity while right-side runs exceed network bandwidth.",
-        "Learning rates automatically diverge whenever parameters fall below `1B`.",
-        "Exact-match accuracy forces every IsoFLOP curve to be strictly parabolic regardless of data."
+        "Token count $D$ shrinks by `4x`, causing the finite-data penalty $B/D^\\beta$ to surge faster than capacity error $A/N^\\alpha$ falls.",
+        "Token count $D$ shrinks by `2x`, leaving both $A/N^\\alpha$ and $B/D^\\beta$ balanced.",
+        "Irreducible entropy floor $E$ rises proportionally with $N$, lifting the entire curve.",
+        "Capacity error $A/N^\\alpha$ diverges upward whenever $N$ exceeds the optimal point."
       ],
       correctIndex: 0,
-      hint: "Trace what happens to $D = C / (6N)$ as you push $N$ toward very small versus very large values.",
+      hint: "If $6ND = C$ is constant and $N$ becomes $4N$, what happens to $D = C/(6N)$ and to the two power-law terms $A/N^\\alpha$ and $B/D^\\beta$?",
       explanation:
-        "Holding $C = 6ND$ constant means tiny $N$ lacks capacity to fit the distribution ($A/N^\\alpha$ dominates), while huge $N$ shrinks $D$ so weights are severely undertrained ($B/D^\\beta$ dominates)."
+        "Holding $6ND = C$ fixed means quadrupling $N$ cuts $D$ to one quarter. Moving up the right wall of the isoFLOP U-curve lowers $A/N^\\alpha$ modestly while starving weights of tokens so $B/D^\\beta$ climbs steeply."
     },
     {
       id: "quiz-4",
-      title: "muP Transfer",
+      title: "muP vs SP and NTK Limits",
       kicker: "Maximal Update",
       question:
-        "How does Maximal Update Parametrization (muP) eliminate expensive full-scale learning-rate sweeps when widening a Transformer?",
+        "To stop width-4096 divergence, an engineer shrinks hidden updates into the Neural Tangent Kernel (NTK) regime so activations stay bounded, yet wider networks stop improving learned representations. Why does muP succeed where both SP and NTK fail?",
       options: [
-        "It cuts total training FLOPs in half by skipping backpropagation through hidden layers.",
-        "It forces every wide layer to stay frozen at its random initialization (NTK kernel regime).",
-        "It guarantees zero validation loss on any dataset once width passes `2048`.",
-        "It scales hidden initialization variances and hidden learning rates inversely with width so feature updates stay $\\mathcal{O}(1)$ and proxy learning rates transfer zero-shot."
+        "muP freezes embedding weights while raising hidden learning rates proportionally to width.",
+        "muP scales all layers identically by $1/\\sqrt{\\mathrm{width}}$, matching NTK updates at every layer.",
+        "muP eliminates backpropagation through hidden layers once width exceeds `1024`.",
+        "SP blows up updates as $\\Theta(\\eta n)$ and NTK freezes features as $\\Theta(n^{-1/2}) \\to 0$, whereas muP scales hidden variance and learning rate as $1/n$ to keep feature learning $\\Theta(1)$ across width."
       ],
       correctIndex: 3,
-      hint: "Think about what causes updates to blow up as wider hidden vectors sum more inputs.",
+      hint: "How does the order of hidden representation change $\\|\\Delta h\\|_{\\text{rms}}$ behave as width $n \\to \\infty$ under SP, NTK, and muP?",
       explanation:
-        "Scaling hidden weight updates by $1/\\mathrm{width}$ cancels fan-in growth and preserves width-invariant feature learning, allowing a learning rate tuned on a tiny proxy to transfer directly to giant widths."
+        "SP suffers $\\Theta(\\eta n)$ blowup as fan-in grows, while NTK keeps activations bounded only by forcing representation drift $\\Theta(n^{-1/2}) \\to 0$ (a static linear kernel). muP uniquely maintains $\\Theta(1)$ feature learning across width so proxy learning rates transfer zero-shot."
     },
     {
       id: "quiz-5",
-      title: "Emergence Metrics",
+      title: "Hidden Progress Under Exact Match",
       kicker: "Capabilities",
       question:
-        "When evaluating frontier LLMs across compute scales, why can a capability look absent below $10^{21}$ FLOPs and then jump steeply even though cross-entropy loss decays smoothly?",
+        "Across three small compute scales, a lab observes `0.0%` exact match on a 10-step math benchmark and concludes scaling has stalled, even though continuous token cross-entropy shows per-step accuracy rose smoothly from `0.50` to `0.65`. Why did exact match miss that progress?",
       options: [
-        "Because batch size doubles automatically past $10^{21}$ FLOPs.",
-        "Because nonlinear all-or-nothing metrics like $K$-step exact match raise smooth per-step accuracy $p$ to the $K$-th power, creating a steep knee.",
-        "Because AdamW turns off weight decay once validation loss drops below `2.0`.",
-        "Because attention head dimension switches from `64` to `128` mid-run."
+        "Because cross-entropy loss decreases only on training data and never correlates with multi-step accuracy.",
+        "Because compounding across `10` steps maps `0.50` to $0.50^{10} \\approx 0.1\\%$ and `0.65` to $0.65^{10} \\approx 1.3\\%$, keeping both scores near zero until higher compute lifts $p$ closer to `1`.",
+        "Because `10`-step exact match requires a different optimizer once validation loss crosses `2.0`.",
+        "Because exact match ignores the first `9` steps and evaluates only the final token."
       ],
       correctIndex: 1,
-      hint: "Compare how smooth $p$ behaves against $p^K$ when $K = 6$ or $K = 10$.",
+      hint: "What do $0.50^{10}$ and $0.65^{10}$ evaluate to on an all-or-nothing 10-step score?",
       explanation:
-        "All-or-nothing multi-step metrics compound token-level probabilities as $p^K$, suppressing low-compute scores near zero and amplifying gradual reliability gains into a sharp upward knee."
+        "Even a substantial jump from `0.50` to `0.65` per step yields only `0.1%` to `1.3%` under $p^{10}$, easily rounding to `0%` on a small eval set. Tracking continuous log-likelihood or Brier proxies exposes steady power-law gains long before exact match lifts off."
     }
   ],
 

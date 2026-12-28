@@ -694,8 +694,8 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     {
       id: "elliptic-greens",
       title: "Elliptic Poisson & Global Green's Tent",
-      body: "On screen right now, we are solving the 1D Poisson equilibrium equation $-u''(x) = f(x)$ on our pinned 1-meter string. The shaded orange spike beneath the curve is the localized push $f(x)$, and the solid green tent $u(x)$ is the exact equilibrium shape (**Green's function** $G(x, x_0)$), our linear superposition building block for any load.\n\nTest elliptic global coupling directly: does relocating a single point push move only nearby string points, or does steady balance pivot the slopes all the way to both pinned pegs at once? Drag the orange push handle $x_0$ horizontally well away from its starting spot (vertical drag scales force strength, and you can also toggle **2D Poisson Slice** to view the clamped square plate). Seeing that instant end-to-end coupling prepares us for Step 2's puzzle: why purely local grid solvers stall on elliptic equations.",
-      tryPrompt: "Relocate the point push x₀ noticeably along the string and watch both pinned-end slopes pivot simultaneously.",
+      body: "On screen right now, we are solving the 1D Poisson equilibrium equation $-u''(x) = f(x)$ on our pinned 1-meter string, where the shaded orange spike at $x_0 = 0.42$ is the localized push $f(x)$ and the solid green tent is **Green's function** $G(x, x_0)$ (you can also toggle **2D Poisson Slice** to view the clamped square plate).\n\nA student conjectures that because the applied force acts at a single localized spot $x_0$, shifting $x_0$ along the string should deform only the region near the fingertip while leaving the slopes at both far boundary pegs ($x = 0$ and $x = 1$) unchanged. Put that locality conjecture to the test by relocating $x_0$ noticeably along the string and checking how both pinned ends respond.",
+      tryPrompt: "Test the locality conjecture by relocating the point push $x_0$ noticeably along the string and checking whether both pinned-end slopes respond simultaneously.",
       presetPatch: {
         archetype: "elliptic",
         mgIter: 8,
@@ -714,8 +714,8 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       usesClock: false,
       autoPlay: false,
       goal: {
-        prompt: "Shift the point push noticeably left or right along the domain to verify that steady elliptic equilibrium tilts slopes across both boundaries at once.",
-        hint: "Grab the orange x₀ handle near 0.42 and drag it horizontally well toward either peg while watching the entire green tent reshape instantaneously.",
+        prompt: "Relocate the point push noticeably along the string to test whether steady elliptic equilibrium alters slopes across both boundaries at once.",
+        hint: "In $G(x, x_0) = \\min(x, x_0)(1 - \\max(x, x_0))$, how do the left slope $(1 - x_0)$ and right slope $(-x_0)$ respond when the push $x_0$ moves noticeably closer to either peg?",
         check: (sim) => Math.abs(sim.x0 - 0.42) >= 0.16,
         progressText: (sim) =>
           `x₀ = ${sim.x0.toFixed(2)} (shift |Δx₀| = ${Math.abs(sim.x0 - 0.42).toFixed(2)})`,
@@ -725,7 +725,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       takeaway:
         "Elliptic PDEs couple every point across the entire domain globally through a non-local Green's kernel.",
       whyExplanation:
-        "You just demonstrated **non-local elliptic coupling** on the 1D Poisson force-balance equation $-u''(x) = f(x)$. Because steady equilibrium contains no finite propagation speed, shifting the single push instantaneously altered the slope all the way to both pinned pegs at $x = 0$ and $x = 1$. That global reach explains why Step 2's local neighbor-averaging solvers struggle to communicate across wide grids.",
+        "You just refuted the locality conjecture and demonstrated **non-local elliptic coupling** on the 1D Poisson force-balance equation $-u''(x) = f(x)$. Because steady equilibrium contains no finite propagation speed, shifting the single push instantaneously altered both boundary slopes ($u'(0) = 1 - x_0$ and $u'(1) = -x_0$) across the entire string. That global reach explains why Step 2's local neighbor-averaging solvers stall on fine grids.",
       camera: { scale: 1.12, nx: 0.50, ny: 0.46 },
       formalization: {
         label: "Formalize the 1D Green's Kernel",
@@ -786,8 +786,8 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "On screen right now, orange **Weighted Jacobi** ($\\omega = 2/3$) and green **2-Grid Multigrid** are only a few sweeps into solving our 64-interval Poisson system against the dashed exact curve $u_{\\text{exact}}$. Look closely at the bottom-left DST modal bars: orange Jacobi has already knocked down the fine zig-zag bars ($k \\ge 8$), yet its tallest broad-arch bars ($k = 1, 2$) barely budge.\n\nAdvance the iteration count deep into the solve (using the slider or dragging the blue vertical **scrub handle** across the bottom-right residual plot) until green Multigrid plunges orders of magnitude ahead of stalled orange Jacobi across every wavenumber, then answer the concept check. This exact low-frequency stall mirrors the spectral bias solved by Fourier Neural Operators in later labs.",
-      tryPrompt: "Advance the iterative solvers well into the run (or drag the blue scrub handle) to watch 2-Grid Multigrid crush broad low-k error while Jacobi stalls, then answer the check.",
+      body: "On screen right now, orange **Weighted Jacobi** ($\\omega = 2/3$) and green **2-Grid Multigrid** are `4` sweeps into solving our 64-interval Poisson system against dashed $u_{\\text{exact}}$. On the bottom-left DST modal bars, orange Jacobi has already damped fine zig-zags ($k \\ge 8$), while its broad-arch bars ($k = 1, 2$) remain tall.\n\nA colleague claims that simply giving local Weighted Jacobi extra iterations will let it catch up to 2-Grid Multigrid across every wavenumber. Test that claim directly by advancing both solvers deeper into the run (via the iteration control or the blue **scrub handle** on the residual plot) and comparing how low-$k$ error and `MG Gain` evolve, then answer the concept check.",
+      tryPrompt: "Test whether running more iterations lets local Weighted Jacobi catch up to 2-Grid Multigrid on broad low-$k$ modes, then answer the check.",
       presetPatch: {
         archetype: "elliptic",
         mgIter: 4,
@@ -806,8 +806,8 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       usesClock: false,
       autoPlay: false,
       goal: {
-        prompt: "Run the iterative solvers far enough to expose the multi-scale gap where 2-Grid Multigrid drives all error modes near zero while local Jacobi remains stalled on broad arches.",
-        hint: "Advance Solver Iterations into double digits (10 or higher), or drag the blue vertical scrub handle rightward across the bottom-right residual chart.",
+        prompt: "Advance both iterative solvers far enough to expose the persistent multi-scale convergence gap between local Jacobi and 2-Grid Multigrid.",
+        hint: "How fast does local neighbor averaging shrink a smooth $k = 1$ arch spanning `64` fine cells compared to a coarse-grid V-cycle as iteration count grows?",
         check: (sim, params) => {
           ensureResult(sim, params);
           return sim.mgIter >= 10;
@@ -823,20 +823,20 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
         question:
           "An engineer uses local Weighted Jacobi ($\\omega = 2/3$) on a fine Poisson grid and finds that jagged noise vanishes in `3` sweeps, yet global error barely drops after `20` sweeps. Why does adding a `2h` coarse grid in a 2-Grid V-cycle fix this?",
         options: [
-          "Restricting the residual onto a `2h` coarse grid doubles the effective wavenumber of smooth arches relative to cell width, letting a coarse solve remove global errors directly.",
-          "Weighted Jacobi diverges violently on high wavenumbers unless relaxation weight $\\omega$ exceeds `2`.",
-          "Linear prolongation forces every boundary peg to float freely so global arches disappear on their own.",
-          "The coarse grid converts Poisson's elliptic equation into a hyperbolic wave equation that reflects errors out of the domain."
+          "Restricting the residual onto a `2h` coarse grid halves the cells per arch so smooth modes look twice as oscillatory and get removed directly by the coarse solve.",
+          "Weighted Jacobi diverges on high wavenumbers unless relaxation weight $\\omega$ exceeds `2`.",
+          "The coarse grid removes jagged high-$k$ zig-zags first so fine-grid Jacobi can converge directly on $k = 1$.",
+          "Linear prolongation converts Poisson's elliptic equation into a hyperbolic wave equation that radiates global error out the pegs."
         ],
         correctIndex: 0,
         hint: "Imagine a smooth single arch spanning `64` fine grid cells: how many cells wide does that exact same arch look on a half-resolution coarse grid?",
         explanation:
-          "On a coarse grid of spacing $2h$, broad low-$k$ errors span half as many cells and appear twice as oscillatory. Solving the restricted residual equation on the coarse grid annihilates the global modes that local fine-grid stencils miss."
+          "On a coarse grid of spacing $2h$, broad low-$k$ errors span half as many cells and appear twice as steep relative to cell spacing. Solving the restricted residual equation on the coarse grid annihilates the global modes that local fine-grid stencils miss."
       },
       takeaway:
         "Multigrid pairs a local smoother for fine zig-zags with a coarse-grid solve that annihilates broad global error in $O(N)$ work.",
       whyExplanation:
-        "You just uncovered the core multi-scale secret of fast elliptic solvers. Advancing the iteration count proved that local neighbor averaging (`Weighted Jacobi`) acts as an excellent high-frequency smoother (`k = 8..16`) while crawling on broad arches (`k = 1, 2`) that look locally flat. Restricting the leftover residual onto a `2h` coarse grid turned those smooth arches into steep modes and solved them directly, driving `MG ||r||∞` down exponentially.",
+        "You just refuted the extra-iterations claim and uncovered the multi-scale secret of fast elliptic solvers. Local neighbor averaging (`Weighted Jacobi`) damps high-frequency modes (`k = 8..16`) cleanly yet crawls on broad arches (`k = 1, 2`) whose amplification factor sits near $1 - O(h^2)$. Restricting the smooth residual onto a `2h` coarse grid turns broad arches into steep modes solved directly, driving `MG ||r||∞` down exponentially.",
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize 2-Grid V-Cycle Operators",
@@ -874,8 +874,8 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
           camera: { scale: 1.06, nx: 0.50, ny: 0.44 }
         }
       ],
-      body: "On screen is our 1-meter metal rod cooled to `0 °C` at both ends, evolving under the parabolic heat equation. Every Fourier mode decays exponentially as $e^{-\\nu (k\\pi)^2 t}$: because wavenumber $k$ is **squared** in the exponent, tight jagged ripples ($k = 8 \\dots 16$) vanish dozens of times faster than the broad warm hill ($k = 1$), smoothing dashed gray $u_0$ into clean blue $u(t)$.\n\nRight now, the dimensionless **Diffusion number** $r = \\nu\\,\\Delta t / \\Delta x^2$ sits safely below the `0.50` ceiling where explicit FTCS solvers blow up. Increase thermal diffusivity so the simulation crosses far beyond that explicit stability barrier into the high-$r$ regime, verifying that implicit **Crank-Nicolson** stays completely smooth while draining thermal $L^2$ energy. Next, Step 4 contrasts this unconditional implicit calm against a sharp explicit speed limit for waves.",
-      tryPrompt: "Increase thermal diffusivity well beyond the explicit FTCS stability barrier to verify that implicit Crank-Nicolson damps high-k ripples smoothly without blowing up.",
+      body: "On screen is our 1-meter metal rod cooled to `0 °C` at both ends under $\\partial u / \\partial t = \\nu\\,\\partial^2 u / \\partial x^2$, where each sine mode decays as $e^{-\\nu (k\\pi)^2 t}$ so tight ripples ($k = 8 \\dots 16$) melt far faster than the broad hill ($k = 1$). At the starting diffusivity, the dimensionless **Diffusion number** $r = \\nu\\,\\Delta t / \\Delta x^2$ sits safely below the `0.50` stability ceiling of explicit FTCS schemes.\n\nA student worries that any finite-difference heat solver must erupt into numerical sawtooth blowup once $r$ climbs well past `0.50`. Test that claim on our implicit **Crank-Nicolson** solver by driving the rod firmly into the high-$r$ regime past the explicit barrier and checking whether the blue temperature profile stays smooth as thermal $L^2$ energy drains.",
+      tryPrompt: "Test whether implicit Crank-Nicolson breaks down in the high-diffusivity regime well past the `0.50` explicit FTCS stability barrier.",
       presetPatch: {
         archetype: "parabolic",
         mgIter: 8,
@@ -894,8 +894,8 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       usesClock: true,
       autoPlay: true,
       goal: {
-        prompt: "Push the thermal Diffusion number well beyond the explicit FTCS stability barrier while confirming smooth implicit Crank-Nicolson damping.",
-        hint: "Raise the Diffusivity ν slider upward until HUD Diffusion r exceeds 0.75 (well past the 0.50 explicit ceiling) and inspect the smooth blue temperature profile.",
+        prompt: "Drive the thermal Diffusion number $r$ firmly beyond the `0.50` explicit FTCS barrier and verify whether implicit Crank-Nicolson stays smooth.",
+        hint: "In $r = \\nu\\,\\Delta t / \\Delta x^2$, which physical property of the rod controls $r$ for fixed grid spacing $\\Delta x$ and step $\\Delta t$, and what does $|G_{\\mathrm{CN}}|$ stay bounded by past $r = 0.50$?",
         check: (sim, params) => ensureResult(sim, params).diffusionNumber > 0.75,
         progressText: (sim, params) => {
           const res = ensureResult(sim, params);
@@ -907,7 +907,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       takeaway:
         "Parabolic diffusion damps fine ripples quadratically faster ($k^2$) than broad hills, and implicit Crank-Nicolson stays stable past $r = 0.5$.",
       whyExplanation:
-        "You just verified both spectral smoothing and **unconditional implicit stability** on the 1D heat equation $u_t = \\nu u_{xx}$. Pushing $r = \\nu\\,\\Delta t / \\Delta x^2$ well past the `0.50` explicit FTCS threshold would have triggered violent sawtooth blowup in an explicit scheme, yet Crank-Nicolson's centered tridiagonal solve kept every mode bounded while quadratic $k^2$ decay melted sharp spikes first.",
+        "You just refuted the universal-blowup worry and verified **unconditional implicit stability** on $u_t = \\nu u_{xx}$. Pushing $r = \\nu\\,\\Delta t / \\Delta x^2$ well past `0.50` would have triggered explosive sawtooth oscillations in explicit FTCS ($|G_{\\mathrm{FTCS}}| > 1$), yet Crank-Nicolson's centered tridiagonal solve keeps $|G_{\\mathrm{CN}}| = |(1 - 2r\\sin^2\\theta)/(1 + 2r\\sin^2\\theta)| \\le 1$ for every $r > 0$ while quadratic $k^2$ decay melts sharp spikes first.",
       camera: { scale: 1.06, nx: 0.50, ny: 0.44 },
       formalization: {
         label: "Formalize Modal Heat Decay",
@@ -945,8 +945,8 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "On screen right now, a purple plucked wave travels smoothly back and forth at finite speed $c$, keeping its total **Wave Energy** flat because the **CFL ratio** $c\\,\\Delta t / \\Delta x$ sits below `1.0`. Remember that this means the 3-point explicit Verlet stencil encloses the physical **cone of dependence**: every ripple influencing cell $i$ at the next step starts within one cell of $i$.\n\nNow intentionally break that geometric causality rule. Accelerate the wave until physical signals travel farther than one grid cell per time step ($\\mathrm{CFL} > 1$), watching red high-wavenumber checkerboard **numerical instability** erupt across the string and bottom charts. Mastering all three families (elliptic global balance, parabolic smoothing, and hyperbolic CFL cones) equips you to design and diagnose every solver and neural operator in the rest of this curriculum.",
-      tryPrompt: "Accelerate the wave until physical signals outrun the 3-point spatial stencil in one time step and trigger high-frequency CFL instability.",
+      body: "On screen right now, a purple plucked wave travels cleanly back and forth at finite speed $c$, keeping its total **Wave Energy** $E(t)$ flat because the **CFL ratio** $c\\,\\Delta t / \\Delta x$ sits below `1.0` so the explicit 3-point Verlet stencil encloses the physical **cone of dependence**.\n\nAfter watching Crank-Nicolson stay smooth at large $r$ in Step 3, a colleague guesses that this explicit 3-point wave solver will merely blur slightly if a physical wave outruns one grid cell per tick. Falsify that guess directly by pushing the wave past the geometric causality limit and inspecting both the string profile and total Wave Energy.",
+      tryPrompt: "Falsify the mild-blurring guess by driving the explicit 3-point wave solver past its geometric causality limit and observing what happens to the wave and energy.",
       presetPatch: {
         archetype: "hyperbolic",
         mgIter: 8,
@@ -965,8 +965,8 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       usesClock: true,
       autoPlay: true,
       goal: {
-        prompt: "Breach the Courant-Friedrichs-Lewy causality limit so the physical wave outruns the 3-point Verlet stencil in a single step and triggers numerical blowup.",
-        hint: "Increase the Wave Speed c slider until HUD CFL (cΔt/Δx) climbs past 1.00 and the smooth purple curve explodes into a red high-k instability.",
+        prompt: "Breach the explicit causality limit ($\\mathrm{CFL} > 1$) so the physical wave outruns the 3-point Verlet stencil and exposes numerical instability.",
+        hint: "With grid spacing $\\Delta x$ and step $\\Delta t$ fixed, what happens to the physical travel distance $c\\,\\Delta t$ compared to one stencil cell $\\Delta x$ as wave speed $c$ grows?",
         check: (sim, params) => ensureResult(sim, params).cflNumber > 1.0,
         progressText: (sim, params) => {
           const res = ensureResult(sim, params);
@@ -978,7 +978,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
       takeaway:
         "Explicit hyperbolic solvers must keep $\\mathrm{CFL} = c\\,\\Delta t / \\Delta x \\le 1$ so the discrete stencil encloses the physical cone of dependence.",
       whyExplanation:
-        "You just triggered a textbook **Courant-Friedrichs-Lewy (CFL) numerical instability** on the 1D wave equation $u_{tt} = c^2 u_{xx}$. Once $c\\,\\Delta t > \\Delta x$, real physical signals jump farther than one grid interval per tick, leaving the 3-point Verlet update blind to its own causal inputs. That purely discretization-driven violation causes high-wavenumber sawtooth errors and numerical Hamiltonian energy $E(t)$ to explode.",
+        "You just refuted the mild-blurring guess by triggering a **Courant-Friedrichs-Lewy (CFL) numerical instability** on $u_{tt} = c^2 u_{xx}$. Once $c\\,\\Delta t > \\Delta x$, real physical signals jump farther than one grid cell per tick, leaving the 3-point Verlet stencil blind to its own causal inputs. Unlike implicit heat damping, that explicit causality violation amplifies high-wavenumber sawtooth errors exponentially and explodes numerical Wave Energy $E(t)$.",
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       formalization: {
         label: "Formalize the CFL Stability Condition",
@@ -992,19 +992,19 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
   masteryQuiz: [
     {
       id: "quiz-04-greens-meaning",
-      title: "Interpreting Green's Function",
+      title: "Linear Superposition with Green's Function",
       question:
-        "On a taut 1-meter string pinned at $x = 0$ and $x = 1$, what physical quantity does **Green's function** $G(x, x_0)$ represent, and why is it so useful?",
+        "You already computed the 1D Poisson Green's tents $G(x, 0.25)$ and $G(x, 0.75)$ on a pinned string. A colleague claims you must re-solve the entire PDE from scratch if you apply a push of `+3` at $x = 0.25$ and `-2` at $x = 0.75$ simultaneously. What is the flaw in their claim?",
       options: [
-        "The decaying temperature spike left behind one second after heating the point $x_0$.",
-        "The exact steady displacement of the whole string under one unit point push at $x_0$, which lets us build any distributed load's solution by linear superposition.",
-        "The finite speed at which a pluck at $x_0$ races toward the nearest boundary peg.",
-        "The leftover numerical residual after `10` iterations of Weighted Jacobi smoothing."
+        "Green's functions only describe decaying heat spikes, so steady loads need a Crank-Nicolson time loop.",
+        "Because Poisson's equation $-u'' = f$ is linear, the exact steady response is simply the weighted sum $3\\,G(x, 0.25) - 2\\,G(x, 0.75)$.",
+        "Simultaneous opposite pushes cancel out at both boundary pegs, forcing $u(x) = 0$ everywhere.",
+        "Each extra point push multiplies the discrete Laplacian condition number by a factor of `2`."
       ],
       correctIndex: 1,
-      hint: "Look at the single shaded orange force spike underneath the tent peak at $x_0$ and remember why linearity lets us stack solutions.",
+      hint: "If $-G''(x, x_0) = \\delta(x - x_0)$ and the operator $-d^2/dx^2$ is linear, what does $-d^2/dx^2$ give when applied to $3\\,G(x, 0.25) - 2\\,G(x, 0.75)$?",
       explanation:
-        "Green's function $G(x, x_0)$ is the exact steady-state impulse response of a linear elliptic PDE to a single Dirac push $\\delta(x - x_0)$. Because Poisson's equation is linear, any distributed load $f(x)$ produces the exact displacement $u(x) = \\int G(x, x_0) f(x_0)\\,dx_0$.",
+        "Green's function $G(x, x_0)$ is the unit-impulse response of a linear elliptic operator. By linearity, any combination of point pushes or distributed load $f(x)$ produces the exact steady solution by superposition: $u(x) = \\int G(x, x_0) f(x_0)\\,dx_0$.",
       presetPatch: {
         archetype: "elliptic",
         mgIter: 8,
@@ -1021,19 +1021,19 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     },
     {
       id: "quiz-04-elliptic-global",
-      title: "Why Elliptic PDEs Couple Globally",
+      title: "Linking Global Coupling to Local Smoother Stall",
       question:
-        "When you drag the single push $x_0$ horizontally on the steady Poisson string, why does the slope change simultaneously at both ends ($x = 0$ and $x = 1$) with zero delay?",
+        "Shifting a single point push $x_0$ on the steady Poisson string immediately changes the slope all the way at both pinned ends ($x = 0$ and $x = 1$). Why does this exact elliptic property cause purely local neighbor-averaging solvers like Weighted Jacobi to stall on fine meshes?",
       options: [
-        "Because thermal diffusivity $\\nu$ exceeded the `0.50` explicit FTCS limit.",
-        "Because acoustic waves bounce back and forth between the pegs faster than the display refresh rate.",
-        "Because an elliptic PDE describes timeless force balance everywhere at once, giving it infinite effective signal speed.",
-        "Because implicit Crank-Nicolson averages past and future time steps together."
+        "Because Weighted Jacobi violates the parabolic $r \\le 0.5$ limit whenever $N > 32$.",
+        "Because acoustic waves reflect off the boundary pegs faster than the iteration counter advances.",
+        "Because elliptic balance couples every cell globally (infinite signal speed), while a local 3-point stencil communicates across only `1` cell per sweep, taking $O(N^2)$ sweeps to settle broad $k = 1$ arches.",
+        "Because implicit Crank-Nicolson averages past and future iterations together."
       ],
       correctIndex: 2,
-      hint: "Inspect $-u''(x) = f(x)$ and ask whether a time variable $t$ or a finite wave speed $c$ appears anywhere in the equation.",
+      hint: "If steady elliptic equilibrium needs information to cross all $N$ grid intervals, how far can a single local neighbor-averaging sweep carry a boundary correction?",
       explanation:
-        "Elliptic PDEs like Poisson's equation contain no time derivative: they enforce global equilibrium across the entire domain simultaneously. Moving a localized source therefore shifts the entire non-local Green's kernel all the way to every boundary at once.",
+        "Elliptic PDEs contain no finite propagation speed: every cell balances against the entire domain simultaneously. A local smoother shifts information by only one grid cell per sweep, damping high-$k$ zig-zags quickly while leaving $k = 1$ global modes to crawl at $O(N^2)$ unless paired with a coarse multigrid level.",
       presetPatch: {
         archetype: "elliptic",
         mgIter: 12,
@@ -1050,7 +1050,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     },
     {
       id: "quiz-04-heat-damping",
-      title: "Modal Decay in Heat Diffusion",
+      title: "Modal Decay Scaling in Heat Diffusion",
       question:
         "A heated metal rod starts with both a broad temperature arch ($k = 1$) and a sharp ripple ($k = 8$) evolving under $\\partial u / \\partial t = \\nu\\,\\partial^2 u / \\partial x^2$. How much faster does the $k = 8$ ripple decay?",
       options: [
@@ -1060,7 +1060,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
         "`64` times faster, because the modal decay rate scales quadratically as $k^2$."
       ],
       correctIndex: 3,
-      hint: "Look at how wavenumber $k$ enters the exponential decay factor $e^{-\\nu (k\\pi)^2 t}$ when you plug in $k = 8$ versus $k = 1$.",
+      hint: "In the exponential decay rate $\\nu (k\\pi)^2$ inside $e^{-\\nu (k\\pi)^2 t}$, what ratio do you get when substituting $k = 8$ versus $k = 1$?",
       explanation:
         "Because spatial curvature is a second derivative ($\\partial^2 / \\partial x^2$), each sine mode decays as $e^{-\\nu (k\\pi)^2 t}$. Mode $k = 8$ therefore decays $8^2 = 64$ times faster than mode $k = 1$, melting fine spikes almost instantaneously.",
       presetPatch: {
@@ -1079,19 +1079,19 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     },
     {
       id: "quiz-04-cfl-meaning",
-      title: "Physical Meaning of CFL > 1",
+      title: "Mesh Refinement and the CFL Causality Limit",
       question:
-        "An explicit 3-point Verlet wave simulator suddenly erupts into violent red sawtooth spikes when wave speed $c$ pushes $\\mathrm{CFL} = c\\,\\Delta t / \\Delta x$ above `1.0`. What caused this blowup?",
+        "An explicit 3-point Verlet wave solver is barely stable at $\\mathrm{CFL} = 0.95$. An engineer halves the grid spacing ($\\Delta x \\to \\Delta x / 2$) to capture sharper acoustic pulses while leaving wave speed $c$ and time step $\\Delta t$ unchanged. What happens and why?",
       options: [
-        "The physical wave travels farther than one grid cell in a single step, outrunning the 3-point stencil's numerical domain of dependence.",
-        "Real guitar strings physically shatter whenever wave speed exceeds `1.3` meters per second.",
-        "Thermal diffusivity $\\nu$ flipped sign and started pumping heat backward into the string.",
-        "The 2-grid coarse restriction operator accidentally doubled the boundary peg heights."
+        "The CFL ratio doubles to `1.90 > 1`, so the physical wave outruns the 3-point stencil in one tick and triggers violent numerical checkerboard blowup unless $\\Delta t$ is also halved.",
+        "The simulation becomes twice as stable because smaller grid cells always shrink discretization error.",
+        "Wave Energy $E(t)$ decays smoothly to zero as the finer mesh turns the wave equation parabolic.",
+        "Only the boundary pegs become unstable while interior waves continue propagating cleanly at speed $c$."
       ],
       correctIndex: 0,
-      hint: "Compare the physical distance the wave moves in one tick ($c\\,\\Delta t$) against the distance to the farthest neighbor read by the stencil ($\\Delta x$).",
+      hint: "What happens to $\\mathrm{CFL} = c\\,\\Delta t / \\Delta x$ when the denominator $\\Delta x$ is cut in half while $c$ and $\\Delta t$ remain fixed?",
       explanation:
-        "The CFL condition requires $c\\,\\Delta t \\le \\Delta x$ so every physical signal arriving at node $i$ starts inside the immediate neighbor stencil $(i-1, i, i+1)$. Violating that geometric causality rule is a purely numerical instability that amplifies checkerboard modes exponentially.",
+        "Halving $\\Delta x$ without halving $\\Delta t$ doubles $\\mathrm{CFL} = c\\,\\Delta t / \\Delta x$ from `0.95` to `1.90`. Now physical signals travel `1.9` grid cells per tick, escaping the 3-point Verlet stencil's domain of dependence and driving exponential high-$k$ numerical blowup.",
       presetPatch: {
         archetype: "hyperbolic",
         mgIter: 8,
@@ -1108,7 +1108,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
     },
     {
       id: "quiz-04-pde-matching",
-      title: "Choosing the Right PDE & Solver",
+      title: "Matching Engineering Physics to PDE Solvers",
       question:
         "Which row correctly matches a real engineering problem, its governing PDE family, and the numerical solver property that controls it?",
       options: [
@@ -1118,7 +1118,7 @@ export const lab04PdeArchetypes: LabDefinition<Lab04Sim> = {
         "Heat cooling inside a steel turbine blade -> Hyperbolic PDE -> total thermal energy stays strictly constant forever."
       ],
       correctIndex: 2,
-      hint: "Match steady timeless balance to elliptic, dissipative temperature spreading to parabolic, and finite-speed traveling pulses to hyperbolic.",
+      hint: "Which physical system obeys timeless global balance (elliptic), which dissipates sharp ripples irreversibly (parabolic), and which carries energy at finite speed $c$ (hyperbolic)?",
       explanation:
         "Fixed-wall electrostatics (and incompressible Pressure-Poisson) are elliptic equilibrium problems where multigrid eliminates both fine and global error scales in $O(N)$ work. Heat conduction is parabolic (energy-damping), and acoustics are hyperbolic (finite speed $c$ with a CFL bound).",
       presetPatch: {

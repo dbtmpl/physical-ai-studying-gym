@@ -300,31 +300,31 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
       id: "intro-1",
       kicker: "Discrete Matching",
       title: "Differentiable Matching Across Point Clouds",
-      body: "Imagine five blue delivery drones (`A0` through `A4`) hovering above a warehouse yard with five landing pads (`B1` through `B4` in purple, plus a draggable orange pad `B0`). Every drone must claim a distinct pad so no two collide, and flying drone $i$ to pad $j$ incurs a travel penalty called the **squared distance cost**, written $C_{ij} = \\|A_i - B_j\\|_2^2$. A strict one-to-one assignment is encoded by a **permutation matrix**, a grid of `0`s and `1`s with exactly one `1` in every row and every column. Because permutation entries jump abruptly between `0` and `1`, their derivative is zero almost everywhere and blocks neural training.\n\nLook at the two panels on screen right now. On the left (top on mobile), dashed green lines trace the exact shortest one-to-one pairing, while translucent blue lines show a smooth transport plan. On the right (bottom on mobile), the top grid displays the $5 \\times 5$ coupling matrix $P$ with row-sum gauges on its right edge and column-sum gauges along its bottom edge. Below the grid sits the `Log10 Marginal Error` chart after just one balancing step. Next, we turn discrete permutations into a continuous geometric shape that welcomes gradients.",
-      callout: "Hard permutation matrices sit at sharp discrete corners whose zero derivative prevents end-to-end gradient training.",
+      body: "Imagine five blue delivery drones (`A0` through `A4`) hovering above a warehouse yard with five landing pads (`B1` through `B4` in purple, plus draggable orange pad `B0`). Flying drone $i$ to pad $j$ incurs the **squared distance cost** $C_{ij} = \\|A_i - B_j\\|_2^2$, and exact collision-free pairing solves the linear assignment problem $\\min_{\\Pi \\in \\mathcal{P}_5} \\sum_{i,j} \\Pi_{ij} C_{ij}$ over binary **permutation matrices** $\\Pi$ having exactly one `1` in every row and every column. Because permutation entries jump abruptly between `0` and `1`, $\\partial \\Pi^* / \\partial C = 0$ almost everywhere and blocks end-to-end neural training.\n\nLook at both panels on screen right now. On the left, dashed green lines trace the exact shortest one-to-one pairing while translucent blue lines show a smooth transport plan. On the right, the top grid plots the $5 \\times 5$ coupling matrix $P$ beside row-sum gauges (right edge) and column-sum gauges (bottom edge), above the `Log10 Marginal Error` curve after one balancing step. Next, we embed discrete permutations inside a continuous convex shape that admits smooth gradients.",
+      callout: "Hard permutation matrices sit at discrete corners whose zero derivative prevents end-to-end gradient training.",
       presetPatch: { tau: 0.35, iterations: 1, b0x: 0.22, b0y: 0.12 }
     },
     {
       id: "intro-2",
       kicker: "Convex Hull",
       title: "The Birkhoff Polytope",
-      body: "Slide 1 showed why rigid `0`-or-`1` assignments starve neural networks of slope information. To make matching smooth without breaking the conservation rules of our five drones, we relax each binary entry into a continuous fraction $P_{ij} \\ge 0$. Every row must still sum to `1.00` (each drone sends `100%` of its mass somewhere) and every column must still sum to `1.00` (each pad receives exactly one drone's worth of mass). A grid obeying both sum rules is called a **doubly stochastic matrix**.\n\nWhy is this relaxation so mathematically remarkable? The collection of all $N \\times N$ doubly stochastic matrices forms a bounded, convex geometric solid called the **Birkhoff polytope**, written $\\mathcal{B}_N$. According to the **Birkhoff-von Neumann theorem**, its sharp outer corners are precisely the discrete permutation matrices, and every interior point is a weighted average of valid one-to-one matchings. Notice on screen that after `10` steps every row and column gauge turns green at `1.00`, confirming that $P$ now sits squarely inside $\\mathcal{B}_5$. Next, we see how to steer $P$ smoothly toward the cheapest corner.",
-      callout: "Every doubly stochastic matrix inside the Birkhoff polytope is a smooth blend of valid one-to-one permutations.",
+      body: "Slide 1 showed why binary `0`-or-`1` permutations starve neural encoders of gradient slope. To relax matching continuously while conserving every drone and every pad, we replace binary entries with non-negative fractions $P_{ij} \\ge 0$ obeying simultaneous row and column conservation: $P\\mathbf{1} = \\mathbf{1}$ (every drone sends `100%` of its mass) and $P^\\top \\mathbf{1} = \\mathbf{1}$ (every pad receives exactly one drone's mass). Any non-negative matrix satisfying both sum rules is called **doubly stochastic**.\n\nThe set of all $N \\times N$ doubly stochastic matrices forms a bounded convex solid called the **Birkhoff polytope**, written $\\mathcal{B}_N = \\{P \\in \\mathbb{R}_+^{N \\times N} : P\\mathbf{1} = \\mathbf{1},\\, P^\\top \\mathbf{1} = \\mathbf{1}\\}$. By the **Birkhoff-von Neumann theorem**, its sharp outer corners are precisely the $N!$ discrete permutation matrices, and every interior point is a convex blend of valid one-to-one assignments. After `10` steps on screen now, every row and column gauge turns green at `1.00`, confirming $P \\in \\mathcal{B}_5$. Next, we steer $P$ smoothly toward the minimum-cost corner.",
+      callout: "Every doubly stochastic matrix inside $\\mathcal{B}_N$ is a convex blend of valid one-to-one permutations.",
       presetPatch: { tau: 0.35, iterations: 10, b0x: 0.22, b0y: 0.12 }
     },
     {
       id: "intro-3",
       kicker: "Entropic OT",
       title: "Regularizing Optimal Transport with Temperature",
-      body: "Slide 2 built a smooth convex arena $\\mathcal{B}_N$ around discrete permutations. Yet minimizing the pure linear travel cost $\\langle P, C \\rangle = \\sum_{i,j} P_{ij} C_{ij}$ over a polytope still slides straight into sharp corners, creating abrupt jumps whenever two matchings tie. **Entropic Optimal Transport** fixes those sharp corners by subtracting an entropy reward $\\tau H[P]$ (built from Shannon entropy in [Lab M.1](#lab=bayes-decision-kl-divergence)), scaled by a positive **temperature** dial $\\tau > 0$.\n\nWhat does subtracting $\\tau H[P]$ mean intuitively? Entropy measures how spread out a matrix is, so a warm temperature $\\tau = 0.45$ (shown right now) encourages each drone to split fractional probability across several nearby pads instead of committing blindly to one. That deliberate spreading makes the objective strictly convex and infinitely differentiable, yet it is a solver regularization artifact rather than extra physical distance. The extra travel penalty above the exact green assignment is measured by **Cost Gap**, which shrinks back toward zero as $\\tau$ cools. Next, we learn the fast iterative algorithm that computes this smooth matrix on GPUs.",
-      callout: "Entropic temperature $\\tau$ trades smooth, strictly convex gradients against closeness to the exact discrete matching cost.",
+      body: "Slide 2 built a smooth convex arena $\\mathcal{B}_N$ around discrete permutations. Yet minimizing pure linear cost $\\langle P, C \\rangle = \\sum_{i,j} P_{ij} C_{ij}$ over a polytope still slides straight into sharp corners, producing discontinuous jumps whenever two matchings tie. **Entropic Optimal Transport** smooths those corners by solving $\\min_{P \\in \\mathcal{B}_N} \\langle P, C \\rangle - \\tau H(P)$, subtracting Shannon entropy $H(P) = -\\sum_{i,j} P_{ij} \\ln P_{ij}$ ([Lab M.1](#lab=bayes-decision-kl-divergence)) weighted by **temperature** $\\tau > 0$.\n\nBecause $-H(P)$ is strictly convex, subtracting $\\tau H(P)$ makes the optimal plan unique and infinitely differentiable with respect to costs $C$. At warm $\\tau = 0.45$ (shown now), the entropy reward encourages each drone to split fractional weight across nearby pads. That extra travel cost above the exact dashed green matching is **Cost Gap**, a solver regularization artifact rather than real physical detour that shrinks back toward zero as $\\tau$ cools. Next, we learn the fast GPU algorithm that computes this matrix.",
+      callout: "Entropic temperature $\\tau$ trades strictly convex smooth gradients against closeness to the exact discrete assignment cost.",
       presetPatch: { tau: 0.45, iterations: 20, b0x: 0.22, b0y: 0.12 }
     },
     {
       id: "intro-4",
       kicker: "Alternating Scaling",
       title: "Sinkhorn-Knopp Matrix Balancing",
-      body: "Slide 3 defined the smooth entropic optimal transport problem, yet solving constrained convex programs with classical linear programming is slow and awkward to backpropagate through. The **Sinkhorn-Knopp algorithm** replaces combinatorial search with a remarkably simple loop. First, it builds a strictly positive **Gibbs kernel** $K_{ij} = \\exp(-C_{ij} / \\tau)$, which assigns large weight to close drone-pad pairs and tiny weight to distant pairs.\n\nNext, it alternates two elementary scaling sweeps: normalize every row so its entries sum to `1`, then normalize every column so its entries sum to `1`. Fixing column sums nudges row sums slightly off target, yet repeating both sweeps contracts the remaining imbalance geometrically on every pass, driving the purple `Log10 Marginal Error` curve straight downward on the right panel. Because raw exponentials underflow to zero when $\\tau$ is small, real implementations update dual log-scales $u$ and $v$ using log-sum-exp shifts. Next, we connect this differentiable matching engine to larger physical worlds.",
+      body: "Slide 3 formulated smooth entropic optimal transport, yet solving constrained convex programs with linear programming is slow and awkward to differentiate. Setting the Lagrangian gradient of $\\langle P, C \\rangle - \\tau H(P)$ to zero reveals that the unique solution must factor as $P_{ij}^* = \\exp(u_i) K_{ij} \\exp(v_j)$ over the positive **Gibbs kernel** $K_{ij} = \\exp(-C_{ij} / \\tau)$, which gives high weight to close pairs and tiny weight to distant ones.\n\nThe **Sinkhorn-Knopp algorithm** finds those scaling factors by alternating two elementary sweeps: normalize every row to sum to `1`, then normalize every column to sum to `1`. Fixing columns nudges rows slightly off target, yet repeating both projections contracts marginal imbalance geometrically on every pass, driving purple `Log10 Marginal Error` straight downward on the right. To avoid `float32` exponential underflow at cold $\\tau$, production code updates dual log-scales via $u_i^{(t+1)} = -\\ln \\sum_j \\exp(-C_{ij}/\\tau + v_j^{(t)})$. Next, we connect Sinkhorn matching to broader Physical AI.",
       callout: "Log-domain Sinkhorn scaling replaces combinatorial Hungarian search with fast, differentiable GPU matrix operations.",
       presetPatch: { tau: 0.15, iterations: 25, b0x: 0.22, b0y: 0.12 }
     },
@@ -332,7 +332,7 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
       id: "intro-5",
       kicker: "Connections",
       title: "From Discrete Choices to Graph Optimal Transport",
-      body: "Slides 1 through 4 turned five-drone matching into a smooth, GPU-friendly layer. Why does this machinery appear across so many corners of modern Physical AI? It directly generalizes the single-winner simplex relaxation of [Lab D.5](#lab=gumbel-softmax-subset-graph-sampling) from choosing one item to matching entire sets of objects, 3D keypoints, or bounding boxes one to one. Notice how relocating orange pad `B0` across the yard on screen right now triggers a clean reassignment while keeping smooth derivatives right across the switch.\n\nEven better, evaluating the converged transport cost $\\langle P^*, C \\rangle$ gives an entropic approximation to the squared **Wasserstein-2 distance**, a geometric metric that measures how much work it takes to morph one particle cloud into another. That same optimal transport distance powers distributional evaluation on turbulent fluid graphs in [Lab 1.12](#lab=diffusion-graph-nets-bifurcation-w2) and latent graph discovery in [Lab D.7](#lab=discrete-graph-sampling-nri-interaction-discovery). Next, you will take control of iteration count, temperature, and target geometry yourself.",
+      body: "Slides 1 through 4 turned five-drone matching into a smooth, GPU-friendly layer. It directly generalizes the single-winner simplex relaxation of [Lab D.5](#lab=gumbel-softmax-subset-graph-sampling) from choosing one item to pairing entire sets of 3D keypoints, detections, or particles one to one. Notice how relocating orange pad `B0` across the yard on screen right now triggers a clean reassignment while preserving smooth derivatives straight across the switch.\n\nFurthermore, the scaled converged transport cost $\\frac{1}{N}\\langle P^*, C \\rangle$ approximates the squared **Wasserstein-2 distance** $W_2^2$, a geometric metric measuring the minimum squared work required to morph one empirical point cloud into another. That same optimal transport machinery powers distributional metrics on turbulent fluid graphs in [Lab 1.12](#lab=diffusion-graph-nets-bifurcation-w2) and latent graph discovery in [Lab D.7](#lab=discrete-graph-sampling-nri-interaction-discovery). Next, you will put convergence, temperature, target motion, and cold-kernel stiffness to the test.",
       callout: "Differentiable Sinkhorn matching links combinatorial assignment directly to Wasserstein transport across point clouds and graphs.",
       presetPatch: { tau: 0.08, iterations: 30, b0x: 0.72, b0y: 0.36 }
     }
@@ -341,17 +341,17 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
   steps: [
     {
       id: "step-1",
-      title: "Sinkhorn Iteration Convergence",
-      body: "Start by observing why one single balancing round is not enough. Right now, Sinkhorn has completed only `1` pass: because the column sweep ran last, the bottom column-sum gauges are already green at `1.00`, yet that column division knocked the row sums out of alignment (visible as orange row gauges on the right edge of Matrix $P$). Below the matrix, the `Log10 Marginal Error` chart holds only a single starting purple dot.\n\nEach additional alternating pass pulls both marginals closer together under geometric contraction. Increase the Sinkhorn iteration budget until the error curve plunges cleanly downward, every row and column gauge turns green at `1.00`, and the coupling matrix rests firmly on the doubly stochastic Birkhoff polytope.",
-      tryPrompt: "Run enough alternating row and column balancing steps to drive the matrix onto the doubly stochastic Birkhoff polytope with green marginal gauges.",
+      title: "Test Single-Pass vs Iterated Matrix Balancing",
+      body: "Slide 4 introduced Sinkhorn-Knopp as alternating row and column normalization. Right now, the solver has completed only `1` pass at $\\tau = 0.35$: because the column sweep ran last, all five bottom column gauges sit green at `1.00`, yet that column division knocked row sums off target (orange row gauges along the right edge of Matrix $P$) and `Log10 Marginal Error` holds a single high purple dot.\n\nA classmate sees that all column sums are already exact at `1.00` and conjectures that tuning temperature $\\tau$ alone after one pass will align the orange row gauges without needing extra balancing rounds. Test their conjecture, then find a regime that drives Matrix $P$ firmly onto the doubly stochastic Birkhoff polytope with every row and column gauge green (`Max Marginal Error < 0.05`).",
+      tryPrompt: "Test whether tuning temperature alone fixes row sums after one pass, then drive Matrix $P$ onto the Birkhoff polytope so every row and column gauge locks green.",
       presetPatch: { tau: 0.35, iterations: 1, b0x: 0.22, b0y: 0.12 },
       visibleControls: ["iterations", "tau"],
       visibleLayers: ["coupling", "matrix"],
-      whyExplanation: "You just watched Hilbert projective contraction balance a Gibbs kernel onto the Birkhoff polytope. Although each column normalization perturbs row sums slightly, alternating both projections shrinks the maximum marginal error exponentially per round, turning all orange row gauges green and collapsing `Log10 Marginal Error` steeply downward.",
-      takeaway: "Repeating alternating row and column scaling contracts marginal imbalance exponentially onto the doubly stochastic Birkhoff polytope.",
+      whyExplanation: "Your test refutes the single-pass conjecture. Changing $\\tau$ modifies the initial Gibbs kernel $K_{ij} = \\exp(-C_{ij}/\\tau)$ without removing the fact that dividing columns by five unequal sums disrupts previously normalized rows. Repeating alternating row and column projections contracts marginal imbalance exponentially under Hilbert's projective metric until every gauge locks green at `1.00` (with the systems tradeoff that more unrolled steps require extra GPU passes and backprop memory).",
+      takeaway: "Single-pass column normalization always disturbs row sums; iterating alternating projections contracts marginal imbalance exponentially onto the Birkhoff polytope.",
       goal: {
-        prompt: "Balance the Gibbs kernel onto the Birkhoff polytope with sufficient Sinkhorn iterations so every marginal gauge locks green.",
-        hint: "Raise the Sinkhorn Steps slider steadily and watch both the orange row gauges turn green and the purple Log10 error curve plunge downward.",
+        prompt: "Balance Matrix $P$ onto the doubly stochastic Birkhoff polytope (`Max Marginal Error < 0.05`) with all marginal gauges green.",
+        hint: "If one column sweep rescales entries along each row by five different column factors, why can changing $\\tau$ never fix row sums in one pass, and what repeated process contracts both errors together?",
         check: (sim: LabD6Sim) => {
           const res = computeSinkhornKnopp({
             tau: sim.tau,
@@ -377,40 +377,40 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
         citations: ["mena2018sinkhorn", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "After the very first Sinkhorn round (one row normalization followed by one column normalization), why are the column sums exact at `1.00` while the row sums still deviate?",
+        question: "After row normalization, Row 0 of a $2 \\times 2$ matrix is `[0.80, 0.20]` (summing to `1.00`). The next column sweep divides Column 0 by `2.0` and Column 1 by `0.5`. What becomes of Row 0's sum, and why do repeated alternating sweeps still converge?",
         options: [
-          "Row normalization uses a different cost matrix than column normalization.",
-          "Dividing each column by its sum rescales entries unevenly across rows, perturbing the row sums until repeated rounds converge.",
-          "The Gibbs kernel starts with negative entries that violate probability rules.",
-          "Log-domain updates skip row normalization during the first iteration."
+          "Row 0 still sums to `1.00`, because column sweeps always preserve row sums.",
+          "Row 0 drops to `0.40 + 0.40 = 0.80`, illustrating why one pass perturbs rows, while alternating both sweeps contracts under Hilbert's projective metric toward the unique fixed point.",
+          "Row 0 diverges to `2.00`, proving alternating normalization is unstable unless $\\tau = 0$.",
+          "Row 0 becomes negative because dividing by `0.5` flips entry signs."
         ],
         correctIndex: 1,
-        hint: "Trace what happens to a row whose entries were scaled by five different column factors in the second half of the step.",
-        explanation: "Each projection enforces one marginal constraint exactly while slightly disturbing the other. Because both projections contract under Hilbert's projective metric, iterating them drives both errors simultaneously to zero."
+        hint: "What does `0.80 / 2.0 + 0.20 / 0.5` equal after the column sweep, and why do repeated alternating positive projections still contract in Hilbert's projective metric?",
+        explanation: "Dividing the two entries by unequal column sums gives `0.40 + 0.40 = 0.80 != 1.00`. Each sweep satisfies one marginal exactly while mildly disturbing the other, and Birkhoff's contraction theorem guarantees repeated passes drive both errors exponentially to zero."
       }
     },
     {
       id: "step-2",
-      title: "Entropic Temperature and Cost Gap",
-      body: "Step 1 achieved clean doubly stochastic balance, yet balance alone does not guarantee an accurate discrete matching. Look at the live state right now: even with `20` converged iterations, a warm temperature causes the entropy reward $\\tau H[P]$ to dominate. Every drone spreads probability across multiple competing pads, creating a web of faded blue lines on the left and inflating `Cost Gap` (entropic transport cost minus exact green matching cost) above `1.2`.\n\nRemember that this blurry cost gap is a regularization artifact of warm $\\tau$, not physical drone motion. Quiet the entropy reward by adjusting Temperature until the blurry off-diagonal cells drain out, the blue coupling edges snap tightly onto the dashed green optimal permutation, and `Cost Gap` drops close to zero.",
-      tryPrompt: "Quiet the entropy regularization until the blurred blue couplings collapse onto the dashed green optimal matching with a small cost gap.",
+      title: "Closing the Entropic Cost Gap",
+      body: "Step 1 balanced Matrix $P$ cleanly onto the Birkhoff polytope, yet balance alone does not guarantee a sharp matching. Look at the live state right now (`20` steps, $\\tau = 0.65$): every row and column gauge already glows green at `1.00`, yet a dense web of faded blue lines splits each drone across multiple pads and `Cost Gap` sits above `1.2` (a solver regularization artifact, not physical travel).\n\nAn engineer sees the blurry web and assumes Sinkhorn simply has not finished converging, claiming that doubling the balancing steps to `40` will erase `Cost Gap` and snap blue lines onto the dashed green assignment. Test their iteration claim directly, then find a converged regime that collapses the blurred coupling onto the dashed green matching (`Cost Gap < 0.15`).",
+      tryPrompt: "Test whether extra Sinkhorn iterations eliminate the `Cost Gap`, then collapse the blurred blue couplings onto the dashed green optimal matching (`Cost Gap < 0.15`).",
       presetPatch: { tau: 0.65, iterations: 20, b0x: 0.22, b0y: 0.12 },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Annealing",
-          title: "Closing the Entropic Gap",
-          body: "In Step 1, you saw Sinkhorn steps enforce row and column conservation at a fixed blur level. Now focus on the objective being minimized: $\\langle P, C \\rangle - \\tau H[P]$. Here temperature $\\tau$ acts like a knob trading optimization smoothness against assignment sharpness.\n\nAt warm $\\tau$, maximizing entropy $H[P]$ pays a big bonus for spreading mass across several pads, leaving helpful smooth gradients early in neural training at the price of a large `Cost Gap`. As you cool $\\tau$ toward zero, dividing costs by $\\tau$ inside $\\exp(-C_{ij}/\\tau)$ magnifies even modest distance advantages, draining suboptimal cells to zero so $P$ settles onto an exact permutation vertex. Next, cool $\\tau$ and watch the web of faded blue lines snap onto the dashed green pairing.",
-          callout: "Watch faded blue cross-edges disappear onto the dashed green optimal permutation as $\\tau$ cools."
+          title: "What Sets the Entropic Cost Gap?",
+          body: "In Step 1, you saw alternating Sinkhorn passes enforce row and column conservation at a fixed blur level. Now examine the objective those passes actually minimize: $\\min_{P \\in \\mathcal{B}_N} \\langle P, C \\rangle - \\tau H(P)$. Because every doubly stochastic matrix satisfies $0 \\le H(P) \\le N \\ln N$, the converged optimum $P_\\tau^*$ obeys the exact gap bound $0 \\le \\langle P_\\tau^*, C \\rangle - \\langle \\Pi^*, C \\rangle \\le \\tau N \\ln N$.\n\nAt warm $\\tau$, maximizing entropy $H(P)$ pays a substantial reward for spreading mass across neighboring pads, yielding smooth early-training gradients at the cost of a wide `Cost Gap`. Next, you will test whether full marginal convergence alone can ever close that gap.",
+          callout: "The converged entropic plan obeys $0 \\le \\langle P_\\tau^*, C \\rangle - \\langle \\Pi^*, C \\rangle \\le \\tau N \\ln N$."
         }
       ],
       visibleControls: ["tau", "iterations"],
       visibleLayers: ["coupling", "matrix"],
-      whyExplanation: "You just closed the entropic regularization gap by cooling temperature. Dividing pairwise squared distances by a much smaller $\\tau$ magnifies the cost penalty of farther landing pads inside the Gibbs kernel, concentrating matrix mass onto a single bright cell per row and pulling entropic transport cost close to the exact discrete optimum.",
-      takeaway: "Cooling temperature shrinks the entropic cost gap and collapses a blurry doubly stochastic plan onto an exact permutation corner.",
+      whyExplanation: "Your experiment refutes the under-convergence claim: at `20` steps with $\\tau = 0.65$, Sinkhorn has already reached the exact global optimum of $\\langle P, C \\rangle - \\tau H(P)$, so doubling iterations leaves `Cost Gap` untouched. Cooling temperature ($\\tau \\le 0.08$) shrinks the entropy reward and magnifies pairwise distance margins inside $-C_{ij}/\\tau$, concentrating each row onto a single bright cell and pulling `Cost Gap` below `0.15` (at the tradeoff of a stiffer kernel that converges more slowly).",
+      takeaway: "Once Sinkhorn has converged, only cooling temperature shrinks the entropic cost gap and pulls a blurry plan onto an exact permutation corner.",
       goal: {
-        prompt: "Sharpen the converged transport plan until it closely matches the exact green permutation with a small cost gap.",
-        hint: "Lower Temperature tau leftward until Matrix P shows one bright blue cell per row and Cost Gap falls near zero.",
+        prompt: "Collapse the blurred coupling onto the dashed green optimal permutation with `Cost Gap < 0.15`.",
+        hint: "In $\\min_{P \\in \\mathcal{B}_N} \\langle P, C \\rangle - \\tau H(P)$, if `20` steps have already converged to the exact optimum for the current $\\tau$, which parameter actually bounds the entropic gap $\\tau N \\ln N$?",
         check: (sim: LabD6Sim) => {
           const res = computeSinkhornKnopp({
             tau: sim.tau,
@@ -436,41 +436,41 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
         citations: ["mena2018sinkhorn", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "A 3D keypoint matcher uses converged Sinkhorn couplings at warm $\\tau = 0.70$, and its predicted correspondence weights spread thinly across many wrong keypoints. Why does cooling $\\tau$ fix this?",
+        question: "On a $5 \\times 5$ assignment task at $\\tau = 0.65$, a teammate runs `20` Sinkhorn steps, observes `Cost Gap > 1.2`, and doubles iterations to `40` without changing $\\tau$. Why does `Cost Gap` barely budge?",
         options: [
-          "Cooling $\\tau$ removes the column-sum constraint so multiple keypoints can share one target.",
-          "Cooling $\\tau$ weakens the entropy bonus and magnifies distance gaps inside $-C_{ij}/\\tau$, concentrating mass onto minimum-cost pairs.",
-          "Cooling $\\tau$ changes the Euclidean distance matrix $C_{ij}$ itself.",
-          "Cooling $\\tau$ increases `Cost Gap` so suboptimal matches are ignored."
+          "Because `40` iterations overflows log-domain dual vectors and freezes Matrix $P$.",
+          "Because `Cost Gap` only depends on row error, not on the entropic objective.",
+          "Because the `20`-step matrix already converged to the unique entropic optimum $P_\\tau^*$ where the large $-\\tau H(P)$ reward deliberately prefers fractional spread.",
+          "Because Sinkhorn cannot reduce transport cost on grids larger than $3 \\times 3$."
         ],
-        correctIndex: 1,
-        hint: "Compare how strongly $-C_{ij}/\\tau$ penalizes a slightly farther keypoint when $\\tau$ is small versus large.",
-        explanation: "Reducing $\\tau$ shrinks the entropy term $-\\tau H(P)$ and scales up cost differences in the Gibbs kernel, forcing $P$ away from the blurry interior toward the sharp minimum-cost permutation vertex."
+        correctIndex: 2,
+        hint: "Once marginal error is already near zero, what objective is the converged matrix $P_\\tau^*$ minimizing?",
+        explanation: "At `20` iterations and $\\tau = 0.65$, the solver has already converged to the unique minimizer of $\\langle P, C \\rangle - 0.65\\,H(P)$. Extra iterations cannot shrink a gap caused by the entropy penalty itself; only reducing $\\tau$ collapses $P_\\tau^*$ toward the exact permutation."
       }
     },
     {
       id: "step-3",
-      title: "Bipartite Matching and Permutation Switches",
-      body: "Steps 1 and 2 kept every drone and landing pad frozen in space. In real perception and tracking, objects move continuously across the scene, forcing matchings to reorganize dynamically. Right now, orange pad `B0` sits near the top-left drone `A0`, so the dashed green optimal pairing links `A0` straight to `B0`.\n\nGrab the orange `B0` drag handle directly on the arena (or use the Target B0 position sliders) and move `B0` all the way from the left side across to the right side of the yard. Watch what happens right as `B0` crosses a geometric tie: the discrete green permutation jumps instantaneously to a brand-new pairing, while the blue Sinkhorn coupling smoothly shifts probability weight across competing cells so gradients never blow up.",
-      tryPrompt: "Relocate orange pad B0 across the arena to the far right side to trigger a discrete assignment switch while observing smooth blue coupling transfer.",
+      title: "Testing Assignment Switches Across Distance Ties",
+      body: "Steps 1 and 2 kept every drone and landing pad frozen in space. Right now, orange pad `B0` sits on the left near top-left drone `A0` (horizontal coordinate `0.22`), so the dashed green optimal pairing links `A0` directly to `B0` while the sharp Sinkhorn matrix ($\\tau = 0.08$, `25` steps) aligns closely with it.\n\nA classmate claims that because Matrix $P$ is already near-binary at $\\tau = 0.08$, relocating pad `B0` across the yard into the right-hand cluster of drones will make both the dashed green optimal matching and the blue Sinkhorn coupling jump discontinuously together. Test their claim by moving orange pad `B0` into the right-hand region of the arena and inspecting both couplings as `B0` crosses a geometric tie.",
+      tryPrompt: "Test the simultaneous-jump claim by relocating orange pad `B0` into the right-hand region of the yard and comparing how the dashed green pairing and blue coupling cross the tie.",
       presetPatch: { tau: 0.08, iterations: 25, b0x: 0.22, b0y: 0.12 },
       bridgePages: [
         {
           id: "bridge-3",
           kicker: "Phase Transitions",
-          title: "Continuous Drag, Discrete Reassignment",
-          body: "Why do neural planners and object trackers embed unrolled Sinkhorn layers instead of calling a classical Hungarian solver inside the training loop? Whenever a moving target crosses a distance tie, a hard Hungarian solver jumps instantaneously from one discrete permutation corner to another.\n\nThat sudden jump leaves zero derivative everywhere away from the boundary and an undefined spike right on the boundary, making gradient-based learning blind to nearby rearrangements. Unrolled Sinkhorn iterations keep mass smoothly shared across competing matrix entries right through the tie, providing informative slopes that guide predicted 3D positions smoothly across assignment flips. Next, drag `B0` across the yard and watch the discrete green snap versus the smooth blue blend.",
-          callout: "Drag orange `B0` across the yard to contrast abrupt green permutation flips against smooth blue Sinkhorn transitions."
+          title: "Continuous Motion vs Discrete Reassignment",
+          body: "Why do neural object trackers and 3D keypoint matchers embed unrolled Sinkhorn layers instead of calling a classical Hungarian solver inside training? Whenever a moving target crosses a geometric tie between two competing permutations, a hard Hungarian solver jumps instantaneously from one corner of $\\mathcal{B}_N$ to another.\n\nThat abrupt corner jump leaves zero derivative everywhere away from the tie and an undefined discontinuity right on it, blinding gradient-based learning to nearby rearrangements. Unrolled Sinkhorn layers retain fractional shared mass across competing cells right through the crossover, preserving informative gradients. Next, you will test how both the exact green pairing and smooth blue coupling cross a distance tie.",
+          callout: "Entropic OT turns discontinuous corner flips across distance ties into smooth, differentiable mass transfers."
         }
       ],
       visibleControls: ["b0x", "b0y", "tau"],
       visibleLayers: ["coupling"],
       focusHandles: ["b0"],
-      whyExplanation: "You just triggered a geometric assignment phase transition by moving target geometry across a distance tie. Relocating pad `B0` to the right side recomputes every squared distance in column 0 of $C$, causing the discrete optimal pairing to swap partners abruptly while the smooth Sinkhorn matrix transfers probability continuously across rows.",
-      takeaway: "Unrolled Sinkhorn layers preserve smooth, non-zero gradients straight through discrete assignment flips as objects move.",
+      whyExplanation: "Your motion test refutes the simultaneous-jump claim. Relocating `B0` across the yard updates column 0 of $C_{ij} = \\|A_i - B_j\\|_2^2$ until a different global pairing beats the original sum of squared distances, causing the dashed green discrete matching to flip abruptly. Meanwhile, even at $\\tau = 0.08$, the blue Sinkhorn coupling smoothly shifts weight through fractional values right across the tie, keeping $\\partial P / \\partial B_0$ finite and informative (with the tradeoff that colder $\\tau$ narrows the smooth zone and scales local slopes as $1/\\tau$).",
+      takeaway: "Unrolled Sinkhorn layers transfer coupling weight continuously straight across discrete permutation flips, keeping coordinate gradients alive through distance ties.",
       goal: {
-        prompt: "Move orange pad B0 across the yard into the right-hand region so the optimal matching reorganizes around its new position.",
-        hint: "Drag the orange `B0` handle (or slide Target B0 X) well past the center line toward the right cluster of drones.",
+        prompt: "Relocate orange pad `B0` into the right-hand region of the yard to trigger a global reassignment across a distance tie.",
+        hint: "Which cluster of drones sits on the right half of the arena, and as `B0` moves toward them, why does an alternative permutation beat the initial total squared distance $\\sum_i C_{i, \\pi(i)}$?",
         check: (sim: LabD6Sim) => sim.b0x >= 0.65,
         progressText: (sim: LabD6Sim) => {
           const res = computeSinkhornKnopp({
@@ -488,40 +488,40 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
         citations: ["mena2018sinkhorn", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "While tracking five moving robots with an optimal transport matcher, what physical event causes the exact optimal permutation to flip suddenly?",
+        question: "At an exact geometric tie where two distinct permutations $\\Pi^{(1)}$ and $\\Pi^{(2)}$ achieve identical minimum total squared cost, what coupling matrix does converged entropic OT approach as $\\tau \\to 0^+$, and why does this matter for training?",
         options: [
-          "Random Gumbel noise injected into the distance matrix $C$.",
-          "A crossing where an alternative pairing achieves a lower total sum of squared distances across all five robots.",
-          "Overflow of the Sinkhorn iteration counter inside the GPU loop.",
-          "Violation of the non-negativity condition $P_{ij} \\ge 0$."
+          "It diverges to infinity because two optimal solutions make log-sum-exp undefined.",
+          "It always picks $\\Pi^{(1)}$ deterministically based on row index order.",
+          "It collapses to the all-zeros matrix until the tie is broken.",
+          "It converges to the maximum-entropy midpoint $\\frac{1}{2}\\Pi^{(1)} + \\frac{1}{2}\\Pi^{(2)}$, smoothly interpolating across the tie so gradients remain well-defined."
         ],
-        correctIndex: 1,
-        hint: "Remember that the exact optimal assignment minimizes the global sum $\\sum_i C_{i, \\pi(i)}$ over all $5! = 120$ permutations.",
-        explanation: "As a target moves, pairwise squared distances change continuously. The discrete optimal permutation switches instantaneously whenever a different global pairing beats the old pairing's total squared distance."
+        correctIndex: 3,
+        hint: "Among all convex combinations of two equal-cost optimal permutations, which one maximizes Shannon entropy $H(P)$?",
+        explanation: "When $\\Pi^{(1)}$ and $\\Pi^{(2)}$ tie in linear cost $\\langle P, C \\rangle$, the entropy bonus $-\\tau H(P)$ breaks the tie in favor of the equal `0.5 / 0.5` mixture $\\frac{1}{2}\\Pi^{(1)} + \\frac{1}{2}\\Pi^{(2)}$, smoothing the phase transition so backpropagation stays continuous."
       }
     },
     {
       id: "step-4",
-      title: "Sharp Doubly Stochastic Convergence",
-      body: "Steps 1 and 2 revealed two separate levers, iteration count and temperature, and now you will confront how they fight each other numerically. Starting with a moderate temperature and only `2` Sinkhorn rounds, the matrix is barely balanced and still blurry. If you cool temperature sharply without increasing the iteration budget, entries of the Gibbs kernel $\\exp(-C_{ij}/\\tau)$ stretch across many orders of magnitude and make each Sinkhorn pass contract much more slowly.\n\nThis slowdown is a classic numerical stiffness effect of cold kernels. Configure a sharp, near-permutation coupling that simultaneously holds tight doubly stochastic balance, driving `Row Error` below `0.01` and locking every marginal gauge green at `1.00`.",
-      tryPrompt: "Configure a cold, near-permutation transport matrix that remains tightly balanced on the Birkhoff polytope with green marginal gauges.",
+      title: "Stiffness Tradeoff: Sharpness vs Balance",
+      body: "Steps 1 and 2 introduced iteration count and temperature separately; now confront how they conflict numerically. At the starting baseline ($\\tau = 0.25$, `2` Sinkhorn steps, pad `B0` near a contested coordinate `(0.56, 0.16)`), Matrix $P$ is both blurry and unbalanced, with orange row gauges and noticeable `Row Error`.\n\nA developer on a strict latency budget wants a razor-sharp permutation quickly and hypothesizes that cooling $\\tau$ sharply while keeping only `2` to `5` Sinkhorn steps will snap `Row Error` toward zero faster because entries concentrate onto one cell per row. Test that hypothesis on the live error readout, then find a joint operating regime that is simultaneously sharp (near-permutation) AND accurately doubly stochastic (`Row Error < 0.01`, all gauges green).",
+      tryPrompt: "Test whether cooling temperature at a tiny step count speeds up balancing, then reach a sharp near-permutation regime that stays tightly balanced on the Birkhoff polytope (`Row Error < 0.01`).",
       presetPatch: { tau: 0.25, iterations: 2, b0x: 0.56, b0y: 0.16 },
       bridgePages: [
         {
           id: "bridge-4",
           kicker: "Stiff Scaling",
-          title: "Balancing Cold Kernels Needs More Steps",
-          body: "Step 2 showed that cooling $\\tau$ pulls $P$ toward a sharp permutation corner, yet cold temperatures carry a hidden computational bill. When $\\tau$ is tiny, the ratio between the largest and smallest entries of the Gibbs kernel $K_{ij} = \\exp(-C_{ij}/\\tau)$ grows exponentially wide.\n\nIn Hilbert's projective geometry, that huge dynamic range pushes the contraction factor closer to `1`, meaning each Sinkhorn pass removes a smaller fraction of marginal error. Stopping after just a few iterations at cold $\\tau$ therefore leaves broken row sums and distorted gradients. Practical GPU pipelines pair low temperatures with enough log-domain iterations (or warm-started temperature annealing) so every row and column gauge locks cleanly onto `1.00`. Next, tune both levers together.",
-          callout: "Cold kernels contract more slowly, so sharp matchings demand both low $\\tau$ and enough Sinkhorn iterations."
+          title: "Why Cold Kernels Contract More Slowly",
+          body: "Step 2 showed that cooling $\\tau$ pulls $P$ toward a sharp permutation corner, yet cold temperatures carry a hidden numerical bill. When $\\tau$ shrinks, the dynamic range between the largest and smallest entries of the Gibbs kernel $K_{ij} = \\exp(-C_{ij}/\\tau)$ expands exponentially with $\\Delta C / \\tau$.\n\nIn Hilbert's projective geometry, that growing cross-ratio pushes the contraction constant $\\lambda(K)$ closer to `1`, so every Sinkhorn pass removes a smaller fraction of marginal error. Halting early at cold $\\tau$ leaves broken row sums and distorted gradients, which is why GPU pipelines pair low temperatures with higher step counts or warm-started epsilon-scaling. Next, you will test whether cooling temperature alone is safe under a tight step budget.",
+          callout: "Cold Gibbs kernels stretch dynamic range exponentially, slowing each contraction pass and requiring more iterations."
         }
       ],
       visibleControls: ["iterations", "tau"],
       visibleLayers: ["coupling", "matrix"],
-      whyExplanation: "You just resolved the stiffness tradeoff between entropic sharpness and balancing convergence. Cold Gibbs kernels span vast numerical ratios that slow each projective contraction step, so pairing low temperature with a generous iteration budget gives log-domain scaling enough rounds to pull `Row Error` below `0.01` while keeping couplings sharp.",
-      takeaway: "Sharp, low-temperature Sinkhorn plans contract more slowly and require higher iteration counts to stay accurately doubly stochastic.",
+      whyExplanation: "Your experiment refutes the fast-cold hypothesis: shrinking $\\tau$ at `2` steps makes `Row Error` *worse*, because the kernel cross-ratio scales as $\\kappa \\sim \\exp(\\Delta C / \\tau)$ and drives Hilbert's contraction factor $\\lambda(K) = (\\sqrt{\\kappa}-1)/(\\sqrt{\\kappa}+1)$ close to `1`. Achieving both near-permutation sharpness ($\\tau \\le 0.10$) and tight doubly stochastic balance (`Row Error < 0.01`) therefore demands pairing low $\\tau$ with at least `20` log-domain iterations (the exact stiffness tradeoff mitigated by epsilon-scaling in production).",
+      takeaway: "Sharp, low-temperature Sinkhorn plans suffer exponential kernel stiffness and require substantially more balancing iterations to remain doubly stochastic.",
       goal: {
-        prompt: "Achieve a sharp low-temperature matching that stays accurately doubly stochastic with every marginal gauge green.",
-        hint: "Cool Temperature tau into the sharp permutation regime, then raise Sinkhorn Steps enough to drive Row Error cleanly under `0.01`.",
+        prompt: "Reach a sharp near-permutation coupling that remains tightly balanced on the Birkhoff polytope (`Row Error < 0.01`, all gauges green).",
+        hint: "When $\\tau$ shrinks, how does the Gibbs kernel cross-ratio $\\kappa \\sim \\exp(\\Delta C / \\tau)$ affect Hilbert contraction per step, and what second lever must compensate so `Row Error` falls below `0.01`?",
         check: (sim: LabD6Sim) => {
           const res = computeSinkhornKnopp({
             tau: sim.tau,
@@ -547,16 +547,16 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
         citations: ["mena2018sinkhorn", "lippe2025uvadlc"]
       },
       microCheck: {
-        question: "Which classical theorem guarantees that every doubly stochastic matrix $P \\in \\mathcal{B}_N$ is a convex combination of discrete permutation matrices?",
+        question: "A GPU keypoint matcher lowers temperature $\\tau$ from `0.40` to `0.08` while keeping its Sinkhorn budget fixed at `5` steps. Which failure appears in Matrix $P$ and why?",
         options: [
-          "The Birkhoff-von Neumann Theorem.",
-          "The Cayley-Hamilton Theorem.",
-          "The Central Limit Theorem.",
-          "The Cauchy-Schwarz Inequality."
+          "`Row Error` worsens and marginal gauges drift away from `1.00`, because the colder kernel's huge cross-ratio $\\kappa \\sim \\exp(\\Delta C / \\tau)$ pushes Hilbert contraction $\\lambda(K)$ close to `1`.",
+          "Marginal error drops immediately to machine precision because colder matrices have fewer nonzero entries.",
+          "All entries of $P$ converge to uniform `0.20` because five iterations cannot resolve costs.",
+          "The Birkhoff-von Neumann theorem fails whenever $\\tau < 0.10$."
         ],
         correctIndex: 0,
-        hint: "Look at the name of the polytope $\\mathcal{B}_N$ whose extreme vertices are permutation matrices.",
-        explanation: "The Birkhoff-von Neumann theorem proves that the extreme points of the Birkhoff polytope $\\mathcal{B}_N$ are precisely the $N!$ permutation matrices, so interior points smoothly interpolate discrete assignments."
+        hint: "When $\\tau$ drops fivefold, how does $\\kappa \\sim \\exp(\\Delta C / \\tau)$ shift the contraction factor $\\lambda(K) = (\\sqrt{\\kappa} - 1)/(\\sqrt{\\kappa} + 1)$?",
+        explanation: "Cooling $\\tau$ fivefold increases the exponential entry ratio $\\kappa$ dramatically, pushing the per-round contraction factor $\\lambda(K)$ close to `1`. Fixing the budget at `5` steps leaves the matrix under-converged with large row-sum errors."
       }
     }
   ],
@@ -564,78 +564,78 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
   masteryQuiz: [
     {
       id: "quiz-1",
-      title: "Polytope Geometry",
+      title: "Dimension of the Birkhoff Polytope",
       kicker: "Foundations",
-      question: "A differentiable matching layer constrains its $N \\times N$ non-negative output matrix $P$ so that every row sums to `1` and every column sums to `1`. What convex geometric object do all such matrices form?",
+      question: "A student counts `9` entries and `6` sum constraints (`3` row sums plus `3` column sums) on a $3 \\times 3$ doubly stochastic matrix and concludes that the Birkhoff polytope $\\mathcal{B}_3$ has dimension $9 - 6 = 3$. What is the geometric flaw in their count?",
       options: [
-        "The $(N-1)$-dimensional probability simplex.",
-        "The orthogonal rotation group $O(N)$.",
-        "The Birkhoff polytope $\\mathcal{B}_N$, whose vertices are permutation matrices.",
-        "The hyperbolic Poincare disk."
+        "Every doubly stochastic matrix must be symmetric, which removes three additional degrees of freedom.",
+        "Non-negativity $P_{ij} \\ge 0$ cuts the affine dimension strictly in half.",
+        "One sum constraint is redundant because the sum of all row sums automatically equals the sum of all column sums, leaving `5` independent equations and dimension $(3 - 1)^2 = 4$.",
+        "The Birkhoff polytope has dimension $N! = 6$, equal to its number of permutation vertices."
       ],
       correctIndex: 2,
-      hint: "Its sharp corners correspond to the $N!$ discrete one-to-one assignments.",
-      explanation: "Non-negative matrices with unit row and column sums are doubly stochastic matrices, which form the Birkhoff polytope $\\mathcal{B}_N$, the exact convex hull of all $N \\times N$ permutation matrices."
+      hint: "If all three rows sum to `1` and the first two columns sum to `1`, is the third column's sum still free to vary?",
+      explanation: "The total sum of rows equals the total sum of columns identically, so $2N - 1$ of the $2N$ sum constraints are linearly independent. Hence $\\dim(\\mathcal{B}_N) = N^2 - (2N - 1) = (N - 1)^2 = 4$ for $N = 3$, with $3! = 6$ extreme permutation vertices."
     },
     {
       id: "quiz-2",
-      title: "Entropic Regularization",
+      title: "Why Convexity Alone Does Not Smooth LP Corners",
       kicker: "Optimization",
-      question: "Why does Entropic Optimal Transport subtract $\\tau H(P)$ from the linear transport cost $\\langle P, C \\rangle$ over the Birkhoff polytope?",
+      question: "An engineer sets $\\tau = 0$ in $\\min_{P \\in \\mathcal{B}_N} \\langle P, C \\rangle - \\tau H(P)$ and argues that because the Birkhoff polytope $\\mathcal{B}_N$ is convex, the optimal matching will still vary smoothly with moving point coordinates. Why does that fail?",
       options: [
-        "Negative entropy makes the objective strictly convex and smoothly differentiable with a unique solution.",
-        "It guarantees that `Cost Gap` equals zero at every positive temperature.",
-        "It eliminates the need for row and column sum constraints.",
-        "It forces all entries of $P$ to remain exact integers `0` or `1`."
+        "Minimizing a pure linear cost $\\langle P, C \\rangle$ over a polytope always locks onto sharp permutation vertices and jumps discontinuously across ties with zero gradient almost everywhere.",
+        "Setting $\\tau = 0$ destroys convexity of the Birkhoff polytope $\\mathcal{B}_N$.",
+        "Linear programs over $\\mathcal{B}_N$ have no optimal solutions unless $\\tau > 0$.",
+        "Setting $\\tau = 0$ forces all entries of $P$ to equal $1/N$."
       ],
       correctIndex: 0,
-      hint: "Think about what happens to sharp linear-programming corners when you add a strictly convex smooth term.",
-      explanation: "Because $-H(P)$ is strictly convex, subtracting $\\tau H(P)$ smooths away flat faces and sharp corners, producing a unique optimal coupling that varies differentiably with the cost matrix $C$."
+      hint: "By the Birkhoff-von Neumann theorem, where does a linear objective attain its minimum on a convex polytope?",
+      explanation: "Without the strictly convex term $-\\tau H(P)$, linear optimization over $\\mathcal{B}_N$ hits discrete permutation vertices. As coordinates move, the optimum stays frozen at one vertex (zero slope) and then snaps discontinuously across ties."
     },
     {
       id: "quiz-3",
-      title: "Sinkhorn Updates",
-      kicker: "Algorithm",
-      question: "How does the log-domain Sinkhorn-Knopp algorithm project a positive Gibbs kernel $K_{ij} = \\exp(-C_{ij}/\\tau)$ onto the Birkhoff polytope without numerical underflow?",
+      title: "Float32 Underflow in Naive vs Log-Domain Sinkhorn",
+      kicker: "Numerical Systems",
+      question: "In IEEE `float32`, a naive multiplicative Sinkhorn loop forms $K_{ij} = \\exp(-C_{ij}/\\tau)$ for squared distance $C_{ij} = 4.0$ at cold $\\tau = 0.04$. Why does naive scaling crash with `NaN` while log-domain Sinkhorn succeeds?",
       options: [
-        "By inverting $K$ once with Gaussian elimination.",
-        "By sorting every column of $C$ independently from smallest to largest.",
-        "By replacing $K$ with $K + K^\\top$ and dividing by its trace.",
-        "By alternating row and column log-sum-exp shifts on dual vectors $u$ and $v$."
+        "Naive Sinkhorn violates $C_{ij} \\ge 0$ when $\\tau < 0.05$.",
+        "Because $C_{ij}/\\tau = 100$ overflows to `+Infinity`, whereas log-domain clips costs to `1.0`.",
+        "Log-domain Sinkhorn drops the column-sum constraint whenever $C_{ij}/\\tau > 50$.",
+        "Because $C_{ij}/\\tau = 100 > 88.7$, $\\exp(-100)$ underflows to exact `0.0` in `float32` and causes `0/0 = NaN` normalization; log-domain updates subtract the row/column maximum via log-sum-exp so exponentials stay $O(1)$."
       ],
       correctIndex: 3,
-      hint: "Recall the two alternating projections performed in log space.",
-      explanation: "Sinkhorn-Knopp alternates log-sum-exp updates on row duals $u$ and column duals $v$, keeping exponentials numerically stable at cold $\\tau$ while contracting marginal error exponentially."
+      hint: "How does $-C_{ij}/\\tau = -100$ compare to the IEEE `float32` exponential underflow threshold (`~ -88.7`), and how does log-sum-exp avoid exact `0.0`?",
+      explanation: "In `float32`, $\\exp(-100)$ rounds to exact `0.0`, producing zero row sums and `0/0 = NaN` in multiplicative division. Log-domain Sinkhorn shifts every exponent by its maximum $m_i$ inside `logsumexp`, keeping values numerically stable even at very small $\\tau$."
     },
     {
       id: "quiz-4",
-      title: "Zero Temperature Limit",
+      title: "Cost-Gap Bound vs Stiffness Scaling",
       kicker: "Limits",
-      question: "Suppose you run Sinkhorn-Knopp to full convergence while annealing temperature $\\tau \\to 0^+$ on a point cloud with a unique shortest pairing. What happens to the coupling matrix $P$ and the required iteration count?",
+      question: "On a $5 \\times 5$ assignment problem with a unique shortest matching, compare converged Sinkhorn plans at $\\tau = 0.50$ versus $\\tau = 0.05$. How do the worst-case entropic cost-gap bound $\\tau N \\ln N$ and the iteration count needed for `Row Error < 0.01` each respond?",
       options: [
-        "Every entry approaches $1/N$, and convergence becomes instantaneous in one step.",
-        "$P$ concentrates onto the exact minimum-cost permutation vertex, while colder kernels slow contraction and demand more iterations.",
-        "Row sums diverge to infinity while column sums stay at `1`.",
-        "$P$ becomes skew-symmetric with negative off-diagonal entries."
+        "The cost-gap bound grows `10x`, while the required iterations drop to `1`.",
+        "The cost-gap bound shrinks `10x` as $\\tau$ drops tenfold, while exponential kernel stiffness $\\kappa \\sim \\exp(\\Delta C / \\tau)$ slows Hilbert contraction and sharply increases the required Sinkhorn iterations.",
+        "Both the cost-gap bound and the required iteration count shrink by `10x` together.",
+        "Neither changes, because both depend solely on $N = 5$."
       ],
       correctIndex: 1,
-      hint: "Combine the zero-entropy limit with the numerical stiffness you observed in Step 4.",
-      explanation: "As $\\tau \\to 0^+$, the entropy bonus vanishes so $P$ collapses onto the exact optimal permutation, yet the wide dynamic range of $\\exp(-C_{ij}/\\tau)$ slows Hilbert contraction and requires more Sinkhorn steps."
+      hint: "How does the linear $\\tau$ factor in $\\tau N \\ln N$ respond to a tenfold drop in $\\tau$ compared with the exponential $1/\\tau$ factor inside the Gibbs kernel cross-ratio $\\kappa$?",
+      explanation: "Cutting $\\tau$ tenfold tightens the entropic gap ceiling $\\tau N \\ln N$ tenfold and pulls $P$ onto the optimal permutation vertex, yet widens the Gibbs kernel dynamic range exponentially so Hilbert contraction slows and demands many more passes."
     },
     {
       id: "quiz-5",
-      title: "Why Use Sinkhorn in Deep Nets",
-      kicker: "Applications",
-      question: "Why do neural matching architectures frequently unroll Sinkhorn layers during training instead of backpropagating through a classical Hungarian matching solver?",
+      title: "Unrolled vs Implicit Sinkhorn Memory",
+      kicker: "Systems",
+      question: "A 3D perception model unrolls $T = 50$ Sinkhorn iterations through PyTorch autograd for $N = 256$ keypoints and runs out of GPU memory. Why does switching to implicit differentiation fix the memory bottleneck?",
       options: [
-        "Sinkhorn layers avoid computing pairwise distances between objects.",
-        "Hungarian solvers cannot solve $5 \\times 5$ assignment problems accurately.",
-        "Unrolled Sinkhorn passes are fully differentiable and parallelize cleanly across GPU batches.",
-        "Sinkhorn layers guarantee zero marginal error after a single iteration."
+        "Implicit differentiation replaces the $256 \\times 256$ cost matrix with a diagonal vector of size `256`.",
+        "Implicit differentiation skips computing the forward Sinkhorn loop entirely.",
+        "Unrolled autograd stores all $T$ intermediate $N \\times N$ iterates in $O(T N^2)$ memory, whereas implicit differentiation differentiates the converged fixed-point equations directly in $O(N^2)$ memory independent of $T$.",
+        "Implicit differentiation forces convergence in a single iteration regardless of $\\tau$."
       ],
       correctIndex: 2,
-      hint: "Compare hard combinatorial branching against smooth matrix log-sum-exp loops during backpropagation.",
-      explanation: "Classical Hungarian matching involves non-differentiable branching and zero slopes away from ties, whereas unrolled Sinkhorn iterations compose smooth GPU tensor operations that propagate gradients end to end."
+      hint: "How much activation memory must backpropagation cache across $T = 50$ unrolled $N \\times N$ steps versus differentiating the converged fixed point $F(u^*, v^*, C) = 0$?",
+      explanation: "Backpropagating through $T$ unrolled Sinkhorn steps retains $O(T N^2)$ intermediate activations. Applying the implicit function theorem at the converged dual fixed point computes exact gradients using only the final iterate in $O(N^2)$ memory."
     }
   ],
 
@@ -645,7 +645,7 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
       slideId: "intro-1",
       title: "The Linear Assignment Problem and Permutation Matrices",
       category: "theory",
-      markdown: "Matching $N$ sources to $N$ targets at minimum squared distance solves $\\min_{\\Pi \\in \\mathcal{P}_N} \\langle \\Pi, C \\rangle$, where $\\mathcal{P}_N$ is the finite set of $N!$ binary permutation matrices. Classical algorithms like the Hungarian (Kuhn-Munkres) method find exact solutions in $O(N^3)$ time [@carion2020detr], yet because $\\mathcal{P}_N$ is discrete, $\\partial \\Pi^* / \\partial C = 0$ almost everywhere and no gradient can flow back into learned feature coordinates or cost predictors [@mena2018sinkhorn].",
+      markdown: "Matching $N$ sources to $N$ targets at minimum squared distance solves $\\min_{\\Pi \\in \\mathcal{P}_N} \\langle \\Pi, C \\rangle$, where $\\mathcal{P}_N$ is the finite group of $N!$ binary permutation matrices. Classical primal-dual methods like the Hungarian (Kuhn-Munkres) algorithm solve this exactly in $O(N^3)$ time [@carion2020detr], yet because $\\mathcal{P}_N$ is discrete, $\\partial \\Pi^* / \\partial C = 0$ almost everywhere and no gradient flows back into learned feature coordinates or cost predictors; moreover, serial augmenting-path updates parallelize poorly across GPU batches compared to dense tensor kernels [@mena2018sinkhorn].",
       formula: "\\Pi^* = \\arg\\min_{\\Pi \\in \\mathcal{P}_N} \\sum_{i=1}^N \\sum_{j=1}^N \\Pi_{ij} C_{ij}, \\quad |\\mathcal{P}_N| = N!",
       citations: ["mena2018sinkhorn", "carion2020detr"]
     },
@@ -654,7 +654,7 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
       slideId: "intro-2",
       title: "Birkhoff-von Neumann Theorem and Polytope Dimension",
       category: "theory",
-      markdown: "Relaxing $\\Pi_{ij} \\in \\{0, 1\\}$ to $P_{ij} \\ge 0$ with $P\\mathbf{1} = \\mathbf{1}$ and $P^\\top \\mathbf{1} = \\mathbf{1}$ defines the **Birkhoff polytope** $\\mathcal{B}_N$, which lives in an $(N-1)^2$-dimensional affine subspace of $\\mathbb{R}^{N \\times N}$. The Birkhoff-von Neumann theorem proves that $\\mathcal{B}_N = \\mathrm{conv}(\\mathcal{P}_N)$, so every extreme vertex of this convex polytope is an integral permutation matrix [@mena2018sinkhorn; @lippe2025uvadlc]. Consequently, a linear cost minimized over $\\mathcal{B}_N$ always attains its optimum at a discrete permutation.",
+      markdown: "Relaxing $\\Pi_{ij} \\in \\{0, 1\\}$ to $P_{ij} \\ge 0$ with $P\\mathbf{1} = \\mathbf{1}$ and $P^\\top \\mathbf{1} = \\mathbf{1}$ defines the **Birkhoff polytope** $\\mathcal{B}_N$, which lives in an $(N-1)^2$-dimensional affine subspace of $\\mathbb{R}^{N \\times N}$ because one of the $2N$ sum equations is linearly redundant. The Birkhoff-von Neumann theorem proves $\\mathcal{B}_N = \\mathrm{conv}(\\mathcal{P}_N)$, so every extreme vertex is an integral permutation matrix [@mena2018sinkhorn; @lippe2025uvadlc]. A key subtlety is that linear cost minimization over $\\mathcal{B}_N$ still hits sharp corners unless strictly convex regularization pulls the solution into the interior.",
       formula: "\\mathcal{B}_N = \\mathrm{conv}(\\mathcal{P}_N) = \\left\\{ P \\ge 0 : P\\mathbf{1} = \\mathbf{1},\\; P^\\top \\mathbf{1} = \\mathbf{1} \\right\\}",
       citations: ["mena2018sinkhorn", "lippe2025uvadlc"]
     },
@@ -663,7 +663,7 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
       slideId: "intro-3",
       title: "Dual Formulation of Entropic Optimal Transport",
       category: "theory",
-      markdown: "Adding Shannon entropy $H(P) = -\\sum_{i,j} P_{ij} \\ln P_{ij}$ turns the linear assignment problem into the strictly convex program $\\min_{P \\in \\mathcal{B}_N} \\langle P, C \\rangle - \\tau H(P)$ [@mena2018sinkhorn; @lippe2025uvadlc]. Forming the Lagrangian with row multipliers $\\alpha_i$ and column multipliers $\\beta_j$ and setting $\\partial \\mathcal{L}/\\partial P_{ij} = 0$ reveals the unique optimal coupling form $P_{ij}^* = \\exp(u_i) \\exp(-C_{ij}/\\tau) \\exp(v_j)$, directly motivating diagonal matrix scaling.",
+      markdown: "Adding Shannon entropy $H(P) = -\\sum_{i,j} P_{ij} \\ln P_{ij}$ converts linear assignment into the strictly convex program $\\min_{P \\in \\mathcal{B}_N} \\langle P, C \\rangle - \\tau H(P)$ [@mena2018sinkhorn; @lippe2025uvadlc]. Forming the Lagrangian with row multipliers $\\alpha_i$ and column multipliers $\\beta_j$ and setting $\\partial \\mathcal{L}/\\partial P_{ij} = C_{ij} + \\tau(\\ln P_{ij} + 1) - \\alpha_i - \\beta_j = 0$ yields the unique closed-form primal-dual relation $P_{ij}^* = \\exp(u_i) \\exp(-C_{ij}/\\tau) \\exp(v_j)$, guaranteeing strict positivity ($P_{ij}^* > 0$) and turning $N^2$-variable optimization into $2N$-variable dual scaling.",
       formula: "P_{ij}^* = e^{u_i} K_{ij} e^{v_j}, \\quad K_{ij} = \\exp\\!\\left(-\\frac{C_{ij}}{\\tau}\\right)",
       citations: ["mena2018sinkhorn", "lippe2025uvadlc"]
     },
@@ -672,7 +672,7 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
       slideId: "intro-4",
       title: "Gumbel-Sinkhorn Distributions Over Latent Permutations",
       category: "architecture",
-      markdown: "Mena et al. (2018) [@mena2018sinkhorn] combined Gumbel noise with unrolled Sinkhorn-Knopp normalization to define differentiable stochastic distributions over permutations, extending Gumbel-Softmax from the simplex to the Birkhoff polytope. Perturbing a learned affinity matrix $X$ by i.i.d. Gumbel entries $G$ and running $\\ell$ alternating log-domain normalizations produces soft permutation samples $S((X + G)/\\tau)$ used in sorting, jigsaw reassembly, and object correspondence.",
+      markdown: "Mena et al. (2018) [@mena2018sinkhorn] combined i.i.d. Gumbel noise with unrolled Sinkhorn-Knopp normalization to define differentiable stochastic distributions over permutations, extending Gumbel-Softmax from the simplex to the Birkhoff polytope. Perturbing a learned affinity matrix $X$ by i.i.d. Gumbel entries $G$ and running $\\ell$ alternating log-domain normalizations produces soft permutation samples $S((X + G)/\\tau)$ in $O(\\ell N^2)$ GPU tensor ops. A practical subtlety is that truncating $\\ell$ too small breaks doubly stochasticity during training, biasing downstream permutation losses in jigsaw reassembly and 3D object correspondence.",
       formula: "S(X / \\tau) = \\lim_{\\ell \\to \\infty} (\\mathcal{T}_c \\circ \\mathcal{T}_r)^\\ell \\!\\left(\\exp(X / \\tau)\\right)",
       citations: ["mena2018sinkhorn", "jang2017gumbel"]
     },
@@ -681,8 +681,8 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
       slideId: "intro-5",
       title: "Bridge to Entropic Wasserstein-2 Transport Distances",
       category: "theory",
-      markdown: "When $C_{ij} = \\|A_i - B_j\\|_2^2$ measures squared Euclidean distance between two empirical point clouds $\\mu = \\frac{1}{N}\\sum_i \\delta_{A_i}$ and $\\nu = \\frac{1}{N}\\sum_j \\delta_{B_j}$, the scaled transport cost $\\frac{1}{N}\\langle P_\\tau^*, C \\rangle$ approximates the squared **Wasserstein-2 distance** $W_2^2(\\mu, \\nu)$ [@mena2018sinkhorn; @lippe2025uvadlc]. Debiasing with self-transport terms yields the **Sinkhorn divergence**, a positive-definite loss widely used to compare multimodal particle distributions in physical generative models [@lino2025dgn].",
-      formula: "W_{2,\\tau}^2(\\mu, \\nu) = \\frac{1}{N}\\langle P_\\tau^*, C \\rangle",
+      markdown: "When $C_{ij} = \\|A_i - B_j\\|_2^2$ measures squared Euclidean distance between two empirical point clouds $\\mu = \\frac{1}{N}\\sum_i \\delta_{A_i}$ and $\\nu = \\frac{1}{N}\\sum_j \\delta_{B_j}$, the scaled cost $\\mathrm{OT}_\\tau(\\mu, \\nu) = \\frac{1}{N}\\langle P_\\tau^*, C \\rangle$ approximates squared **Wasserstein-2 distance** $W_2^2(\\mu, \\nu)$ [@mena2018sinkhorn; @lippe2025uvadlc]. A subtle bias arises at positive $\\tau$: $\\mathrm{OT}_\\tau(\\mu, \\mu) > 0$, so minimizing raw entropic OT shrinks generated clouds toward their mean; subtracting self-transport yields the debiased **Sinkhorn divergence** $S_\\tau(\\mu, \\nu) = \\mathrm{OT}_\\tau(\\mu, \\nu) - \\frac{1}{2}\\mathrm{OT}_\\tau(\\mu, \\mu) - \\frac{1}{2}\\mathrm{OT}_\\tau(\\nu, \\nu) \\ge 0$ [@lino2025dgn].",
+      formula: "S_\\tau(\\mu, \\nu) = \\mathrm{OT}_\\tau(\\mu, \\nu) - \\frac{1}{2}\\mathrm{OT}_\\tau(\\mu, \\mu) - \\frac{1}{2}\\mathrm{OT}_\\tau(\\nu, \\nu)",
       citations: ["mena2018sinkhorn", "lippe2025uvadlc", "lino2025dgn"]
     },
     {
@@ -690,7 +690,7 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
       slideId: "step-1",
       title: "Hilbert Projective Metric and Geometric Contraction",
       category: "theory",
-      markdown: "Sinkhorn-Knopp is guaranteed to converge for every strictly positive kernel $K > 0$ by Birkhoff's theorem on positive operators. Measuring distance between scaling vectors in **Hilbert's projective metric** $d_H(x, y) = \\ln(\\max_i (x_i/y_i) / \\min_j (x_j/y_j))$, each row-column cycle contracts error by at most $\\lambda(K)^2 < 1$, where $\\lambda(K) = (\\sqrt{\\kappa} - 1)/(\\sqrt{\\kappa} + 1)$ depends on the kernel's maximum cross-ratio $\\kappa$ [@lippe2025uvadlc]. That yields the straight downward line seen on the `Log10 Marginal Error` plot.",
+      markdown: "Sinkhorn-Knopp converges globally for every strictly positive kernel $K > 0$ by Birkhoff's theorem on positive linear operators. Measuring distance between scaling vectors in **Hilbert's projective metric** $d_H(x, y) = \\ln(\\max_i (x_i/y_i) / \\min_j (x_j/y_j))$, each row-column cycle contracts error by at least $\\lambda(K)^2 < 1$, where $\\lambda(K) = (\\sqrt{\\kappa} - 1)/(\\sqrt{\\kappa} + 1)$ depends on the kernel's maximum cross-ratio $\\kappa$ [@lippe2025uvadlc]. Taking $\\log_{10}$ turns geometric decay $\\lambda(K)^{2t}$ into the straight downward slope on the `Log10 Marginal Error` plot; note that sparse kernels with exact zeros can fail to converge unless total support holds.",
       formula: "d_H\\!\\left(u^{(t+1)}, u^*\\right) \\le \\lambda(K)^2\\, d_H\\!\\left(u^{(t)}, u^*\\right), \\quad \\lambda(K) < 1",
       citations: ["lippe2025uvadlc"]
     },
@@ -699,7 +699,7 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
       slideId: "bridge-2",
       title: "Bounding the Entropic Cost Gap via Maximum Entropy",
       category: "theory",
-      markdown: "Because every doubly stochastic matrix $P \\in \\mathcal{B}_N$ has row entropies bounded between `0` (for a permutation) and $\\ln N$ (for the uniform matrix $P_{ij} = 1/N$), its total entropy satisfies $0 \\le H(P) \\le N \\ln N$. Comparing optimality of $P_\\tau^*$ against the exact permutation $\\Pi^*$ immediately bounds the entropic cost gap: $0 \\le \\langle P_\\tau^*, C \\rangle - \\langle \\Pi^*, C \\rangle \\le \\tau N \\ln N$ [@lippe2025uvadlc]. Cooling $\\tau$ therefore closes the cost gap linearly in the worst case and exponentially once costs separate.",
+      markdown: "Because every doubly stochastic matrix $P \\in \\mathcal{B}_N$ has row entropies bounded between `0` (for a permutation) and $\\ln N$ (for uniform $P_{ij} = 1/N$), total entropy satisfies $0 \\le H(P) \\le N \\ln N$. Comparing optimality of $P_\\tau^*$ against the exact permutation $\\Pi^*$ gives $\\langle P_\\tau^*, C \\rangle - \\tau H(P_\\tau^*) \\le \\langle \\Pi^*, C \\rangle - \\tau H(\\Pi^*) = \\langle \\Pi^*, C \\rangle$, immediately yielding $0 \\le \\langle P_\\tau^*, C \\rangle - \\langle \\Pi^*, C \\rangle \\le \\tau N \\ln N$ [@lippe2025uvadlc]. Once $\\tau$ falls below the minimum suboptimal cost gap, convergence of the gap accelerates from linear $O(\\tau)$ to exponential $O(e^{-\\Delta/\\tau})$.",
       formula: "0 \\le \\langle P_\\tau^*, C \\rangle - \\langle \\Pi^*, C \\rangle \\le \\tau N \\ln N",
       citations: ["lippe2025uvadlc", "mena2018sinkhorn"]
     },
@@ -708,7 +708,7 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
       slideId: "step-2",
       title: "Log-Domain Numerical Stability via Log-Sum-Exp Shifts",
       category: "systems",
-      markdown: "In naive multiplicative Sinkhorn ($a \\leftarrow \\mathbf{1} / (Kb)$), entries of $K_{ij} = \\exp(-C_{ij}/\\tau)$ underflow to exact `0.0` in IEEE `float32` as soon as $C_{ij}/\\tau > 88$, triggering `0/0 = NaN` divisions [@lippe2025uvadlc]. Rewriting the updates in log space via $u_i \\leftarrow -\\mathrm{LSE}_j(-C_{ij}/\\tau + v_j)$ subtracts the row maximum before exponentiating, keeping gradients finite and accurate even at cold temperatures like $\\tau = 0.04$.",
+      markdown: "In naive multiplicative Sinkhorn ($a \\leftarrow \\mathbf{1} / (Kb)$), entries of $K_{ij} = \\exp(-C_{ij}/\\tau)$ underflow to exact `0.0` in IEEE `float32` as soon as $C_{ij}/\\tau > 88.7$, triggering `0/0 = NaN` divisions and destroying gradients [@lippe2025uvadlc]. Rewriting updates in log space via $u_i \\leftarrow -\\mathrm{LSE}_j(-C_{ij}/\\tau + v_j)$ subtracts the per-row maximum $m_i$ before exponentiating, keeping all intermediate exponentials in $(0, 1]$. On modern GPUs, fused log-sum-exp kernels avoid materializing large intermediate tensors and keep memory bandwidth tight even at $\\tau = 0.04$.",
       formula: "u_i^{(t+1)} = -\\left(m_i + \\log \\sum_{j=1}^N \\exp\\!\\left(-\\frac{C_{ij}}{\\tau} + v_j^{(t)} - m_i\\right)\\right)",
       citations: ["lippe2025uvadlc"]
     },
@@ -717,7 +717,7 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
       slideId: "bridge-3",
       title: "Backpropagation Through Unrolled vs Implicit Sinkhorn Layers",
       category: "architecture",
-      markdown: "Differentiating a Sinkhorn layer with respect to point coordinates $A, B$ or cost matrix $C$ can follow two routes [@mena2018sinkhorn; @lippe2025uvadlc]. Unrolling $T$ log-domain iterations through standard autograd is simple and exact for finite $T$, though memory scales as $O(T N^2)$. Alternatively, implicit differentiation applies the implicit function theorem directly to the converged fixed-point equations $P\\mathbf{1}=\\mathbf{1}, P^\\top\\mathbf{1}=\\mathbf{1}$, computing exact gradients in $O(N^2)$ memory regardless of iteration count.",
+      markdown: "Differentiating a Sinkhorn layer with respect to coordinates $A, B$ or cost matrix $C$ follows two systems strategies [@mena2018sinkhorn; @lippe2025uvadlc]. Unrolling $T$ log-domain iterations through standard autograd is simple and exact for finite $T$, yet activation memory scales as $O(T N^2)$ and degrades when $T$ is large. Alternatively, implicit differentiation applies the implicit function theorem directly to the converged fixed-point equations $P\\mathbf{1}=\\mathbf{1}, P^\\top\\mathbf{1}=\\mathbf{1}$, solving a single $2N \\times 2N$ Schur-complement linear system in $O(N^2)$ memory independent of $T$ (with the caveat that the forward pass must be converged accurately first).",
       formula: "\\frac{\\partial \\mathcal{L}}{\\partial C_{ij}} = \\sum_{k,l} \\frac{\\partial \\mathcal{L}}{\\partial P_{kl}} \\frac{\\partial P_{kl}}{\\partial C_{ij}}",
       citations: ["mena2018sinkhorn", "lippe2025uvadlc"]
     },
@@ -726,7 +726,7 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
       slideId: "step-3",
       title: "Smooth Gradient Flow Across Bipartite Assignment Ties",
       category: "theory",
-      markdown: "At a geometric tie where two permutations $\\Pi^{(1)}$ and $\\Pi^{(2)}$ have identical total squared cost, the exact matching map jumps discontinuously and its derivative fails to exist. Under entropic OT at temperature $\\tau > 0$, the converged matrix places equal weight $\\approx 0.5$ on both competing cycles right at the tie, smoothly interpolating across the phase boundary with bounded Jacobian norm proportional to $1/\\tau$ [@mena2018sinkhorn]. This mirrors the temperature-smoothness tradeoff of Gumbel-Softmax in Lab D.5.",
+      markdown: "At a geometric tie where two permutations $\\Pi^{(1)}$ and $\\Pi^{(2)}$ have identical total squared cost, the exact linear assignment map jumps discontinuously and lacks a derivative. Under entropic OT at $\\tau > 0$, the strictly concave entropy reward selects the unique maximum-entropy midpoint $\\frac{1}{2}\\Pi^{(1)} + \\frac{1}{2}\\Pi^{(2)}$ as $\\tau \\to 0^+$, interpolating continuously across the phase boundary with local Jacobian norm proportional to $1/\\tau$ [@mena2018sinkhorn]. This mirrors the exact bias-vs-gradient-sharpness tradeoff of Gumbel-Softmax in Lab D.5.",
       formula: "\\lim_{\\tau \\to 0^+} P_\\tau^*\\big|_{\\text{tie}} = \\frac{1}{2}\\Pi^{(1)} + \\frac{1}{2}\\Pi^{(2)}",
       citations: ["mena2018sinkhorn", "jang2017gumbel"]
     },
@@ -735,7 +735,7 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
       slideId: "bridge-4",
       title: "Why Cold Kernels Slow Down Contraction: Cross-Ratio Scaling",
       category: "systems",
-      markdown: "The Hilbert contraction constant $\\lambda(K)$ approaches `1` exponentially fast as $\\tau \\to 0$ because the kernel cross-ratio scales as $\\kappa \\sim \\exp(\\Delta C / \\tau)$, where $\\Delta C$ is the cost diameter [@lippe2025uvadlc]. Consequently, halving $\\tau$ can multiply the number of iterations needed to reach `Row Error < 0.01`. Production solvers use **epsilon-scaling** (warm-starting dual vectors $u, v$ from a larger $\\tau$ and cooling in stages) to achieve sharp permutations with far fewer total GPU passes.",
+      markdown: "The Hilbert contraction constant $\\lambda(K)$ approaches `1` exponentially fast as $\\tau \\to 0$ because the kernel cross-ratio scales as $\\kappa = \\max_{i,j,k,l} (K_{ij} K_{kl})/(K_{il} K_{kj}) \\sim \\exp(\\Delta C / \\tau)$, where $\\Delta C$ is the cost diameter [@lippe2025uvadlc]. Consequently, halving $\\tau$ can multiply the iterations required for `Row Error < 0.01` many times over. Production solvers resolve this stiffness with **epsilon-scaling** (continuation): warm-starting dual vectors $u, v$ at a large $\\tau$ where contraction is rapid, then annealing $\\tau$ geometrically across outer stages to reach sharp permutations with minimal GPU passes.",
       formula: "\\lambda(K) = \\frac{\\sqrt{\\kappa} - 1}{\\sqrt{\\kappa} + 1}, \\quad \\kappa = \\max_{i,j,k,l} \\frac{K_{ij} K_{kl}}{K_{il} K_{kj}} \\sim e^{\\Delta C / \\tau}",
       citations: ["lippe2025uvadlc"]
     },
@@ -744,7 +744,7 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
       slideId: "step-4",
       title: "Rounding Converged Couplings for Hard Test-Time Deployment",
       category: "systems",
-      markdown: "During training, keeping $P$ slightly soft at converged low $\\tau$ preserves useful gradient flow into upstream perception encoders. At test time, robotics and detection pipelines often require a strict one-to-one assignment without fractional splits. Applying a fast exact linear assignment solver (or greedy matching when $P$ is already near-binary) to the converged Sinkhorn matrix yields an exact permutation vertex while inheriting the feature representations trained smoothly through $\\mathcal{B}_N$ [@mena2018sinkhorn; @carion2020detr].",
+      markdown: "During training, keeping $P$ slightly soft at converged low $\\tau$ maintains informative gradients into upstream perception encoders. At test time, robotics and detection pipelines require a strict one-to-one bijection without fractional splits, and greedy row-wise `argmax` can fail by assigning two rows to the same column whenever probabilities sit near a tie. Solving the linear assignment rounding $\\hat{\\Pi} = \\arg\\max_{\\Pi \\in \\mathcal{P}_N} \\langle \\Pi, \\log P_\\tau^* \\rangle$ guarantees a valid permutation vertex while inheriting representations trained smoothly through $\\mathcal{B}_N$ [@mena2018sinkhorn; @carion2020detr].",
       formula: "\\hat{\\Pi} = \\arg\\max_{\\Pi \\in \\mathcal{P}_N} \\langle \\Pi, \\log P_\\tau^* \\rangle",
       citations: ["mena2018sinkhorn", "carion2020detr"]
     }

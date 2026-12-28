@@ -323,36 +323,32 @@ export const labV6PointNetDeepSetsWeaklySup3d: LabDefinition<LabV6Sim> = {
       id: "intro-1",
       kicker: "Set Geometry",
       title: "Why Raw Point Clouds Break Standard MLPs",
-      body: "Imagine scattering ten marbles on a table and writing down each marble's $(x, y)$ position in a notebook. Reading that exact same list from bottom to top describes the exact same physical shape, yet a standard neural network thinks you handed it a completely different object. A 3D LiDAR **point cloud** is an **unordered set** of $N$ points, meaning $N!$ distinct row orderings all represent one physical surface. Flattening those rows into a standard Multi-Layer Perceptron (MLP) wires learned weights to fixed row slots, creating **permutation drift**, a **network architecture artifact** rather than real object motion.\n\nLook at this screen right now. On the left (or top), `10` blue points form an L-bracket labeled with arrival indices `0` through `9` joined by a faint dashed order line, with orange rings highlighting the winning critical points. On the right (or bottom), shuffling those exact points into **Shuffle A** drives red **Flattened MLP Drift** up to `0.561`, whereas green **PointNet Symmetric Drift** sits pinned at `0.000` above the bottom drag handle. Next, we see the simple mathematical trick that guarantees zero permutation drift.",
-      callout:
-        "Flattening an unordered point set forces a standard MLP to treat $N!$ listings of one object as different inputs.",
+      body: "Reading ten scattered marble coordinates from a notebook bottom-to-top describes the exact same physical layout, yet a standard neural network treats it as a completely different object. A 3D LiDAR **point cloud** is an **unordered set** $\\{x_1, \\dots, x_N\\}$ whose $N!$ row permutations $\\pi \\in S_N$ represent one identical surface, requiring strict **permutation invariance** $f(x_{\\pi(1)}, \\dots, x_{\\pi(N)}) = f(x_1, \\dots, x_N)$. Flattening rows into a Multi-Layer Perceptron (MLP) binds learned weights to fixed row slots, creating **permutation drift**, a **network architecture artifact** rather than real object motion.\n\nOn the left panel, `10` blue points form an L-bracket labeled with arrival indices `0` through `9` joined by a faint order path, with orange rings marking winning critical points. On the right panel, shuffling those exact points into **Shuffle A** drives red **Flattened MLP Drift** to `0.561`, while green **PointNet Symmetric Drift** holds at `0.000`. Next, we build the symmetric decomposition that guarantees zero permutation drift.",
+      callout: "Unordered point sets demand $f(\\{x_{\\pi(i)}\\}) = f(\\{x_i\\})$ for all $\\pi \\in S_N$, whereas flattened MLPs tie weights to row slots.",
       presetPatch: { view: "pointnet", permuteOrder: 4, numPoints: 10 }
     },
     {
       id: "intro-2",
       kicker: "Symmetric Aggregation",
       title: "PointNet Max-Pooling Extracts a Critical Skeleton",
-      body: "Slide 1 showed that wiring weights to list slots makes standard MLPs scramble their predictions whenever points arrive in a new order. **PointNet** and **Deep Sets** guarantee exact **permutation invariance** using a clean symmetric decomposition: $f(\\{x_i\\}) = \\rho(\\max_i \\phi(x_i))$. First, one shared per-point network $\\phi$ embeds every coordinate identically using the exact same weights, ignoring list index completely. Next, elementwise **max-pooling** selects the single largest value per feature channel across all $N$ points; because `max` is commutative, shuffling the rows never changes its output. Finally, a post-pooling MLP $\\rho$ classifies the global signature.\n\nSomething remarkable emerges from elementwise max-pooling: only the sparse subset of points attaining those channel maxima actually governs the global output! On the left (or top) canvas right now, just `3` out of `12` points ringed in orange form this **critical-point skeleton**, holding PointNet drift at `0.000` even on Reversed arrival order (while red MLP drift jumps to `0.667`). The tradeoff is that a single global max pool drops fine local neighborhood structure, which PointNet++ restores hierarchically. Next, we turn point features into oriented 3D vehicle boxes.",
-      callout:
-        "Shared per-point weights plus commutative max-pooling guarantee zero permutation drift and reveal a sparse critical skeleton.",
+      body: "Slide 1 showed that binding weights to row slots makes flattened MLPs scramble predictions whenever points arrive in a new order. **PointNet** and **Deep Sets** guarantee exact **permutation invariance** via a symmetric decomposition: $f(\\{x_1, \\dots, x_N\\}) = \\rho(\\max_{i=1..N} \\phi(x_i))$. First, one shared per-point MLP $\\phi$ embeds every coordinate identically regardless of row index; next, commutative channelwise **max-pooling** selects the largest response per channel across all $N$ points; finally, a post-pooling MLP $\\rho$ maps that global signature to predictions.\n\nElementwise max-pooling reveals a striking geometric structure: only the sparse **critical-point skeleton** achieving channelwise maxima actually governs the pooled signature. On the left panel, just `3` out of `12` points ringed in orange lock PointNet drift to `0.000` on Reversed order while red MLP drift jumps to `0.667`. The honest tradeoff is that one global max pool drops fine local neighborhood geometry, which hierarchical PointNet++ restores. Next, we turn point features into oriented 3D vehicle boxes.",
+      callout: "Shared weights $\\phi$ plus commutative max-pooling guarantee zero drift across all $N!$ orderings and expose a sparse critical skeleton.",
       presetPatch: { view: "pointnet", permuteOrder: 1, numPoints: 12 }
     },
     {
       id: "intro-3",
       kicker: "Anchor-Free 3D",
       title: "CenterPoint Eliminates Orientation IoU Cliffs",
-      body: "Slides 1 and 2 encoded unordered LiDAR clouds cleanly. Once those features scatter onto a top-down Bird's-Eye-View (BEV) grid ([Lab V.3](#lab=lidar-sparse-conv-bev-occupancy-fusion)), autonomous vehicles must detect long rectangular cars pointing at any compass heading. Traditional detectors compare vehicles against fixed axis-aligned **anchor boxes**, which triggers a steep **orientation IoU cliff** on a `4.4 m x 1.8 m` sedan. Intersection over Union (shared overlap divided by combined union area) plunges from `100%` at `0` deg to `73%` at `15` deg, `55%` at `30` deg, `41%` at `45` deg, and `26%` at `90` deg, dropping below standard `0.50` and `0.70` positive-match thresholds.\n\n**CenterPoint** removes rectangular anchors altogether. On the left (or top) $7 \\times 7$ BEV grid right now, a purple **isotropic** (rotationally symmetric) 2D Gaussian **center heatmap** marks the vehicle's centroid cleanly regardless of heading, while a lightweight head regresses smooth continuous $(\\sin\\theta, \\cos\\theta)$ yaw to avoid $0^\\circ/360^\\circ$ angle wrap-around jumps. On the right (or bottom), red **Anchor IoU** collapses past `45` deg while green **CenterPeak** stays flat at `100%`. Next, we see how detectors learn sharp pixel masks using only cheap 2D bounding boxes.",
-      callout:
-        "Isotropic Gaussian center heatmaps stay completely invariant across vehicle yaw where fixed anchor boxes suffer overlap cliffs.",
+      body: "Slides 1 and 2 encoded unordered LiDAR sets cleanly; scattering those features onto a top-down BEV grid ([Lab V.3](#lab=lidar-sparse-conv-bev-occupancy-fusion)) requires detecting elongated cars pointing at any heading $\\theta$. Comparing a `4.4 m x 1.8 m` sedan against fixed axis-aligned **anchor boxes** creates a steep **orientation IoU cliff**: overlap plunges from `100%` at `0` deg to `73%` at `15` deg, `55%` at `30` deg, `41%` at `45` deg, and `26%` at `90` deg, falling below standard `0.50` to `0.70` matching cutoffs. **CenterPoint** eliminates rectangular anchors by localizing an **isotropic** Gaussian center peak $\\hat{H}_{x,y} = \\exp(-((x - c_x)^2 + (y - c_y)^2)/(2\\sigma^2))$ and regressing continuous $(\\sin\\theta, \\cos\\theta)$ via $\\hat{\\theta} = \\operatorname{atan2}(\\widehat{\\sin\\theta}, \\widehat{\\cos\\theta})$ to avoid $0^\\circ/360^\\circ$ wrap jumps.\n\nOn the left $7 \\times 7$ BEV grid, the purple circular heatmap marks the centroid cleanly regardless of yaw. On the right curves, red **Anchor IoU** collapses past `45` deg while green **CenterPeak** stays flat at `100%`. Next, we learn pixel masks using only cheap 2D bounding boxes.",
+      callout: "Isotropic center peaks $\\hat{H}_{x,y}$ plus $(\\sin\\theta, \\cos\\theta)$ heading remove rotated-anchor overlap cliffs and angle wrap jumps.",
       presetPatch: { view: "centerpoint", boxYawDeg: 45 }
     },
     {
       id: "intro-4",
       kicker: "Weak Supervision",
       title: "BoxInst Learns Instance Masks from Bounding Boxes",
-      body: "Slides 1 through 3 detected 3D bounding boxes from point sets, yet manipulation robots and lane planners often need crisp pixel-level silhouettes. Tracing exact pixel masks by hand costs roughly ten times more annotation labor than drawing 2D rectangles. **BoxInst** trains pixel-accurate masks from cheap bounding boxes alone using **weak supervision**.\n\nLook at the left (or top) $8 \\times 8$ mask grid right now, where an orange dashed `6x6` tight box wraps a green-outlined `16`-pixel L-silhouette. First, **Multiple Instance Learning (MIL) projection loss** checks the green 1D row-max strip (right) and column-max strip (bottom): every row and column crossing a tight box must hit at least one foreground pixel. Projection loss alone leaves empty corners filled, pinning naive **Box-Fill IoU** at `44.4%` (`16/36` pixels). Adding **pairwise color-affinity smoothness** $w_{pq}(M_p - M_q)^2$ (echoing bilateral Potts edges in [Lab V.2](#lab=potts-mask-sam-temporal-memory)) links similar-colored background neighbors, carving empty corners down to zero and lifting green **BoxInst IoU** to `100.0%`. Next, you will take the controls across all three views.",
-      callout:
-        "Combining box max-projection MIL with color-affinity smoothness recovers sharp instance masks without pixel-level labels.",
+      body: "Slides 1 through 3 detected oriented 3D boxes, yet manipulation and lane planners often need pixel-level silhouettes whose manual polygon labeling costs `~10x` more than tight 2D rectangles. **BoxInst** trains instance masks from bounding boxes alone using two weakly supervised terms: 1D row-max and column-max **Multiple Instance Learning (MIL) projection loss**, $\\mathcal{L}_{\\text{proj}} = \\mathcal{L}_{\\text{MIL}}(\\max_c M, \\tilde{b}_y) + \\mathcal{L}_{\\text{MIL}}(\\max_r M, \\tilde{b}_x)$, enforcing that every box slice contains at least one foreground pixel, plus **pairwise color-affinity smoothness** $\\mathcal{L}_{\\text{pair}} = \\sum_{(p,q)} w_{pq}(M_p - M_q)^2$ (echoing bilateral Potts edges in [Lab V.2](#lab=potts-mask-sam-temporal-memory)).\n\nOn the left $8 \\times 8$ mask grid, an orange dashed `6x6` tight box wraps a green-outlined `16`-pixel L-silhouette beside green 1D row-max and column-max strips. Projection loss alone leaves empty corners filled at naive **Box-Fill IoU** (`44.4%`), whereas color-affinity links carve out matching background corners and lift green **BoxInst IoU** to `100.0%`. Next, you will put all three architectures to the test directly.",
+      callout: "BoxInst pairs tight-box 1D max-projection MIL with color-affinity smoothness to recover crisp masks without pixel labels.",
       presetPatch: { view: "boxinst", milSmoothWeight: 0.45 }
     }
   ],
@@ -360,19 +356,17 @@ export const labV6PointNetDeepSetsWeaklySup3d: LabDefinition<LabV6Sim> = {
   steps: [
     {
       id: "step-1",
-      title: "Permute the Point Cloud and Compare Output Drift",
-      body: "Let us test permutation sensitivity from Slides 1 and 2 directly on the live L-bracket point cloud. On the left (or top), `10` blue points carry arrival indices `0` through `9` joined by a faint dashed line, while orange rings mark the `3` critical points winning elementwise max-pooling. Starting at **Canonical** order (`0`), both networks see the baseline listing, so red **Flattened MLP Drift** and green **PointNet Symmetric Drift** both start at `0.000` on the right (or bottom) bar chart.\n\nRemember that permutation drift is a network architecture artifact rather than physical motion of the L-bracket. Shuffle the point cloud into any non-canonical arrival order using the bottom drag handle or slider, then compare how violently the flattened MLP output shifts while PointNet stays locked at exactly `0.000`.",
-      tryPrompt: "Shuffle the arrival order of the exact same L-bracket points in the PointNet Sets view to expose flattened MLP drift while confirming PointNet stays strictly invariant.",
+      title: "Falsify Order Indifference in Flattened Point-Cloud MLPs",
+      body: "Slides 1 and 2 contrasted slot-dependent flattened MLPs against PointNet's symmetric max-pooling $f(\\{x_i\\}) = \\rho(\\max_i \\phi(x_i))$. On the left panel, `10` blue points form an L-bracket labeled `0` through `9`, with orange rings marking the `3` critical points winning elementwise max-pooling. Starting in **Canonical** order (`0`), both red **Flattened MLP Drift** and green **PointNet Symmetric Drift** read `0.000` on the right bar chart.\n\nA student sees both bars at zero and argues that because both networks receive the exact same `10` $(x, y)$ coordinates of the L-bracket, changing only the arrival ordering of those points cannot change either network's output. Test that claim in the PointNet Sets view by probing a non-canonical arrival order and comparing how both architectures react.",
+      tryPrompt: "Falsify the student's claim in the PointNet Sets view by testing a non-canonical ordering of the exact same L-bracket points and comparing both drift bars.",
       presetPatch: { view: "pointnet", permuteOrder: 0, numPoints: 10 },
       visibleControls: ["view", "permuteOrder", "numPoints"],
       focusHandles: ["sim-handle"],
-      takeaway:
-        "Shared per-point MLPs composed with symmetric max-pooling guarantee zero output drift across all $N!$ input permutations.",
-      whyExplanation:
-        "You just demonstrated exact set symmetry versus slot-dependent flattening. In a flattened linear layer $Wx$, reordering input rows multiplies the same point coordinates by completely different weight columns, producing huge spurious drift (up to `3.045` on Reversed order for `10` points). PointNet passes every point through identical shared weights $\\phi$ and aggregates with commutative max-pooling, yielding an identical vector across every permutation.",
+      takeaway: "Shared per-point embeddings $\\phi$ composed with commutative max-pooling guarantee zero output drift across all $N!$ point-cloud orderings.",
+      whyExplanation: "You just refuted the order-indifference claim and exposed slot-dependent permutation drift (an architecture artifact). In a flattened linear layer $Wx$, reordering input rows multiplies identical $(x, y)$ coordinates by completely different weight columns, producing large spurious drift (up to `3.045` on Reversed order for `10` points). PointNet applies identical shared weights $\\phi$ to every point independently and aggregates via commutative channelwise `max`, locking PointNet drift strictly at `0.000` across all permutations. The tradeoff is losing local k-NN neighborhood geometry unless hierarchical grouping (PointNet++) is added.",
       goal: {
-        prompt: "Permute the L-bracket out of Canonical order in PointNet Sets view so flattened MLP drift rises sharply while PointNet drift remains `0.000`.",
-        hint: "Slide Point Order or the bottom handle away from Canonical (`0`) to Reversed, Cyclic, Even-Odd, or a Shuffle order and watch the red vs green drift bars.",
+        prompt: "Falsify the order-indifference claim by triggering nonzero Flattened MLP Drift while PointNet Drift remains `0.000`.",
+        hint: "In a flattened linear layer $Wx$, what happens when row `0` and row `9` swap slots compared to $\\rho(\\max_i \\phi(x_i))$?",
         check: (sim: LabV6Sim) => sim.view === "pointnet" && sim.permuteOrder >= 1,
         progressText: (sim: LabV6Sim) => `Order = ${ORDER_NAMES[sim.permuteOrder]}`
       },
@@ -382,43 +376,40 @@ export const labV6PointNetDeepSetsWeaklySup3d: LabDefinition<LabV6Sim> = {
         citations: ["qi2017pointnet"]
       },
       microCheck: {
-        question: "Suppose you delete `4` interior points of the L-bracket that are *not* ringed in orange as critical points, leaving the `3` orange critical points intact. What happens to PointNet's pooled global feature vector?",
+        question: "Suppose a LiDAR scan drops `4` interior points from the `10`-point L-bracket, leaving all `3` orange-ringed critical points intact. A teammate claims PointNet's global pooled vector must shift by roughly `40%` because `40%` of the cloud vanished. What is the flaw in their claim?",
         options: [
-          "The pooled vector shrinks proportionally by `40%` because four points disappeared.",
-          "The pooled vector stays completely unchanged because max-pooling depends strictly on the critical points achieving channel maxima.",
-          "PointNet output drift jumps above `1.0` because point indices shifted.",
-          "All remaining points collapse to the origin `(0, 0)`."
+          "PointNet interpolates missing points linearly before running $\\phi$.",
+          "Because channelwise max-pooling depends strictly on the critical points achieving the maximum in each feature channel, deleting non-critical points leaves $\\max_i \\phi(x_i)$ completely unchanged (`0.000` drift).",
+          "PointNet normalizes by point count $N$, so deleting `4` points increases the pooled vector by `1.67x`.",
+          "Deleting interior points changes the arrival indices of the remaining points, scrambling $\\rho$."
         ],
         correctIndex: 1,
-        hint: "Ask which points actually determine the output of $\\max_i \\phi(x_i)$ in each feature channel.",
-        explanation: "Because elementwise max-pooling retains only the winning maximum in each channel, removing non-critical points that do not hold any channel maximum leaves the pooled global signature completely unchanged, explaining PointNet's robustness to sparse point dropout."
+        hint: "If $x_j$ is not the argmax of any channel in $\\max_{i} \\phi(x_i)$, does removing $x_j$ change the maximum value?",
+        explanation: "Elementwise max-pooling discards every non-winning response in each channel. Any point cloud $T$ satisfying $C_S \\subseteq T \\subseteq N_S$ around the critical skeleton $C_S$ yields the exact same pooled feature, explaining PointNet's robustness to sparse LiDAR dropout."
       }
     },
     {
       id: "step-2",
-      title: "Rotate the Vehicle Past the Anchor IoU Cliff",
-      body: "Step 1 guaranteed permutation-invariant point features. Now switch to the **CenterPoint 3D** view to see how BEV object detectors handle rotated vehicles ([Lab V.3](#lab=lidar-sparse-conv-bev-occupancy-fusion)). On the left (or top) $7 \\times 7$ BEV grid, a red dashed `0`-degree axis-aligned anchor box overlaps a green solid vehicle rotated slightly to `5` degrees (`89%` IoU), centered right over a purple isotropic Gaussian center peak. On the right (or bottom), red **Anchor IoU** falls steadily from `100%` at `0` degrees down to `26%` at `90` degrees, whereas green **CenterPeak** remains completely horizontal at `100%`.\n\nRotate the ground-truth vehicle into an oblique heading regime until fixed-anchor overlap plunges below the `50%` positive-matching threshold (`41%` IoU at `45` deg), confirming why keypoint heatmaps plus continuous $(\\sin\\theta, \\cos\\theta)$ regression beat fixed anchors.",
-      tryPrompt: "In the CenterPoint 3D view, rotate the vehicle into an oblique heading regime where the axis-aligned anchor drops below 50% IoU while CenterPeak stays flat at 100%.",
+      title: "Falsify Axis-Aligned Anchor Robustness Under Yaw",
+      body: "Step 1 guaranteed permutation-invariant point features; now in the **CenterPoint 3D** view, the left $7 \\times 7$ BEV grid compares a red dashed `0`-degree axis-aligned anchor against a green solid `4.4 m x 1.8 m` sedan turned slightly to `5` degrees (`89%` Anchor IoU), centered atop a purple isotropic Gaussian center peak (`100%` CenterPeak).\n\nA perception intern inspects that strong `89%` overlap at `5` degrees and conjectures that a single axis-aligned anchor stays above the `50%` positive-matching threshold across moderate-to-oblique headings without needing rotated templates or keypoint heads. Falsify that conjecture in CenterPoint 3D view by finding an oblique heading regime where fixed Anchor IoU plunges below `45%` while CenterPeak holds flat at `100%`.",
+      tryPrompt: "Falsify the single-anchor conjecture in the CenterPoint 3D view by reaching an oblique vehicle heading where Anchor IoU drops below `45%` while CenterPeak stays at `100%`.",
       presetPatch: { view: "centerpoint", boxYawDeg: 5 },
       bridgePages: [
         {
           id: "bridge-v6-2",
           kicker: "From Points to Objects",
           title: "Detecting Oriented 3D Vehicles Without Axis-Aligned Anchors",
-          body: "Step 1 showed how PointNet extracts order-invariant features from unordered LiDAR point sets. Detectors scatter those features onto a top-down Bird's-Eye-View grid to find cars, cyclists, and pedestrians. Immediately a geometric headache appears: real vehicles are elongated rectangles pointing in any compass direction, so comparing them against a fixed unrotated anchor box causes severe overlap cliffs whenever a car turns diagonally.\n\nTiling dozens of rotated anchor templates at every grid cell wastes compute and still quantizes heading coarsely. **CenterPoint** replaces rectangular templates with a rotation-symmetric circular Gaussian keypoint heatmap and regresses continuous $(\\sin\\theta, \\cos\\theta)$ heading smoothly. Next, you will rotate a vehicle past the anchor overlap cliff.",
-          callout:
-            "CenterPoint replaces discrete rotated anchor templates with an isotropic center heatmap and continuous heading regression."
+          body: "Step 1 extracted permutation-invariant features from unordered LiDAR sets, which detectors scatter onto a top-down BEV grid. Elongated vehicles pointing at arbitrary compass headings immediately break fixed axis-aligned anchors, while enumerating dense rotated anchors at every cell wastes compute and quantizes orientation coarsely.\n\n**CenterPoint** detects rotation-invariant circular Gaussian center peaks $\\hat{H}_{x,y}$ and regresses smooth continuous $(\\sin\\theta, \\cos\\theta)$ heading. Next, you will test whether a single fixed anchor survives oblique vehicle rotations compared against a center heatmap.",
+          callout: "CenterPoint replaces discrete rotated anchors with an isotropic center heatmap and continuous $(\\sin\\theta, \\cos\\theta)$ regression."
         }
       ],
       visibleControls: ["view", "boxYawDeg"],
       focusHandles: ["sim-handle"],
-      takeaway:
-        "CenterPoint eliminates orientation IoU cliffs by detecting rotation-invariant center keypoints and regressing continuous sine/cosine yaw.",
-      whyExplanation:
-        "You just drove a rotated vehicle past the fixed-anchor overlap cliff. Elongated `4.4 m x 1.8 m` boxes lose shared area rapidly once tilted away from grid axes, dropping Anchor IoU to `41%` at `45` degrees and causing anchor-based detectors to drop true positives. By contrast, a circular Gaussian target depends strictly on centroid distance, holding CenterPeak at `100%` for every heading while $(\\sin\\theta, \\cos\\theta)$ regression predicts smooth orientation without wrap-around discontinuities.",
+      takeaway: "Elongated vehicles suffer sharp fixed-anchor IoU cliffs at oblique headings, whereas isotropic CenterPoint heatmaps stay `100%` rotation-invariant.",
+      whyExplanation: "You just refuted the single-anchor conjecture and hit the orientation IoU cliff. Because a `4.4 m x 1.8 m` sedan has a `2.44:1` aspect ratio, rotating it to `45` degrees leaves only `41%` polygon intersection over union with a `0`-degree anchor (`26%` at `90` degrees), dropping true vehicles below standard `0.50` to `0.70` positive-match thresholds. CenterPoint's circular Gaussian target $\\hat{H}_{x,y} = \\exp(-\\|p - c\\|^2/(2\\sigma^2))$ depends purely on centroid distance, holding CenterPeak at `100%` across every heading while $(\\sin\\theta, \\cos\\theta)$ regression removes $0^\\circ/360^\\circ$ wrap cliffs.",
       goal: {
-        prompt: "Rotate the vehicle into an oblique heading regime in CenterPoint 3D view where fixed Anchor IoU falls below `45%` while CenterPeak holds at `100%`.",
-        hint: "Drag the yaw handle rightward or increase Box Yaw (deg) toward the middle or upper half of the curve and watch the blue marker drop below 0.5.",
+        prompt: "Falsify the single-anchor conjecture by finding an oblique vehicle heading where fixed Anchor IoU falls below `45%` while CenterPeak stays at `100%`.",
+        hint: "For a `4.4 m x 1.8 m` rectangle compared against a `0`-degree anchor, why does shared overlap plummet as yaw turns away from the grid axes while $\\hat{H}_{x,y}$ remains invariant?",
         check: (sim: LabV6Sim) => sim.view === "centerpoint" && sim.boxYawDeg >= 45,
         progressText: (sim: LabV6Sim) => `Box Yaw = ${sim.boxYawDeg} deg`
       },
@@ -428,43 +419,40 @@ export const labV6PointNetDeepSetsWeaklySup3d: LabDefinition<LabV6Sim> = {
         citations: ["yin2021centerpoint"]
       },
       microCheck: {
-        question: "Why does CenterPoint regress two continuous values $(\\sin\\theta, \\cos\\theta)$ and recover heading with $\\operatorname{atan2}$ instead of regressing a single scalar angle $\\theta \\in [0^\\circ, 360^\\circ)$ directly?",
+        question: "Suppose CenterPoint instead regressed a single scalar yaw angle $\\theta \\in [0^\\circ, 360^\\circ)$ with L2 loss. A car points at true heading `1°` while the network predicts `359°` (just `2°` off physically). Why does scalar L2 regression misbehave here while $(\\sin\\theta, \\cos\\theta)$ regression handles it smoothly?",
         options: [
-          "Direct scalar regression suffers a sharp discontinuity where `359°` and `1°` sit far apart numerically despite pointing almost identically, whereas $(\\sin\\theta, \\cos\\theta)$ varies smoothly on the unit circle.",
-          "Scalar angles cannot be computed on a 2D Bird's-Eye-View grid.",
-          "Sine and cosine values are always strictly positive for every vehicle heading.",
-          "Regressing two channels automatically doubles the isotropic Gaussian radius $\\sigma$."
+          "Scalar L2 sees a massive `358°` numeric error and pushes the prediction backward through `180°`, whereas $(\\sin\\theta, \\cos\\theta)$ places `1°` and `359°` right next to each other on the unit circle $S^1$.",
+          "Scalar yaw angles cannot be differentiated inside BEV convolutional heads.",
+          "The $\\operatorname{atan2}$ function restricts vehicle headings strictly to `[0°, 90°]`.",
+          "Regressing two channels eliminates the need to predict box length and width."
         ],
         correctIndex: 0,
-        hint: "Compare the numeric distance between `359` and `1` against the Euclidean distance between their points on the unit circle.",
-        explanation: "Angle wrap-around creates an artificial `358`-degree loss cliff between `359°` and `1°`. Mapping heading onto $(\\sin\\theta, \\cos\\theta)$ makes the regression target continuous everywhere on $S^1$."
+        hint: "How does numeric gap $|359 - 1|$ on `[0, 360)` compare to Euclidean distance $\\|(\\cos 359^\\circ, \\sin 359^\\circ) - (\\cos 1^\\circ, \\sin 1^\\circ)\\|_2$ on the unit circle?",
+        explanation: "Wrapping `[0°, 360°)` creates an artificial `358°` discontinuity between `359°` and `1°`. Embedding heading as $(\\sin\\theta, \\cos\\theta)$ on $S^1$ makes distance smooth everywhere, with $\\operatorname{atan2}$ recovering the angle cleanly."
       }
     },
     {
       id: "step-3",
-      title: "Enforce Color Affinity to Carve Out Box Corners",
-      body: "Step 2 detected oriented boxes cleanly, yet manipulation and segmentation tasks still want pixel-level silhouettes without paying for manual pixel masks. Switch into the **BoxInst MIL** view to examine weak box supervision from Slide 4. On the left (or top) $8 \\times 8$ mask grid, an orange dashed `6x6` tight bounding box wraps a green-outlined `16`-pixel L-silhouette, flanked by green 1D row-max and column-max projection strips.\n\nRight now, pairwise color-affinity regularization is switched off (`0.00`). Notice that the predicted blue mask satisfies every single row-max and column-max projection perfectly, yet leaks foreground probability into all empty background corners, trapping **BoxInst IoU** tied with naive **Box-Fill IoU** at `44.4%` (`Pair Loss = 5.70`). Strengthen pairwise color-affinity smoothness until similar-colored background neighbors carve out the empty corners and lift BoxInst IoU cleanly toward `100.0%`.",
-      tryPrompt: "In the BoxInst MIL view, activate strong color-affinity pairwise regularization so uniform background similarity carves out the empty box corners and recovers the sharp L-silhouette.",
+      title: "Falsify Projection-Only Mask Recovery in BoxInst",
+      body: "Step 2 localized oriented boxes cleanly; now in the **BoxInst MIL** view, the left $8 \\times 8$ mask grid wraps a green-outlined `16`-pixel L-silhouette inside an orange dashed `6x6` tight bounding box, flanked by green 1D row-max and column-max strips. At the starting zero smoothness setting (`0.00`), every row and column projection matches `100%`, yet blue probability fills empty box corners, pinning **BoxInst IoU** at naive **Box-Fill IoU** (`44.4%`, `Pair Loss = 5.70`).\n\nAn annotator inspects the perfect green row and column strips and claims that matching every tight-box 1D max-projection already uniquely pins down the L-silhouette without any image appearance cue. Falsify that claim by finding a regularization regime that carves out the empty background corners and lifts BoxInst IoU cleanly above naive Box-Fill toward `100%`.",
+      tryPrompt: "Falsify the projection-only claim in the BoxInst MIL view by finding a regularization regime that clears empty box corners and lifts BoxInst IoU cleanly above naive Box-Fill.",
       presetPatch: { view: "boxinst", milSmoothWeight: 0.0 },
       bridgePages: [
         {
           id: "bridge-v6-3",
           kicker: "Weak Mask Supervision",
           title: "Turning Cheap 2D Bounding Boxes into Pixel-Level Segmentation Masks",
-          body: "Step 2 showed how modern detectors localize objects accurately with bounding boxes. Yet grasping, lane keeping, and occlusion handling still benefit from pixel-level silhouettes. Tracing exact pixel polygons across millions of training images is prohibitively expensive, whereas tight 2D bounding boxes are fast and cheap to label.\n\n**BoxInst** bridges that gap using two complementary weakly supervised losses: 1D row-max and column-max **MIL projection loss** pins down object extent inside the box, while **color-affinity pairwise loss** leverages image appearance to clear empty background corners. Next, you will strengthen pairwise affinity and watch the L-shape emerge cleanly.",
-          callout:
-            "Projection MIL constrains object span while pairwise color affinity clears empty background corners."
+          body: "Step 2 detected oriented boxes cleanly, yet grasping and obstacle avoidance still benefit from pixel-level silhouettes without paying `10x` for manual polygon labels. **BoxInst** replaces pixel masks with two weakly supervised box losses: 1D row-max and column-max **MIL projection loss** $\\mathcal{L}_{\\text{proj}}$ and **pairwise color-affinity loss** $\\mathcal{L}_{\\text{pair}} = \\sum_{(p,q)} w_{pq}(M_p - M_q)^2$.\n\nNext, you will test whether satisfying 1D max-projection constraints alone recovers a non-rectangular L-silhouette or what extra constraint clears empty box corners.",
+          callout: "Projection MIL constrains bounding extent while pairwise color affinity clears empty background corners."
         }
       ],
       visibleControls: ["view", "milSmoothWeight"],
       focusHandles: ["sim-handle"],
-      takeaway:
-        "Pairing tight-box max-projection MIL with color-affinity pairwise regularization recovers sharp masks without pixel-level labels.",
-      whyExplanation:
-        "You just saw why BoxInst needs both terms working together. Taking the maximum across each row or column only enforces that *at least one* pixel per slice is foreground, so MIL projection loss never penalizes extra probability spilling into empty corners inside the tight box. Turning up color-affinity pairwise smoothness $w_{pq}(M_p - M_q)^2$ links uniform-colored background neighbors across the box boundary, propagating zeros cleanly into the empty corners and lifting IoU from `44.4%` to `100.0%`.",
+      takeaway: "Projection MIL alone leaves empty corners unconstrained (`max = 1`); pairing it with color-affinity smoothness recovers crisp silhouettes from boxes alone.",
+      whyExplanation: "You just refuted the projection-only claim and saw why BoxInst requires both losses together. Every row and column crossing the `6x6` tight box already contains a real foreground pixel of the L-shape, so setting empty corner pixels to `1` or `0` produces the exact same `max = 1` projection and zero $\\mathcal{L}_{\\text{proj}}$, trapping IoU at `16/36 = 44.4%`. Activating color-affinity smoothness ($\\ge 0.50$) links uniform-colored background pixels across the box border via $w_{pq}(M_p - M_q)^2$, propagating zeros into the empty corners and lifting BoxInst IoU to `100.0%`. The honest failure mode is camouflage: if background and foreground share identical LAB color, affinity cannot separate them.",
       goal: {
-        prompt: "Activate strong color-affinity regularization in BoxInst MIL view so empty box corners clear out and BoxInst IoU jumps cleanly above naive Box-Fill.",
-        hint: "Drag the smoothness handle rightward or raise Pairwise Smoothness into the upper half of its slider while watching empty corners fade white and green BoxInst IoU climb.",
+        prompt: "Falsify the projection-only claim by clearing empty box corners so BoxInst IoU climbs cleanly above naive Box-Fill (`44.4%`).",
+        hint: "If an empty corner pixel inside a tight box flips from `1` to `0`, do the row-max or column-max projections change, and which loss term couples that corner to matching outside background pixels?",
         check: (sim: LabV6Sim) => sim.view === "boxinst" && sim.milSmoothWeight >= 0.5,
         progressText: (sim: LabV6Sim) => `Pairwise Smoothness = ${sim.milSmoothWeight.toFixed(2)}`
       },
@@ -474,16 +462,16 @@ export const labV6PointNetDeepSetsWeaklySup3d: LabDefinition<LabV6Sim> = {
         citations: ["tian2021boxinst"]
       },
       microCheck: {
-        question: "Under what visual scene condition can BoxInst's color-affinity pairwise loss struggle to carve out an empty background corner inside a bounding box?",
+        question: "BoxInst achieves `~90%` of fully supervised Mask R-CNN accuracy on bright objects, yet fails badly when segmenting a matte-black car parked over a dark asphalt shadow. Which component of BoxInst breaks in that camouflage regime?",
         options: [
-          "When the object is bright red against a contrasting white background.",
-          "When the empty background corner shares nearly identical color and texture with the foreground object (camouflage), giving high color affinity across the true object boundary.",
-          "When the bounding box is drawn tightly around all four sides of the object.",
-          "When the image has more than eight rows and columns."
+          "The 1D row-max and column-max MIL projection loss stops firing on dark bounding boxes.",
+          "Pairwise LAB color affinity $S_e = \\exp(-\\|c_p - c_q\\|_2 / \\theta)$ stays high across the true car-shadow boundary because their colors match closely, causing smoothness to bleed foreground into empty corners or erode the car.",
+          "Bounding-box annotations cannot be drawn tightly around dark vehicles.",
+          "Max-pooling along rows becomes non-differentiable whenever pixel intensity is low."
         ],
         correctIndex: 1,
-        hint: "Think about what color affinity $w_{pq}$ equals when foreground and background pixels have almost identical LAB colors.",
-        explanation: "Pairwise color affinity assumes nearby pixels with similar color share the same foreground/background label. If a dark car sits on dark asphalt shadow with identical color, affinity cannot easily separate the empty corner from the object."
+        hint: "What does color similarity $S_e = \\exp(-\\|c_p - c_q\\|_2/\\theta)$ evaluate to when a foreground car pixel and an adjacent shadow pixel have almost identical LAB colors?",
+        explanation: "Pairwise color affinity assumes high-similarity neighbors share the same label. Under color camouflage ($\\|c_p - c_q\\|_2 \\approx 0$), high $S_e$ spans the true object border, letting the mask bleed across the boundary."
       }
     }
   ],
@@ -491,73 +479,73 @@ export const labV6PointNetDeepSetsWeaklySup3d: LabDefinition<LabV6Sim> = {
   masteryQuiz: [
     {
       id: "q1",
-      title: "PointNet Permutation Invariance",
-      question: "A LiDAR sensor streams the exact same `10` points of a road sign in reversed scan order. Why does a flattened MLP change its prediction while PointNet outputs the exact same vector?",
+      title: "Max-Pooling vs Sum-Pooling Under LiDAR Density Shift",
+      question: "A distant pedestrian returns `12` LiDAR points while an identical nearby pedestrian returns `120` points densely sampling the same outer body silhouette. Compare how Deep Sets **sum-pooling** ($\\sum_i \\phi(x_i)$) versus PointNet **max-pooling** ($\\max_i \\phi(x_i)$) responds to that `10x` point-density jump.",
       options: [
-        "PointNet sorts all points alphabetically by intensity before applying an MLP.",
-        "A flattened MLP binds learned weights to fixed row slots, whereas PointNet applies one shared MLP per point and aggregates with commutative elementwise max-pooling.",
-        "Standard MLPs cannot accept negative $x$ or $y$ coordinates.",
-        "PointNet converts the point cloud into an axis-aligned 2D bounding box first."
+        "Both sum-pooling and max-pooling stay strictly invariant to duplicating points along the same surface.",
+        "Sum-pooling scales up roughly `10x` with point count (sensitive to sampling density), whereas max-pooling retains only channelwise envelope maxima and remains largely invariant to duplicated interior points.",
+        "Max-pooling breaks permutation invariance when point count $N$ increases from `12` to `120`.",
+        "Sum-pooling drops `108` points automatically to match the `12`-point critical skeleton."
       ],
       correctIndex: 1,
-      hint: "Compare how swapping two rows affects a fixed matrix multiply $Wx$ versus $\\rho(\\max_i \\phi(x_i))$.",
-      explanation: "In a flattened MLP, swapping row `0` and row `9` feeds each coordinate into different weight columns. Sharing $\\phi$ across all points and pooling with commutative `max` makes PointNet invariant to all $N!$ orderings."
+      hint: "When the same point $x$ is observed ten times, how does $\\sum_{i=1}^{10} \\phi(x)$ differ from $\\max_{i=1..10} \\phi(x)$?",
+      explanation: "Sum-pooling is multiset-injective and grows linearly with point density, whereas elementwise max-pooling is idempotent ($\\max(a, a) = a$), focusing on the outer critical skeleton and staying resilient to varying LiDAR scan density."
     },
     {
       id: "q2",
-      title: "Critical Point Skeleton",
-      question: "What defines PointNet's **critical point set**, and what geometric insight does it reveal?",
+      title: "Upper Bound on PointNet's Critical Point Skeleton",
+      question: "A PointNet encoder maps each 3D point $x_i$ into a $K = 1024$-dimensional embedding $\\phi(x_i) \\in \\mathbb{R}^{1024}$ before channelwise max-pooling over $N = 10,000$ input points. What is the maximum possible number of distinct points in the critical point set $C_S$?",
       options: [
-        "They are always the points closest to the LiDAR sensor origin.",
-        "They are outlier points discarded by RANSAC before classification.",
-        "They are the sparse subset of points whose per-point embeddings achieve the channelwise maxima inside max-pooling, forming a skeleton that completely determines the pooled global feature.",
-        "They are the only points that receive gradients during shared MLP initialization."
+        "All `10,000` points must belong to $C_S$ whenever the cloud has no duplicate coordinates.",
+        "Exactly `3` points, because points live in 3D Euclidean space $\\mathbb{R}^3$.",
+        "At most $K = 1024$ points, because each of the $K$ feature channels selects at most one winning point in $\\max_{i=1..N} \\phi_k(x_i)$.",
+        "At most $\\log_2(10,000) \\approx 14$ points due to hierarchical downsampling."
       ],
       correctIndex: 2,
-      hint: "Think about which points actually win at least one feature channel inside $\\max_i \\phi(x_i)$.",
-      explanation: "Because elementwise max-pooling keeps only the winning value in each feature channel, the sparse critical points achieving those maxima span the shape's boundary skeleton and determine the pooled global representation."
+      hint: "How many independent scalar maxima are computed across a $K$-dimensional embedding $\\phi(x_i) \\in \\mathbb{R}^K$?",
+      explanation: "Each of the $K = 1024$ output channels has one maximum value attained by one input point (and some points win multiple channels), strictly bounding $|C_S| \\le K = 1024$ regardless of how large $N$ is."
     },
     {
       id: "q3",
-      title: "CenterPoint Keypoint Detection",
-      question: "Why does CenterPoint avoid the sharp recall drop that fixed axis-aligned 3D anchors experience when an elongated vehicle rotates to `45` degrees?",
+      title: "Aspect Ratio and the CenterPoint Orientation Cliff",
+      question: "A `10 m x 2.5 m` semi-truck (`4:1` aspect ratio) and a `2 m x 2 m` square pallet (`1:1` aspect ratio) both rotate `45` degrees away from a `0`-degree axis-aligned anchor of matching dimensions. How do their fixed-anchor IoU drops compare, and how does CenterPoint's heatmap respond to both?",
       options: [
-        "Its circular Gaussian center heatmap peak stays `100%` invariant to vehicle yaw while a separate head regresses smooth continuous $(\\sin\\theta, \\cos\\theta)$ orientation.",
-        "It rotates the entire LiDAR sensor mechanically to match every vehicle's heading.",
-        "It replaces bounding boxes with 1D row-max and column-max projections.",
-        "It expands every anchor box until its IoU reaches `1.0` at all angles."
+        "The elongated `4:1` truck suffers a far steeper anchor IoU cliff than the square pallet (`~28%` vs `~71%`), whereas CenterPoint's isotropic Gaussian peak stays `100%` invariant for both.",
+        "Both suffer the exact same `41%` anchor IoU at `45` degrees because IoU depends only on yaw angle.",
+        "The square pallet suffers a steeper anchor IoU drop because its corners sit farther from the centroid.",
+        "CenterPoint's circular Gaussian peak drops to `28%` on the `4:1` truck because trucks are non-circular."
       ],
       correctIndex: 0,
-      hint: "Compare rotational symmetry of a circular centroid peak against a fixed elongated rectangle.",
-      explanation: "An elongated fixed anchor loses over half its overlap by `45` degrees. CenterPoint localizes the vehicle's rotation-invariant center peak first and regresses continuous $(\\sin\\theta, \\cos\\theta)$ heading cleanly."
+      hint: "At `45°` rotation, how does the overlap of two crossed `4:1` rectangles compare to two crossed `1:1` squares, and what happens to $\\hat{H}_{x,y}$ at centroid $(c_x, c_y)$?",
+      explanation: "Higher aspect ratio amplifies fixed-anchor overlap loss under rotation (`4:1` drops below `0.30` IoU at `45°`). CenterPoint evaluates an isotropic peak at the centroid $(c_x, c_y)$, staying `100%` invariant to both aspect ratio and yaw."
     },
     {
       id: "q4",
-      title: "BoxInst Weak Mask Supervision",
-      question: "Without any pixel-level mask annotations, what exact ground-truth constraint can BoxInst derive directly from a tight 2D bounding box?",
+      title: "MIL Positive vs Negative Row/Column Bags in BoxInst",
+      question: "An `8 x 8` image contains a tight `6 x 6` bounding box spanning rows `1..6` and columns `1..6`, leaving rows `0` and `7` outside the box. What exact Multiple Instance Learning (MIL) bag targets does BoxInst derive for row `3` versus row `0`?",
       options: [
-        "Exact 3D surface normals for every pixel inside the box.",
-        "Exact stereo baseline and focal length for the camera.",
-        "Exact foreground labels for all four interior corners of the box.",
-        "Exact 1D horizontal row-max and vertical column-max projection masks showing which rows and columns contain at least one foreground pixel."
+        "Every single pixel in row `3` must equal `1`, and every pixel in row `0` must equal `0`.",
+        "The average of row `3` must equal `0.50`, and the average of row `0` must equal `0.00`.",
+        "Row `3` has no supervision because the object might not fill all `6` columns.",
+        "Row `3` is a positive bag requiring $\\max_c M_{3,c} = 1$ (at least one foreground pixel), whereas row `0` is a negative bag requiring $\\max_c M_{0,c} = 0$ (every pixel in row `0` must be `0`)."
       ],
       correctIndex: 3,
-      hint: "If a box is drawn tightly around an object, what must the maximum mask value along every row and column inside that box equal?",
-      explanation: "Every row and column spanning a tight bounding box contains at least one foreground pixel, while rows and columns outside contain none, giving exact 1D max-projection supervision for MIL loss."
+      hint: "If a bounding box is tight around the object, what does $\\max_c M_{r,c} = 1$ versus $\\max_c M_{r,c} = 0$ imply for the pixels in row $r$?",
+      explanation: "In MIL, a positive bag (`max = 1`) requires *at least one* foreground pixel along the row, while a negative bag outside the box (`max = 0`) forces *every* pixel in that row to zero."
     },
     {
       id: "q5",
-      title: "BoxInst Pairwise Affinity",
-      question: "Why does training BoxInst with MIL projection loss alone (`Pairwise Smoothness = 0`) leave an L-shaped object stuck at the same `44.4%` IoU as filling the entire rectangular box?",
+      title: "Connecting BoxInst Pairwise Affinity to Lab V.2 Potts CRFs",
+      question: "Why does BoxInst's pairwise color-affinity loss $\\mathcal{L}_{\\text{pair}}$ succeed in carving out the `20` empty background pixels inside a tight `6 x 6` box around a `16`-pixel L-shape even though $\\mathcal{L}_{\\text{proj}}$ alone stalls at `44.4%` IoU?",
       options: [
-        "Because projection loss deletes all foreground pixels inside the L-shape.",
-        "Because filling empty background corners still satisfies every row-max and column-max slice (`max = 1`), leaving corners unconstrained without color-affinity smoothness.",
-        "Because MIL loss requires at least `16` points in a PointNet critical skeleton.",
-        "Because setting pairwise smoothness to zero disables the bounding box coordinates."
+        "Because $\\mathcal{L}_{\\text{pair}}$ replaces 1D row-max projections with 3D PointNet max-pooling.",
+        "Because empty box corners share uniform color with outside negative-bag background pixels (`M = 0`), so high color affinity $w_{pq}$ propagates `0` probabilities inward across the box edge without violating any `max = 1` row/column projection.",
+        "Because $\\mathcal{L}_{\\text{pair}}$ forces total foreground pixel area to equal exactly `25%` of the bounding box.",
+        "Because $\\mathcal{L}_{\\text{pair}}$ disables gradients on all foreground pixels inside the L-shape."
       ],
       correctIndex: 1,
-      hint: "Check whether setting an empty corner pixel to `1` violates `max_c M = 1` or `max_r M = 1` inside a tight box.",
-      explanation: "Row and column maxima equal `1` whether an empty corner pixel is `0` or `1`. Pairwise color-affinity regularization is needed to propagate background confidence across uniform pixels and clear the empty corners."
+      hint: "Outside the box, negative-bag MIL pins background pixels to `0`; how does high color affinity $w_{pq}$ communicate that `0` label into matching empty corners inside the box?",
+      explanation: "Negative-bag MIL fixes outside background pixels to `0`, while positive-bag MIL allows empty corners inside the box to be either `0` or `1`. High color affinity between matching background neighbors across the box border pulls empty corners down to `0` (echoing bilateral Potts smoothing in Lab V.2)."
     }
   ],
 
@@ -567,7 +555,7 @@ export const labV6PointNetDeepSetsWeaklySup3d: LabDefinition<LabV6Sim> = {
       slideId: "intro-1",
       title: "Group Symmetry and Permutation Invariance on Point Sets",
       category: "theory",
-      markdown: "A point cloud of $N$ 3D coordinates is mathematically an element of the quotient space $(\\mathbb{R}^3)^N / S_N$, where $S_N$ is the symmetric group of all $N!$ row permutations. Any network $f$ processing raw clouds must satisfy $f(x_{\\pi(1)}, \\dots, x_{\\pi(N)}) = f(x_1, \\dots, x_N)$ for every $\\pi \\in S_N$. Standard flattened MLPs break this symmetry completely, forcing sample complexity to scale combinatorially if the model tries to memorize arbitrary scan orders via data augmentation.",
+      markdown: "A point cloud of $N$ 3D coordinates lives in the quotient space $(\\mathbb{R}^3)^N / S_N$, where $S_N$ is the symmetric group of all $N!$ row permutations. Any valid set network must satisfy $f(x_{\\pi(1)}, \\dots, x_{\\pi(N)}) = f(x_1, \\dots, x_N)$ for every $\\pi \\in S_N$. Flattening points into a standard MLP breaks $S_N$ symmetry completely, forcing sample complexity to grow combinatorially if the model tries to memorize arbitrary LiDAR scan orders via data augmentation instead of baking symmetry into the architecture.",
       formula: "f\\!\\left(\\{x_{\\pi(1)}, \\dots, x_{\\pi(N)}\\}\\right) = f\\!\\left(\\{x_1, \\dots, x_N\\}\\right) \\quad \\forall \\pi \\in S_N",
       citations: ["qi2017pointnet"]
     },
@@ -576,70 +564,70 @@ export const labV6PointNetDeepSetsWeaklySup3d: LabDefinition<LabV6Sim> = {
       slideId: "intro-2",
       title: "PointNet Universal Approximation Theorem and Critical Point Bounds",
       category: "architecture",
-      markdown: "Qi et al. (2017) proved that any continuous set function with respect to the Hausdorff metric can be approximated arbitrarily closely by $\\gamma(\\max_{i=1..N} h(x_i))$ given a sufficiently wide bottleneck dimension $K$. Crucially, the proof guarantees a finite critical point subset $C_S \\subseteq S$ with $|C_S| \\le K$ and an upper-bound shape $N_S$ such that any point cloud $T$ satisfying $C_S \\subseteq T \\subseteq N_S$ yields the exact same pooled output, explaining both PointNet's robustness to point dropout and its inability to capture fine local geometry without hierarchical grouping.",
+      markdown: "Qi et al. (2017) proved that any continuous set function under the Hausdorff metric can be approximated arbitrarily closely by $\\gamma(\\max_{i=1..N} h(x_i))$ given a sufficiently wide bottleneck $K$. The proof constructs a finite critical subset $C_S \\subseteq S$ with $|C_S| \\le K$ and upper-bound shape $N_S$ such that every cloud $T$ with $C_S \\subseteq T \\subseteq N_S$ produces the identical pooled vector, proving both PointNet's stability under sparse point dropout and its inability to resolve fine local curvature without hierarchical PointNet++ grouping.",
       formula: "C_S \\subseteq T \\subseteq N_S \\implies \\max_{x \\in T} h(x) = \\max_{x \\in S} h(x), \\qquad |C_S| \\le K",
       citations: ["qi2017pointnet"]
     },
     {
       id: "dd-intro-3",
       slideId: "intro-3",
-      title: "CenterPoint Anchor-Free 3D Detection and Velocity Heads",
+      title: "CenterPoint Anchor-Free 3D Detection, Focal Loss, and Velocity Heads",
       category: "architecture",
-      markdown: "Yin, Zhou, and Krahenbuhl (2021) build CenterPoint atop a sparse 3D voxel encoder (VoxelNet or PointPillars) collapsed to BEV. Stage one predicts a per-class keypoint heatmap trained with penalty-reduced focal loss around isotropic Gaussian peaks, then extracts local maxima to regress sub-voxel center offset, 3D dimensions $(l, w, h)$, height $z$, continuous heading $(\\sin\\theta, \\cos\\theta)$, and BEV velocity $(v_x, v_y)$ for fast closest-point tracking without rotated anchor enumeration.",
+      markdown: "Yin, Zhou, and Krahenbuhl (2021) place CenterPoint atop a sparse 3D voxel encoder (VoxelNet or PointPillars) projected to BEV. Stage one trains a per-class keypoint heatmap with penalty-reduced focal loss around isotropic Gaussian peaks, then extracts local maxima to regress sub-voxel center offset, 3D dimensions $(l, w, h)$, elevation $z$, continuous heading $(\\sin\\theta, \\cos\\theta)$, and BEV velocity $(v_x, v_y)$, replacing both rotated anchor enumeration and complex Kalman association with simple closest-point center tracking.",
       formula: "\\hat{Y}_{x,y,c} = \\exp\\!\\left(-\\frac{(x - \\tilde{p}_x)^2 + (y - \\tilde{p}_y)^2}{2\\sigma_p^2}\\right), \\qquad \\hat{\\theta} = \\operatorname{atan2}(\\widehat{\\sin\\theta}, \\widehat{\\cos\\theta})",
       citations: ["yin2021centerpoint", "graham2018submanifold"]
     },
     {
       id: "dd-intro-4",
       slideId: "intro-4",
-      title: "BoxInst Weakly Supervised Projection and Color-Affinity Losses",
+      title: "BoxInst Weakly Supervised Projection Dice and Color-Affinity Losses",
       category: "theory",
-      markdown: "Tian et al. (2021) replace pixel-mask supervision inside CondInst with two box-only losses. The projection loss applies Dice loss between the predicted mask's 1D row-max / column-max projections and the ground-truth box projections, enforcing tight span coverage. The pairwise affinity loss supervises undirected edges $(p, q)$ in a $3 \\times 3$ dilated neighborhood whose LAB color similarity $S_e = \\exp(-\\|c_p - c_q\\|_2 / \\theta)$ exceeds a high-confidence threshold $\\tau$, pushing similar-colored neighbors to agree on foreground/background probabilities.",
+      markdown: "Tian et al. (2021) replace pixel-mask supervision inside CondInst with two box-only losses. The projection term applies Dice loss between 1D row-max / column-max mask projections and ground-truth tight-box projections, enforcing exact span without constraining interior corners. The pairwise term supervises undirected edges $(p, q)$ in a $3 \\times 3$ dilated neighborhood whose CIE LAB color similarity $S_e = \\exp(-\\|c_p - c_q\\|_2 / \\theta)$ exceeds threshold $\\tau$, propagating outside negative-bag zeros into matching empty box corners.",
       formula: "\\mathcal{L}_{\\text{BoxInst}} = \\mathcal{L}_{\\text{proj}} + \\lambda\\,\\mathcal{L}_{\\text{pair}}, \\qquad S_e = \\exp\\!\\left(-\\frac{\\|c_p - c_q\\|_2}{\\theta}\\right)",
       citations: ["tian2021boxinst", "boykov2001graphcuts"]
     },
     {
       id: "dd-step-1",
       slideId: "step-1",
-      title: "Max vs Sum vs Mean Pooling in Deep Sets Architectures",
+      title: "Max vs Sum vs Mean Pooling Inductives in Deep Sets",
       category: "theory",
-      markdown: "Any commutative pooling operator preserves permutation invariance, yet max, sum, and mean encode different inductive biases. Elementwise sum pooling (Deep Sets) is strictly injective over multisets and captures point density/counts, whereas elementwise max pooling (PointNet) is invariant to duplicated points and focuses purely on the outer geometric envelope (the critical skeleton), making it resilient to LiDAR sampling density variation across distance.",
+      markdown: "While max, sum, and mean pooling all guarantee $S_N$ permutation invariance, they encode sharply different geometric inductive biases. Sum pooling (Deep Sets) is strictly injective over multisets and tracks point cardinality/density, making it ideal for particle mass conservation yet sensitive to range-dependent LiDAR point dropout. Elementwise max pooling (PointNet) is idempotent to duplicate points and extracts the outer critical envelope, giving superior robustness to uneven scanning density at the cost of ignoring interior point counts.",
       formula: "g_{\\text{max}}(S) = \\max_{x \\in S} \\phi(x) \\quad \\text{vs} \\quad g_{\\text{sum}}(S) = \\sum_{x \\in S} \\phi(x)",
       citations: ["qi2017pointnet"]
     },
     {
       id: "dd-bridge-v6-2",
       slideId: "bridge-v6-2",
-      title: "PointPillars and Sparse Voxel Scatter onto BEV Grids",
+      title: "PointPillars and Permutation-Invariant Voxel Scatter onto BEV",
       category: "systems",
-      markdown: "To feed unordered LiDAR sets into fast 2D CNN or CenterPoint BEV heads, PointPillars groups raw points into vertical columns (pillars), applies a lightweight PointNet inside each non-empty pillar to obtain one fixed-size feature vector per pillar, and scatters those features back onto a 2D BEV pseudo-image. This hybrid design avoids expensive 3D dense convolutions while preserving exact permutation invariance inside every spatial cell.",
+      markdown: "To connect unordered LiDAR sets to fast 2D CNN or CenterPoint BEV heads at `> 50` Hz, PointPillars partitions raw 3D points into vertical columns (pillars), augments each point with offsets to its pillar centroid $(p_i - \\bar{p}_{u,v})$, runs a compact PointNet with max-pooling inside every non-empty pillar, and scatters the pooled vectors onto a 2D BEV pseudo-image. This hybrid design avoids 3D dense convolutions while preserving exact permutation invariance inside every spatial cell.",
       formula: "F_{\\text{BEV}}(u, v) = \\max_{p_i \\in \\text{pillar}(u, v)} \\phi\\!\\left(p_i - \\bar{p}_{u,v}\\right)",
       citations: ["qi2017pointnet", "yin2021centerpoint"]
     },
     {
       id: "dd-step-2",
       slideId: "step-2",
-      title: "Rotated 2D/3D IoU Geometry and Second-Stage Refinement",
+      title: "Rotated 2D/3D IoU Clipping Geometry and Second-Stage Refinement",
       category: "systems",
-      markdown: "Computing exact IoU between two rotated rectangles requires polygon intersection (Sutherland-Hodgman clipping), and for a `4.4 m x 1.8 m` car rotated by `45` degrees against a `0`-degree anchor, intersection area drops to `~41%` of union area. CenterPoint eliminates first-stage anchor IoU cliffs completely and optionally adds a fast second stage that pools BEV features from the predicted box's center and four face midpoints to refine 3D dimensions and confidence scores.",
+      markdown: "Exact IoU between two rotated rectangles requires convex polygon clipping (Sutherland-Hodgman), and for an elongated `4.4 m x 1.8 m` sedan rotated by `45` degrees against a `0`-degree anchor, overlap drops to `~41%` (`~26%` at `90°`), breaking axis-aligned positive matching. CenterPoint avoids first-stage anchor cliffs altogether and optionally adds a lightweight second stage that pools BEV features from the predicted box center plus its four side midpoints to refine 3D dimensions and IoU-calibrated confidence scores.",
       formula: "\\text{IoU}_{\\text{rot}}(\\theta) = \\frac{\\text{Area}(B_0 \\cap B_\\theta)}{2 \\, L W - \\text{Area}(B_0 \\cap B_\\theta)}",
       citations: ["yin2021centerpoint"]
     },
     {
       id: "dd-bridge-v6-3",
       slideId: "bridge-v6-3",
-      title: "Multiple Instance Learning (MIL) Bags Along Image Rows and Columns",
+      title: "Multiple Instance Learning (MIL) Bags and Gradient Flow Along Slices",
       category: "theory",
-      markdown: "In Multiple Instance Learning, labels are known only for *bags* of instances: a bag is positive if at least one instance inside it is positive, and negative only if every instance inside it is negative. For a tight bounding box, every row and column crossing the box forms a positive bag (containing at least one object pixel), while rows and columns outside form negative bags (all zeros). Max-pooling along rows and columns translates this bag constraint directly into differentiable per-pixel gradients.",
+      markdown: "In Multiple Instance Learning, ground-truth labels apply to *bags* of instances: a bag is positive iff at least one instance is positive, and negative iff every instance is negative. For a tight bounding box, rows and columns spanning the box form positive bags ($\\max = 1$) while exterior slices form negative bags ($\\max = 0$). Notably, hard `max` passes positive-bag gradient exclusively to the single highest-scoring pixel per slice, while negative-bag loss pushes all exterior pixels to zero cleanly.",
       formula: "y_{\\text{bag}} = \\max_{i \\in \\text{bag}} y_i \\in \\{0, 1\\}",
       citations: ["tian2021boxinst"]
     },
     {
       id: "dd-step-3",
       slideId: "step-3",
-      title: "LAB Color Space Affinity vs Potts CRF Regularization",
+      title: "CIE LAB Affinity, Thresholding, and Differentiable CRF Equivalence",
       category: "systems",
-      markdown: "BoxInst computes color similarity in perceptually uniform CIE LAB space rather than raw RGB so lighting shadows cause smaller false jumps, and applies pairwise loss only on high-confidence edges exceeding similarity threshold $\\tau$ (avoiding noisy penalties across true boundaries). Structurally, this pairwise objective acts as a differentiable training-time cousin of the bilateral Potts CRF energy from Lab V.2, achieving `~90%` of fully supervised Mask R-CNN AP using bounding boxes alone.",
+      markdown: "BoxInst measures pixel similarity in perceptually uniform CIE LAB space rather than raw RGB so illumination shadows create smaller false jumps, and applies the log-likelihood agreement loss strictly on high-confidence edges with $S_e \\ge \\tau$ to avoid smoothing across true boundaries. Structurally, this pairwise objective acts as a training-time differentiable cousin of the bilateral Potts CRF from Lab V.2, achieving `~90%` of fully supervised Mask R-CNN AP using only bounding boxes (failing chiefly under foreground-background color camouflage).",
       formula: "\\mathcal{L}_{\\text{pair}} = -\\frac{1}{N_{\\text{pos}}} \\sum_{e=(p,q)} \\mathbb{I}[S_e \\ge \\tau] \\log\\!\\left(M_p M_q + (1 - M_p)(1 - M_q)\\right)",
       citations: ["tian2021boxinst", "boykov2001graphcuts"]
     }

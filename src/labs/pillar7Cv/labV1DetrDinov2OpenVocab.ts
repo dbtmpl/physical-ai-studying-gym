@@ -307,40 +307,40 @@ export const labV1DetrDinov2OpenVocab: LabDefinition<LabV1Sim> = {
       id: "intro-1",
       kicker: "Vision Transformers",
       title: "Patch Embeddings and Global Self-Attention",
-      body: "Imagine a delivery robot rolling down an unfamiliar street and needing to spot a bright orange detour cone it was never specifically trained to label. Classical convolutional networks inspect tiny local pixel patches first, so they must stack many layers before connecting a cone on the left curb with a road sign on the far right. A **Vision Transformer (ViT)** takes a different path by cutting the image into a neat grid of square patches and turning each patch into a numerical token, much like words in a sentence. Adding positional encodings preserves where each patch sits, and **global multi-head self-attention** lets every patch compare notes with every other patch from layer one ([Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder)).\n\nLook at what is drawn on this screen right now. On the left (or top), a purple $4 \\times 4$ patch grid shows how strongly each spatial patch matches the text query \"Road\", peaking at `0.97` along the bottom lane right above the draggable temperature handle. On the right (or bottom), eight purple prototype bars (`P1` through `P8`) track self-supervised **DINOv2** features with healthy Shannon entropy at `2.93` out of `3.00` bits (`17.9%` peak probability). Next, we switch views to see how modern detectors turn visual features into crisp object boxes without deleting real neighbors in a crowd.",
-      callout: "ViT turns image patches into tokens so global self-attention connects distant scene regions from the very first layer.",
+      body: "Imagine a delivery robot rolling down an unfamiliar street and needing to spot a bright orange detour cone it was never trained to label. Convolutional networks inspect tiny local patches first and must stack many layers to connect distant cues. A **Vision Transformer (ViT)** splits an $H \\times W \\times C$ image into $N = HW/P^2$ non-overlapping $P \\times P$ patches, projects each patch $x_p^i$ via $E$, adds class token $x_{\\text{cls}}$ and positional encodings $E_{\\text{pos}}$ to form $z_0 = [x_{\\text{cls}};\\, x_p^1 E;\\, \\dots;\\, x_p^N E] + E_{\\text{pos}}$, and runs global self-attention ([Lab L.1](#lab=transformer-attention-rope-gqa-modern-decoder)) at $O(N^2 d)$ cost.\n\nOn the left panel, the purple $4 \\times 4$ patch grid displays cosine similarity against \"Road\", peaking at `0.97` along the top rows. On the right panel, eight purple prototype bars (`P1` to `P8`) track self-supervised **DINOv2** teacher probabilities at `2.93` out of `3.00` bits (`17.9%` peak). Next, we see how detectors output crisp boxes without erasing neighbors in a crowd.",
+      callout: "ViT converts $P \\times P$ image patches into $N = HW/P^2$ tokens so global self-attention links distant scene cues in layer one.",
       presetPatch: { view: "dino_clip", dinoCentering: true, dinoTeacherTemp: 0.04, clipQueryIdx: "0" }
     },
     {
       id: "intro-2",
       kicker: "Set Prediction",
       title: "Why Crowded Scenes Break Greedy NMS",
-      body: "Slide 1 showed how Vision Transformers build global scene features, but a driving robot still needs exact bounding boxes around each nearby pedestrian or car. Traditional anchor-based detectors scatter many overlapping candidate boxes around every object, then rely on a cleanup rule to delete duplicates. To measure how much two boxes overlap, detectors compute **Intersection over Union (IoU)**, which divides their shared overlap area by their combined union area on a scale from `0` (disjoint) to `1` (identical). **Greedy Non-Maximum Suppression (NMS)** keeps the highest-scoring box, then deletes every lower-scoring neighbor whose IoU meets or exceeds a fixed cutoff $\\theta_{\\text{iou}}$.\n\nOn the left (or top) canvas, dashed blue `GT1` and dashed purple `GT2` mark two closely spaced ground-truth objects surrounded by six candidate proposals (green kept, red dropped). Because the cutoff is currently aggressive while the crowd gap is tight, greedy NMS keeps only `1/6` proposals and erases `GT2` (`NMS Missed = 1`). Notice that this missed object is a **post-processing algorithm artifact**, not a blind camera: raising the cutoff rescues `GT2` at first, yet raising it further admits duplicate ghost boxes (`NMS Dups = 2`). Next, we see how DETR removes this brittle cutoff altogether.",
-      callout: "One local IoU cutoff forces an unavoidable tradeoff between missing real crowded neighbors and keeping duplicate ghost boxes.",
+      body: "Slide 1 showed how Vision Transformers build global scene features, yet a driving robot still needs exact bounding boxes around each nearby pedestrian or car. Anchor-based detectors emit many overlapping candidate boxes $b_i$ with confidence scores $s_i$, then prune duplicates using **Intersection over Union**, $\\text{IoU}(b_i, b_j) = |b_i \\cap b_j| / |b_i \\cup b_j| \\in [0, 1]$, where `0` means disjoint and `1` means identical. **Greedy Non-Maximum Suppression (NMS)** keeps the highest-scoring box $b_i$ and deletes every lower-scoring box $b_j$ whenever $\\text{IoU}(b_i, b_j) \\ge \\theta_{\\text{iou}}$, where $\\theta_{\\text{iou}}$ is a fixed overlap cutoff.\n\nOn the left panel, dashed blue `GT1` and dashed purple `GT2` mark two closely spaced ground-truth objects surrounded by six candidate proposals (green kept, red dropped). With an aggressive cutoff on this tight crowd, greedy NMS keeps only `1/6` proposals and erases `GT2` (`NMS Missed = 1`). That missed object is a **post-processing algorithm artifact**, not a blind camera: raising $\\theta_{\\text{iou}}$ rescues `GT2` at first, yet raising it further admits duplicate ghost boxes (`NMS Dups = 2`). Next, we see how DETR removes this brittle local cutoff altogether.",
+      callout: "A single pairwise cutoff $\\text{IoU}(b_i, b_j) \\ge \\theta_{\\text{iou}}$ forces an irreducible tradeoff between missing crowded neighbors and keeping duplicate boxes.",
       presetPatch: { view: "detr", nmsIouThresh: 0.25, crowdGap: 0.2 }
     },
     {
       id: "intro-3",
       kicker: "Bipartite Matching",
       title: "DETR Pairs Queries 1-to-1 via Hungarian Cost",
-      body: "Slide 2 revealed why local greedy filtering breaks whenever two real objects overlap heavily: a pairwise overlap threshold never knows how many distinct targets truly occupy the scene. **DETR (DEtection TRansformer)** removes both anchor boxes and post-processing NMS by reframing detection as direct **set prediction**. Instead of firing thousands of local guesses, the decoder maintains a fixed set of $N = 4$ learned **object queries** that negotiate globally through self-attention and output four candidate boxes in parallel.\n\nDuring training, DETR solves exact one-to-one **bipartite matching** between its four queries and the ground-truth targets padded with empty \"no-object\" background (`bg`) slots. The **Hungarian algorithm** inspects all $4! = 24$ permutations and chooses the unique pairing with the lowest summed cost built from class probability, $1 - \\text{IoU}$ overlap penalty, and box-corner $L_1$ distance, echoing permutation structure in [Lab D.6](#lab=sinkhorn-birkhoff-ot-permutations). On the right (or bottom) $4 \\times 4$ matrix, rows `Q0` through `Q3` face columns `G0`, `G1`, `bg`, `bg`, and highlighted blue cells trace the optimal pairing (cost `-0.99`). The real tradeoff is training speed: set loss removes hand-tuned NMS rules, but global assignment takes more epochs to converge than local anchor matching. Next, we ask how vision backbones learn strong features even without human box labels.",
-      callout: "Global 1-to-1 Hungarian matching suppresses duplicate detections inside the training loss instead of post-processing.",
+      body: "Slide 2 showed why local greedy pruning breaks in dense crowds: a pairwise overlap cutoff never knows how many distinct targets occupy the scene. **DETR (DEtection TRansformer)** removes anchors and NMS by reframing detection as **set prediction**. Its decoder maintains $N = 4$ learned **object queries** interacting globally via self-attention, matching targets $y_i$ (padded with empty `bg` slots) through the optimal bijection $\\hat{\\sigma} = \\arg\\min_{\\sigma \\in S_N} \\sum_{i=1}^{N} \\mathcal{L}_{\\text{match}}(y_i, \\hat{y}_{\\sigma(i)})$ over all $N!$ permutations $S_N$.\n\nEach pair cost $\\mathcal{L}_{\\text{match}}$ sums negative class probability, $1 - \\text{IoU}$ penalty, and box-corner $L_1$ error ([Lab D.6](#lab=sinkhorn-birkhoff-ot-permutations)). On the right $4 \\times 4$ matrix (`Q0` to `Q3` vs `G0`, `G1`, `bg`, `bg`), highlighted blue cells trace the optimal pairing (`-0.99` total cost). The tradeoff is slower training convergence than local anchors. Next, we learn visual features without box labels.",
+      callout: "Exact 1-to-1 Hungarian matching over $S_N$ forces surplus queries onto empty background slots inside the training loss.",
       presetPatch: { view: "detr", nmsIouThresh: 0.55, crowdGap: 0.35 }
     },
     {
       id: "intro-4",
       kicker: "Self-Distillation",
       title: "DINOv2 Centering Prevents Collapse",
-      body: "Slides 2 and 3 relied on human-drawn ground-truth boxes, which are slow and costly to label across every street environment. **DINOv2** learns rich visual features from raw unlabeled images using **self-distillation**. Two networks view different random crops of the same photo: a student network trains to match the prototype probabilities produced by an **exponential moving average (EMA) teacher** whose weights slowly blend past student snapshots. To make the teacher's targets decisive across $K = 8$ visual prototypes, the teacher divides its raw logits by a small **temperature** $\\tau_t$ before softmax, a step called **sharpening**.\n\nWhy is this setup surprisingly delicate? Without contrastive negative pairs, sharpening creates positive feedback: whichever prototype starts slightly ahead receives stronger reinforcement on every update until the teacher outputs one constant one-hot vector for every image. That **prototype collapse** is a **training-objective artifact**, not a sensor defect. On the right (or bottom) panel right now, **DINO Centering** is OFF beside the \"Vehicle\" patch grid (`0.87` max), so red bar `P1` absorbs `100.0%` of probability mass and teacher Shannon entropy crashes to `0.00` bits. Subtracting the EMA running-mean logit vector $c$ before softmax cancels that bias and restores `2.93` bits across balanced prototypes `P1` through `P8`. Next, we connect visual patches to open-ended natural language.",
-      callout: "Subtracting the running EMA mean logit neutralizes sharpening feedback so all eight visual prototypes stay active.",
+      body: "Slides 2 and 3 required human-drawn bounding boxes, which are expensive to annotate. **DINOv2** learns visual features from unlabeled photos via **self-distillation**: a student matches the $K = 8$ prototype probabilities of an **exponential moving average (EMA) teacher** viewing another crop, computed as $P_t(x)^{(k)} = \\text{softmax}((g_t(x) - c)/\\tau_t)^{(k)}$, where small **temperature** $\\tau_t$ sharpens raw logits $g_t(x)$ and running batch mean $c \\leftarrow m c + (1 - m)\\frac{1}{B}\\sum_{i=1}^B g_t(x_i)$ centers them.\n\nWithout negative pairs, sharpening alone triggers positive feedback until one prototype absorbs every input, a **training-objective artifact** called **prototype collapse**. On the right panel with centering OFF beside the \"Vehicle\" grid (`0.87` max), red bar `P1` takes `100.0%` mass and entropy crashes to `0.00` bits; subtracting $c$ restores `2.93` bits across `P1` to `P8`. Next, we connect patches to open-ended text.",
+      callout: "Centering teacher logits by the EMA mean $c$ stops one-hot collapse while low temperature $\\tau_t$ prevents flat uniform targets.",
       presetPatch: { view: "dino_clip", dinoCentering: false, clipQueryIdx: "1" }
     },
     {
       id: "intro-5",
       kicker: "Open Vocabulary",
       title: "CLIP Cosine Grounding Over Patch Grids",
-      body: "Slide 4 showed how DINOv2 builds diverse, label-free visual representations, yet pure self-supervised prototypes still carry no human names like \"traffic sign\" or \"construction barrier\". **CLIP** bridges vision and language using contrastive InfoNCE training ([Lab M.8](#lab=contrastive-infonce-adversarial-pgd)) over millions of paired images and captions. It projects both image patch embeddings and natural-language text prompts onto one shared **unit sphere**, meaning every vector is normalized to length `1`.\n\nWhy is the unit sphere so useful for robotics? Because every vector has length `1`, a single dot product computes **cosine similarity**, directly measuring how closely an image patch and an arbitrary text phrase align in direction (`+1` for exact alignment, `0` for unrelated concepts) without retraining a detector head. On the left (or top) $4 \\times 4$ grid right now, selecting the text query \"Sign\" (full label \"Traffic Sign\") lights up the matching spatial cell with `0.85` peak cosine similarity zero-shot. Meanwhile, active DINO centering on the right (or bottom) keeps prototype entropy healthy at `2.93` bits (`17.9%` max probability). Next, you will take the controls to trigger greedy NMS failure, explore Hungarian matching, and reproduce DINOv2 collapse firsthand.",
-      callout: "Aligning image patches and text prompts on a shared unit sphere turns any phrase into a zero-shot spatial heatmap.",
+      body: "Slide 4 showed how DINOv2 learns label-free visual prototypes, yet self-supervised clusters still carry no human names like \"traffic sign\" or \"detour cone\". **CLIP** bridges vision and language using symmetric contrastive InfoNCE training ([Lab M.8](#lab=contrastive-infonce-adversarial-pgd)) over paired images and captions, projecting image patch embeddings $v_p$ and text prompt embeddings $t_q$ onto one shared $L_2$-normalized **unit sphere**. Scoring alignment reduces to a single inner product, **cosine similarity** $s(v_p, t_q) = (v_p^{\\top} t_q) / (\\|v_p\\|_2\\,\\|t_q\\|_2) \\in [-1, 1]$, where `+1` means exact directional alignment and `0` means orthogonal concepts.\n\nWhy does this matter for open-world robotics? Because any novel text phrase embeds onto the same unit sphere without retraining a closed-set classifier head, yielding a zero-shot spatial heatmap across all patches. On the left $4 \\times 4$ grid, querying \"Sign\" (\"Traffic Sign\") highlights the matching spatial patch at `0.85` peak cosine similarity, while active centering on the right keeps DINOv2 entropy healthy at `2.93` bits (`17.9%` max probability). Next, you will put greedy NMS, Hungarian matching, and self-distillation collapse to the test directly.",
+      callout: "Normalizing patch vectors $v_p$ and text prompts $t_q$ onto one unit sphere turns cosine dot products into zero-shot heatmaps.",
       presetPatch: { view: "dino_clip", dinoCentering: true, clipQueryIdx: "2" }
     }
   ],
@@ -348,17 +348,17 @@ export const labV1DetrDinov2OpenVocab: LabDefinition<LabV1Sim> = {
   steps: [
     {
       id: "step-1",
-      title: "Trigger Greedy NMS Failure in Crowded Scenes",
-      body: "Let us test the crowded-scene failure from Slide 2 directly on the live detector canvas. On the left (or top) panel, dashed targets `GT1` and `GT2` sit closely packed beneath six overlapping candidate anchor boxes (green kept, red dropped). At the current balanced setting, greedy Non-Maximum Suppression keeps `2/6` boxes cleanly with zero missed ground-truth targets (`NMS Missed = 0`) and zero duplicate detections (`NMS Dups = 0`).\n\nThat balance is fragile because greedy NMS judges each pair of boxes using only one local overlap threshold $\\theta_{\\text{iou}}$, carrying no global count of real objects. Remember that losing a true neighbor here is a post-processing algorithm artifact rather than a missing object in the scene. Tighten the overlap filter using the bottom canvas handle or slider until greedy NMS mistakenly suppresses one of the two real targets (`NMS Missed = 1`). Afterward, try loosening the filter toward the high end to see the opposite failure where extra duplicate boxes survive.",
-      tryPrompt: "Tighten the greedy NMS overlap filter in the DETR & NMS view until it mistakenly erases a real neighboring target and drops kept boxes to 1/6.",
+      title: "Falsify Safe Greedy NMS Pruning in a Crowd",
+      body: "Slide 2 showed that greedy Non-Maximum Suppression filters boxes using one local overlap threshold $\\theta_{\\text{iou}}$, carrying no global count of true targets. On the left panel right now, dashed ground-truth targets `GT1` and `GT2` sit closely packed beneath six candidate proposals (green kept, red dropped). At the baseline cutoff (`0.55`), greedy NMS keeps `2/6` boxes cleanly with `NMS Missed = 0` and `NMS Dups = 0`.\n\nAn engineer sees that clean baseline and claims that because both `GT1` (`0.94`) and `GT2` (`0.91`) have high confidence scores, making duplicate pruning stricter will only eliminate ghost boxes and can never erase a real target. Put that claim to the test on this crowded pair and see whether greedy NMS drops a true object purely as a post-processing artifact.",
+      tryPrompt: "Falsify the engineer's claim on the crowded pair in the DETR & NMS view by finding a suppression regime where greedy NMS erases a real target (`NMS Missed = 1`).",
       presetPatch: { view: "detr", nmsIouThresh: 0.55, crowdGap: 0.25 },
       visibleControls: ["view", "nmsIouThresh", "crowdGap"],
       focusHandles: ["sim-handle"],
-      takeaway: "An aggressive local NMS overlap cutoff deletes valid crowded neighbors whenever two real objects overlap strongly.",
-      whyExplanation: "You just triggered recall loss in greedy Non-Maximum Suppression. Sorting candidates by confidence and discarding any box whose Intersection over Union reaches $\\theta_{\\text{iou}}$ assumes high overlap always indicates a duplicate of the same object. When `GT1` and `GT2` stand close together, the best proposal on `GT2` shares enough area with the winning proposal on `GT1` that a tight cutoff deletes it outright, proving why local heuristics break in dense crowds.",
+      takeaway: "An aggressive local NMS overlap cutoff deletes valid crowded neighbors whenever two distinct objects share overlap above $\\theta_{\\text{iou}}$.",
+      whyExplanation: "You just refuted the safe-pruning claim and triggered recall collapse in greedy NMS. Because NMS sorts proposals by score and discards every lower-scoring box $b_j$ with $\\text{IoU}(b_i, b_j) \\ge \\theta_{\\text{iou}}$, it cannot tell a duplicate guess on `GT1` from a distinct box on `GT2`. Once $\\theta_{\\text{iou}} \\le 0.25$, the `0.94` winning proposal on `GT1` overlaps the `0.91` proposal on `GT2` above the cutoff and deletes it outright (`1/6` kept, `NMS Missed = 1`). The tradeoff runs both ways: loosening $\\theta_{\\text{iou}}$ far upward rescues crowded recall but admits duplicate ghosts (`NMS Dups > 0`).",
       goal: {
-        prompt: "Trigger greedy NMS recall failure (`NMS Missed = 1`) on the crowded pair by making the overlap suppression cutoff too aggressive.",
-        hint: "A lower NMS IoU threshold suppresses neighbors even when they overlap moderately. Drag the handle leftward until kept proposals drop from 2/6 to 1/6.",
+        prompt: "Falsify the safe-pruning claim on the crowded pair by triggering greedy NMS recall loss (`NMS Missed = 1`).",
+        hint: "When `GT1` (`0.94`) and `GT2` (`0.91`) sit closely packed, what happens to the `0.91` box once the pairwise suppression cutoff $\\theta_{\\text{iou}}$ drops below their shared IoU?",
         check: (sim: LabV1Sim) => sim.view === "detr" && sim.nmsIouThresh <= 0.25,
         progressText: (sim: LabV1Sim) => `NMS IoU = ${sim.nmsIouThresh.toFixed(2)}`
       },
@@ -368,40 +368,40 @@ export const labV1DetrDinov2OpenVocab: LabDefinition<LabV1Sim> = {
         citations: ["carion2020detr"]
       },
       microCheck: {
-        question: "Two pedestrians walk side by side so their true bounding boxes share `0.42` IoU, and an anchor detector uses greedy NMS with cutoff $\\theta_{\\text{iou}} = 0.35$. What failure occurs?",
+        question: "Two pedestrians stand partially overlapping so their best predicted boxes have scores `0.93` and `0.89` with pairwise $\\text{IoU} = 0.42$. A teammate insists lowering greedy NMS $\\theta_{\\text{iou}}$ from `0.50` to `0.35` is harmless because both scores exceed `0.85`. What is the flaw in their reasoning?",
         options: [
-          "The Hungarian solver splits both pedestrians into four empty background slots.",
-          "The higher-scoring pedestrian box suppresses the neighboring pedestrian box as a false duplicate, hurting recall.",
-          "Both boxes expand until their IoU equals `1.0` so neither is deleted.",
-          "Global self-attention masks out the lower-scoring pedestrian before feature extraction."
+          "Lowering $\\theta_{\\text{iou}}$ only removes boxes whose confidence score falls below `0.35`, so both pedestrians survive.",
+          "Greedy NMS checks only pairwise $\\text{IoU}(b_i, b_j) \\ge \\theta_{\\text{iou}}$ once a box ranks second; since `0.42 >= 0.35`, the `0.93` box deletes the `0.89` pedestrian regardless of its high confidence.",
+          "Lowering $\\theta_{\\text{iou}}$ forces NMS to merge the two overlapping boxes into one averaged box covering both people.",
+          "At $\\theta_{\\text{iou}} = 0.35$, greedy NMS suppresses both boxes whenever their scores differ by less than `0.10`."
         ],
         correctIndex: 1,
-        hint: "Compare the true neighbor overlap (`0.42`) against the greedy suppression cutoff (`0.35`).",
-        explanation: "Because `0.42 >= 0.35`, greedy NMS treats the second pedestrian's box as a redundant copy of the first and deletes it, causing a missed detection purely from post-processing."
+        hint: "In hard greedy NMS, does the lower-scoring box's confidence (`0.89`) protect it once its IoU with a higher-scoring kept box exceeds $\\theta_{\\text{iou}}$?",
+        explanation: "Confidence only sets the processing order in hard greedy NMS. Once the `0.93` box is kept, any lower-scoring box with $\\text{IoU} \\ge 0.35$ is unconditionally discarded, so the `0.89` pedestrian vanishes purely due to post-processing."
       }
     },
     {
       id: "step-2",
-      title: "Compare Exact 1-to-1 Hungarian Assignment",
-      body: "In Step 1, a tight local overlap cutoff erased `GT2` while the crowd stayed closely packed. Now shift your attention to the right (or bottom) $4 \\times 4$ bipartite cost matrix pairing DETR queries `Q0` through `Q3` against real targets `G0`, `G1` and two empty background slots (`bg`). Highlighted blue cells trace the exact minimum-cost permutation across all 24 one-to-one assignments, keeping optimal total cost at `-0.99` even when greedy NMS still drops `GT2` on the left (`1/6` kept, `NMS Missed = 1`).\n\nWatch how spatial separation reshapes both panels at once. Increase the physical spacing between the two objects until they sit well apart in the scene. Notice how greedy NMS finally recovers both targets (`2/6` kept) only after the overlap disappears, while the off-diagonal Hungarian cross-pair costs (`Q0` paired with `G1`, and `Q1` paired with `G0`) jump sharply above `2.0`, widening the geometric margin separating the winning assignment from every rival permutation.",
-      tryPrompt: "Separate the two ground-truth objects into a well-spaced regime in the DETR & NMS view until greedy NMS recovers both targets and cross-pair Hungarian costs rise sharply.",
+      title: "Test Hungarian Assignment Margin Across Spacing",
+      body: "In Step 1, greedy NMS broke down whenever two real targets overlapped heavily. Now focus on the right $4 \\times 4$ bipartite cost matrix pairing DETR queries `Q0` through `Q3` against real targets `G0`, `G1` and two empty background slots (`bg`). Highlighted blue cells trace the exact minimum-cost 1-to-1 permutation (`-0.99` total cost), even at this tight starting spacing where greedy NMS still erases `GT2` (`NMS Missed = 1`).\n\nA colleague inspects the moderate off-diagonal cross-pair costs (`Q0` paired with `G1`, and `Q1` paired with `G0`) and argues that DETR's bipartite assignment margin stays tight and nearly unchanged even when the two objects stand far apart. Test how scene geometry changes both greedy NMS recall and the off-diagonal Hungarian mismatch costs.",
+      tryPrompt: "Test the colleague's claim in the DETR & NMS view by finding a well-separated scene regime where both targets survive greedy NMS and off-diagonal cross-pair Hungarian costs exceed `2.5`.",
       presetPatch: { view: "detr", nmsIouThresh: 0.45, crowdGap: 0.25 },
       bridgePages: [
         {
           id: "bridge-2",
           kicker: "Optimal Assignment",
           title: "From Post-Processing to End-to-End Set Loss",
-          body: "Step 1 showed why greedy post-processing cannot solve crowded detection with a single local IoU cutoff: comparing two boxes at a time ignores the global set of objects. **DETR** moves duplicate suppression out of post-processing and directly into training through **bipartite matching**. Think of bipartite matching as assigning each runner in one group to at most one unique lane in another group.\n\nHere the rows are four learned object queries (`Q0` to `Q3`) and the columns are real objects (`G0`, `G1`) plus empty \"no-object\" background slots (`bg`). The **Hungarian algorithm** selects the exact minimum-cost one-to-one permutation combining classification confidence, overlap error ($1 - \\text{IoU}$), and box-corner $L_1$ error. Any extra query forced into a `bg` column learns to predict \"no object\" instead of duplicating a neighbor. The engineering tradeoff is slower training convergence compared to local anchors, though later deformable variants narrow that gap.",
+          body: "Step 1 exposed why a local pairwise cutoff cannot separate crowded neighbors from duplicate predictions: comparing two boxes at a time ignores the global object set. **DETR** moves duplicate suppression out of post-processing and into training through **bipartite matching**, pairing $N$ learned object queries (`Q0` through `Q3`) 1-to-1 against real targets (`G0`, `G1`) padded with empty no-object (`bg`) slots.\n\nThe **Hungarian algorithm** selects the minimum-cost permutation $\\hat{\\sigma} = \\arg\\min_{\\sigma \\in S_N} \\sum_i \\mathcal{L}_{\\text{match}}(y_i, \\hat{y}_{\\sigma(i)})$, combining negative class probability, $1 - \\text{IoU}$ overlap penalty, and box-corner $L_1$ error. Any surplus query forced onto a `bg` column learns to output no-object rather than duplicating a neighbor, at the cost of slower training convergence than local anchor heads. Next, you will test how target spacing reshapes both greedy NMS recall and the Hungarian assignment margin.",
           callout: "Hungarian matching assigns each ground-truth object to at most one unique query directly inside the training loss."
         }
       ],
       visibleControls: ["view", "nmsIouThresh", "crowdGap"],
       focusHandles: ["sim-handle"],
-      takeaway: "DETR bipartite matching locks one unique query onto each object across crowded and sparse scenes without hand-tuned NMS rules.",
-      whyExplanation: "You just compared local overlap pruning against global bipartite set matching as object spacing changed. Widening the physical gap increases the $L_1$ corner distance and reduces overlap between `Q0` and `G1` (and between `Q1` and `G0`), driving those off-diagonal mismatch costs sharply higher while allowing greedy NMS to recover `GT2`. Crucially, DETR's Hungarian solver already maintained the exact 1-to-1 assignment even back in the tight crowd where NMS failed, because extra queries were forced onto empty `bg` columns.",
+      takeaway: "DETR bipartite matching preserves exact 1-to-1 assignments in tight crowds while wider spacing inflates off-diagonal mismatch costs and assignment margin.",
+      whyExplanation: "You just refuted the constant-margin claim and contrasted local NMS against global bipartite matching. Separating `GT1` and `GT2` drives cross-object IoU to zero and grows the normalized corner $L_1$ distance $\|b_i - \hat{b}_j\|_1$, pushing off-diagonal `(Q0, G1)` and `(Q1, G0)` costs past `2.5` and widening the margin over runner-up permutations while finally allowing greedy NMS to keep both boxes (`2/6`). Crucially, DETR's Hungarian solver already locked the exact 1-to-1 pairing even back in the tight crowd where NMS missed `GT2`, because surplus queries were forced onto `bg` columns. The tradeoff is that in very early training, overlapping unspecialized queries have tiny margins and can flip assignments across epochs, slowing convergence.",
       goal: {
-        prompt: "Move the scene from a crowded regime to a well-separated regime where off-diagonal cross-pair costs exceed `2.5` and both objects are cleanly detected.",
-        hint: "Use the Crowd Gap control to pull dashed targets GT1 and GT2 far apart while watching the off-diagonal (Q0, G1) and (Q1, G0) cells climb.",
+        prompt: "Reach a well-separated scene regime where both targets survive greedy NMS and off-diagonal cross-pair Hungarian costs exceed `2.5`.",
+        hint: "In $\\mathcal{L}_{\\text{match}} = -\\hat{p}(c) + 2(1 - \\text{IoU}) + 1.5\\|b - \\hat{b}\\|_1$, what change in target geometry drives cross-pair overlap to zero and inflates the $L_1$ corner distance between `Q0` and `G1`?",
         check: (sim: LabV1Sim) => sim.view === "detr" && sim.crowdGap >= 0.7,
         progressText: (sim: LabV1Sim) => `Crowd Gap = ${sim.crowdGap.toFixed(2)}`
       },
@@ -411,40 +411,40 @@ export const labV1DetrDinov2OpenVocab: LabDefinition<LabV1Sim> = {
         citations: ["carion2020detr"]
       },
       microCheck: {
-        question: "In DETR with $N = 100$ queries and only $2$ real objects in an image, what stops two high-confidence queries from both predicting the same car?",
+        question: "Suppose DETR uses $N = 100$ queries on an image containing `2` nearby cars, and both Query `Q4` and Query `Q19` predict tight high-confidence boxes on Car 1 while no other query sits on Car 2. What does Hungarian matching do during that training step?",
         options: [
-          "A post-processing NMS filter deletes the second query after the decoder finishes.",
-          "One-to-one Hungarian matching pairs each car with exactly one query and matches the remaining 98 queries to empty no-object slots during training.",
-          "Self-attention averages all 100 queries into a single pooled bounding box.",
-          "The backbone freezes 98 queries whenever fewer than three objects appear."
+          "It assigns both `Q4` and `Q19` to Car 1 so both receive positive localization gradients simultaneously.",
+          "It runs greedy NMS at $\\theta_{\\text{iou}} = 0.50$ to delete `Q19` before computing the loss.",
+          "It enforces a strict bijection: at most one query matches Car 1, another matches Car 2, and the remaining `98` queries match empty `bg` slots and get penalized for predicting an object.",
+          "It drops Car 2 from the loss because its overlap with `Q4` and `Q19` is zero."
         ],
-        correctIndex: 1,
-        hint: "Think about what happens to any extra query once each ground-truth object has been matched one-to-one.",
-        explanation: "Because Hungarian matching enforces a strict bijection, only one query can claim each real object; any second query sitting on the same car gets matched to an empty background slot and penalized by the training loss."
+        correctIndex: 2,
+        hint: "Can a valid permutation $\\sigma \\in S_{100}$ map two different query indices to the same ground-truth column?",
+        explanation: "A permutation $\\sigma \\in S_N$ is strictly one-to-one. Only one query can claim Car 1; the duplicate query on Car 1 is forced either onto Car 2 or onto an empty `bg` column, penalizing duplicate predictions directly in the training objective."
       }
     },
     {
       id: "step-3",
-      title: "Observe DINOv2 Collapse and CLIP Grounding",
-      body: "Steps 1 and 2 supervised object boxes with ground-truth labels. Now switch into the **DINO & CLIP** view to explore label-free vision representations and open-vocabulary text grounding. On the left (or top), the purple $4 \\times 4$ heatmap scores cosine similarity between each image patch and the \"Vehicle\" text query (peak `0.87`). On the right (or bottom), **DINOv2** self-distillation starts in a healthy regime with Shannon entropy at `2.93` out of `3.00` bits and balanced prototype bars `P1` through `P8` (`17.9%` max probability).\n\nRemember that prototype collapse is a training-objective artifact driven by unchecked positive feedback when low-temperature sharpening acts alone. Induce degenerate one-hot teacher collapse in this view so entropy plunges to `0.00` bits and a single prototype absorbs `100.0%` of the probability mass. While exploring, also switch the text query between Road, Vehicle, and Sign, or slide the teacher temperature handle to watch sharpening reshape the bars.",
-      tryPrompt: "In the DINO & CLIP view, trigger self-distillation prototype collapse so teacher entropy drops to 0.00 bits and one prototype swallows 100% of the probability mass.",
+      title: "Test Sharpening-Only Stability in DINOv2",
+      body: "Steps 1 and 2 supervised bounding boxes using labeled targets. Now in the **DINO & CLIP** view, the left $4 \\times 4$ grid scores zero-shot cosine similarity for the \"Vehicle\" query (`0.87` peak), while the right panel tracks **DINOv2** self-distillation across `8` prototypes (`P1` through `P8`). At this starting state, teacher Shannon entropy sits healthy at `2.93` out of `3.00` bits with `17.9%` peak probability.\n\nAn engineer sees that sharp low temperature ($\\tau_t = 0.04$) and conjectures that sharpening alone is sufficient to keep the teacher producing diverse visual prototypes without any extra running-mean normalization. Test that conjecture in this view by checking whether you can induce degenerate one-hot teacher collapse (`0.00` bits entropy, `100%` mass on one prototype).",
+      tryPrompt: "Falsify the sharpening-only conjecture in the DINO & CLIP view by triggering one-hot teacher collapse (`0.00` bits entropy, `100%` probability on one prototype).",
       presetPatch: { view: "dino_clip", dinoCentering: true, dinoTeacherTemp: 0.04, clipQueryIdx: "1" },
       bridgePages: [
         {
           id: "bridge-3",
           kicker: "Self-Supervised Stability",
           title: "Preventing Collapse Without Negative Pairs",
-          body: "Steps 1 and 2 depended on labeled ground-truth boxes to teach a detector what objects look like. Self-distillation methods like **DINOv2** remove both human labels and contrastive negative pairs, training a student network to predict the same prototype distribution as an exponential moving average (EMA) teacher viewing another crop of the same image.\n\nPositive-only agreement hides a dangerous shortcut: both networks can achieve zero loss by mapping every image in the world to one identical constant vector. DINOv2 defeats this trap by balancing two opposing forces. **Sharpening** divides teacher logits by a small temperature $\\tau_t$ to keep predictions crisp instead of flat uniform noise, while **centering** subtracts a running batch-mean vector $c$ so no single prototype can dominate every image. Next, you will turn off that safeguard and watch collapse unfold.",
-          callout: "Centering prevents constant-output collapse while low-temperature sharpening prevents flat uniform collapse."
+          body: "Steps 1 and 2 relied on labeled ground-truth boxes to teach a detector what objects look like. Self-distillation frameworks like **DINOv2** eliminate both box labels and contrastive negative pairs by training a student to match the prototype distribution $P_t(x) = \\text{softmax}((g_t(x) - c)/\\tau_t)$ of an EMA teacher viewing a different crop of the same image.\n\nPositive-only agreement hides a severe shortcut: both networks achieve zero cross-entropy loss if they map every image to one constant vector (one-hot collapse) or a flat distribution (uniform collapse). DINOv2 balances **sharpening** (small $\\tau_t$) against **centering** (subtracting the EMA batch mean $c$). Next, you will test whether sharpening alone can keep a self-distillation teacher from collapsing.",
+          callout: "Centering counteracts constant one-hot collapse while low-temperature sharpening counteracts flat uniform collapse."
         }
       ],
       visibleControls: ["view", "dinoCentering", "dinoTeacherTemp", "clipQueryIdx"],
       focusHandles: ["sim-handle"],
-      takeaway: "Subtracting the running EMA mean logit preserves prototype entropy and prevents trivial one-hot collapse in self-distillation.",
-      whyExplanation: "You just triggered positive-feedback collapse in teacher-student self-distillation. Dividing raw teacher logits by a small temperature $\\tau_t$ amplifies tiny numerical leads before softmax. Without subtracting the batch-averaged EMA center vector $c$, whichever prototype starts slightly higher receives stronger gradients every iteration, snowballing until bar `P1` captures `100.0%` mass and teacher entropy collapses to `0.00` bits.",
+      takeaway: "Subtracting the running EMA mean logit $c$ preserves prototype entropy and prevents low-temperature sharpening from triggering one-hot collapse.",
+      whyExplanation: "You just refuted the sharpening-only conjecture and reproduced positive-feedback prototype collapse. Dividing teacher logits by a tiny temperature $\\tau_t = 0.04$ magnifies any small initial bias by $25\\times$ before softmax. Once EMA centering $c$ is disabled, prototype `P1`'s raw bias is no longer subtracted, so $\\exp(g_t^{(1)}/\\tau_t)$ overwhelms all seven other prototypes, collapsing Shannon entropy from `2.93` bits to `0.00` bits (`100%` mass on `P1`). Conversely, keeping centering active while raising $\\tau_t$ too high flattens the distribution toward uniform `3.00` bits, leaving weak training targets.",
       goal: {
-        prompt: "Trigger degenerate prototype collapse (`0.00` bits entropy, `100%` max probability) in the DINO & CLIP view.",
-        hint: "Look at the toggle that subtracts the EMA running mean from teacher logits before softmax, and disable that anti-collapse safeguard.",
+        prompt: "Falsify the sharpening-only conjecture by driving teacher Shannon entropy to `0.00` bits (`100%` mass on one prototype).",
+        hint: "In $P_t(x)^{(k)} \\propto \\exp((g_t(x)^{(k)} - c^{(k)})/\\tau_t)$, what prevents a slightly biased prototype from winning `100%` mass when $\\tau_t$ is very small?",
         check: (sim: LabV1Sim) => sim.view === "dino_clip" && sim.dinoCentering === false,
         progressText: (sim: LabV1Sim) => `Centering = ${sim.dinoCentering ? "ON" : "OFF"}`
       },
@@ -454,16 +454,16 @@ export const labV1DetrDinov2OpenVocab: LabDefinition<LabV1Sim> = {
         citations: ["oquab2024dinov2"]
       },
       microCheck: {
-        question: "In DINOv2 self-distillation, what happens if you keep centering ON but raise the teacher temperature $\\tau_t$ very high instead of sharpening?",
+        question: "During DINOv2 training over $K = 8$ prototypes, an engineer keeps EMA centering ON and raises teacher temperature $\\tau_t$ from `0.04` to `5.0`, expecting sharper object boundaries. What actually happens to teacher entropy $H(P_t)$ and student learning?",
         options: [
-          "The teacher collapses onto a single one-hot prototype with `0.00` bits of entropy.",
-          "Teacher probabilities flatten toward a uniform distribution across all prototypes, giving weak, uninformative learning targets.",
-          "CLIP text embeddings lose unit normalization and diverge to infinity.",
-          "The student automatically switches to Hungarian bipartite matching."
+          "Teacher entropy collapses to `0.00` bits because higher temperature magnifies logit gaps exponentially.",
+          "Dividing centered logits $(z - c)$ by a large $\\tau_t = 5.0$ shrinks every exponent toward `0`, flattening $P_t$ toward a near-uniform `3.00`-bit target with weak semantic signal.",
+          "Teacher entropy stays unchanged at `2.93` bits because centering makes softmax invariant to temperature scaling.",
+          "The teacher drops all prototypes with negative centered logits and keeps only `P1`."
         ],
         correctIndex: 1,
-        hint: "Think about what $\\text{softmax}((z - c)/\\tau_t)$ approaches as $\\tau_t$ grows large.",
-        explanation: "Centering prevents one-hot collapse, whereas low-temperature sharpening prevents uniform collapse. Raising $\\tau_t$ too high flattens $(z - c)/\\tau_t$ near zero so every prototype gets nearly equal probability, removing decisive semantic signal."
+        hint: "What does $\\text{softmax}((z - c)/\\tau_t)$ converge to as $\\tau_t \\to \\infty$?",
+        explanation: "Centering blocks one-hot collapse (`0` bits), while small $\\tau_t$ blocks uniform collapse (`log_2 K` bits). Raising $\\tau_t$ to `5.0` compresses $(z - c)/\\tau_t \\to 0$, pushing $P_t$ toward $1/K$ uniform noise that gives the student almost no discriminative target."
       }
     }
   ],
@@ -471,73 +471,73 @@ export const labV1DetrDinov2OpenVocab: LabDefinition<LabV1Sim> = {
   masteryQuiz: [
     {
       id: "q1",
-      title: "ViT Global Context",
-      question: "A perception engineer replaces a shallow 3-layer convolutional stem with a Vision Transformer (ViT) on a street camera. Why can ViT relate a traffic light at the top of the frame to a crosswalk at the bottom in layer one?",
+      title: "ViT Token and Attention Scaling",
+      question: "A perception team halves a Vision Transformer's patch size from $P = 16$ to $P = 8$ on a fixed $256 \\times 256$ camera frame to detect smaller cones. How do the patch token count $N = HW/P^2$ and global self-attention $O(N^2)$ compute scale?",
       options: [
-        "ViT replaces positional encodings with recurrent memory cells that scan from bottom to top.",
-        "ViT splits the image into patch tokens and runs global self-attention across all token pairs from the first block.",
-        "ViT applies 1x1 convolutions that automatically double the camera field of view.",
-        "ViT removes nonlinear activations so distant pixels average linearly across the image."
+        "Token count doubles ($2\\times$) and self-attention compute quadruples ($4\\times$).",
+        "Token count quadruples ($4\\times$, from `256` to `1024`) and self-attention compute grows $16\\times$.",
+        "Token count stays fixed at `256` while each token's embedding dimension halves.",
+        "Token count quadruples ($4\\times$), while global self-attention compute stays constant because image area $HW$ is unchanged."
       ],
       correctIndex: 1,
-      hint: "Consider the receptive field of standard multi-head self-attention over patch tokens.",
-      explanation: "Because ViT flattens non-overlapping patches into a sequence of tokens and computes pairwise self-attention among all tokens immediately, every spatial region has a full-image receptive field starting in layer one."
+      hint: "If $P$ is replaced by $P/2$ in $N = HW/P^2$, by what factor does $N$ multiply, and what happens when pairwise attention squares $N$?",
+      explanation: "Because patches are 2D squares of area $P^2$, halving $P$ increases token count $N$ by $2^2 = 4\\times$. Since standard global self-attention computes all $N \\times N$ token pairs, attention FLOPs scale as $(4)^2 = 16\\times$."
     },
     {
       id: "q2",
-      title: "DETR Set Prediction",
-      question: "Why does DETR require padding the ground-truth object list with empty no-object (`bg`) slots before solving Hungarian bipartite matching?",
+      title: "DETR Background Padding Invariant",
+      question: "A student claims DETR can drop its empty `bg` padding columns and simply match its $N = 100$ queries to the $M = 2$ ground-truth cars using minimum-cost matching to speed up training. Why does removing `bg` padding break duplicate suppression?",
       options: [
-        "To lower the image resolution so self-attention runs in linear time.",
-        "To let greedy NMS run on background slots after decoding finishes.",
-        "To make the assignment square so leftover queries beyond the true object count match background and learn to suppress duplicate boxes.",
-        "To guarantee every bounding box has an aspect ratio of `1.0`."
+        "Without `bg` slots, the Hungarian solver crashes because $M < N$ has no valid box IoU.",
+        "Without `bg` slots, queries cannot compute positional encodings inside the ViT backbone.",
+        "Without `bg` padding to square the $N \\times N$ assignment, the `98` unmatched queries receive no explicit no-object supervision, leaving duplicate high-confidence boxes unpenalized.",
+        "Removing `bg` slots forces DETR to switch its box loss from $L_1$ to cosine similarity."
       ],
       correctIndex: 2,
-      hint: "DETR predicts a fixed number $N$ of queries, whereas images contain fewer than $N$ real objects.",
-      explanation: "Padding the targets up to size $N$ with empty `bg` slots enables a strict 1-to-1 bijection between all $N$ queries and targets, forcing surplus queries to predict no-object rather than duplicating a detected target."
+      hint: "In DETR's set loss, what gradient teaches the `98` surplus queries not to fire high confidence on an already-matched car?",
+      explanation: "Padding the ground-truth set with $N - M$ empty `bg` targets forms a square 1-to-1 bijection. Every surplus query matches a `bg` slot and is explicitly trained to predict no-object, suppressing duplicates inside the loss."
     },
     {
       id: "q3",
-      title: "DINOv2 Centering vs Sharpening",
-      question: "During self-distillation without negative pairs, a DINOv2 run suddenly hits `0.00` bits of teacher entropy with `100%` mass on prototype `P1`. Which failure mechanism explains this symptom?",
+      title: "Diagnosing DINOv2 Entropy Pathologies",
+      question: "Two DINOv2 pretraining runs over $K = 8$ prototypes fail in opposite ways: Run A hits teacher entropy $H(P_t) = 0.00\\text{ bits}$ (`100%` on `P1`), while Run B saturates at $H(P_t) = 3.00\\text{ bits}$ (`12.5%` on every prototype). Which diagnosis matches both runs?",
       options: [
-        "Missing or broken EMA logit centering allowed sharpening feedback to amplify one dominant prototype on every image.",
-        "The teacher temperature was set too high, flattening all prototypes into a uniform distribution.",
-        "The Hungarian cost matrix failed to match query `Q0` to ground truth `G0`.",
-        "The camera lens introduced radial distortion across the $4 \\times 4$ patch grid."
+        "Run A suffered one-hot collapse from broken/missing EMA centering under sharpening; Run B suffered uniform collapse from excessive teacher temperature $\\tau_t$ (insufficient sharpening).",
+        "Run A set teacher temperature $\\tau_t$ too high; Run B disabled EMA centering.",
+        "Both runs suffered identical mode collapse caused by too many contrastive negative pairs.",
+        "Run A failed due to greedy NMS recall loss; Run B failed due to CLIP vector normalization."
       ],
       correctIndex: 0,
-      hint: "Distinguish one-hot constant collapse (zero entropy) from uniform collapse (maximum entropy).",
-      explanation: "Without subtracting the running EMA batch mean $c$, low-temperature sharpening compounds any tiny initial advantage on one prototype until every image maps to the same one-hot vector (`0.00` bits entropy)."
+      hint: "Which entropy extreme (`0` bits vs $\\log_2 8 = 3$ bits) corresponds to constant one-hot collapse versus flat uniform collapse?",
+      explanation: "Shannon entropy $H(P_t) = 0$ bits indicates every input collapsed onto one dominant prototype (centering missing or too slow), whereas $H(P_t) = \\log_2 8 = 3.00$ bits indicates a flat uniform distribution (temperature $\\tau_t$ too high)."
     },
     {
       id: "q4",
-      title: "CLIP Open-Vocabulary Grounding",
-      question: "A warehouse robot needs to localize a brand-new tool described only by a text prompt, without collecting bounding-box labels first. Why can CLIP generate a spatial heatmap over image patches zero-shot?",
+      title: "CLIP Cosine Normalization and Scale",
+      question: "A robotics engineer notices that a patch vector $v_p$ has Euclidean norm `4.0` while a second patch vector $v_q$ pointing in the exact same direction has norm `0.5`. After CLIP $L_2$-normalizes both onto the unit sphere, how do their cosine similarities against text prompt $t$ compare?",
       options: [
-        "CLIP runs exhaustive greedy NMS across every word in a fixed dictionary.",
-        "CLIP converts text strings into pixel intensities and subtracts them from the image.",
-        "CLIP trains a separate bounding-box regression head for every possible English noun.",
-        "CLIP embeds image patches and arbitrary text prompts onto a shared unit sphere where dot-product cosine similarity scores alignment directly."
+        "Patch $v_p$ scores $8\\times$ higher because raw dot products scale linearly with vector norm.",
+        "Patch $v_q$ scores higher because smaller-norm patches have lower Shannon entropy.",
+        "Their similarities differ by a factor of $\\sqrt{8}$ after softmax temperature scaling.",
+        "They produce the exact same cosine similarity, because dividing by $\\|v\\|_2$ projects both vectors to the identical unit direction."
       ],
       correctIndex: 3,
-      hint: "Recall how contrastive vision-language pretraining aligns visual and textual representations geometrically.",
-      explanation: "Because CLIP normalizes both visual patch features and text prompt features onto one shared unit sphere, taking their dot product yields cosine similarity for any novel phrase zero-shot."
+      hint: "When you substitute $\\alpha v$ (for $\\alpha > 0$) into $((\\alpha v)^{\\top} t)/(\\|\\alpha v\\|_2\\,\\|t\\|_2)$, what happens to the scale factor $\\alpha$?",
+      explanation: "For any $\\alpha > 0$, the positive scale cancels identically between numerator and denominator of $((\\alpha v)^\\top t)/(\\|\\alpha v\\|_2\\|t\\|_2)$, so CLIP cosine grounding depends strictly on semantic direction on the unit sphere."
     },
     {
       id: "q5",
-      title: "Greedy NMS Tradeoff in Crowds",
-      question: "An engineer lowers a detector's greedy NMS IoU cutoff from `0.55` to `0.25` to eliminate duplicate ghost boxes around solo cars, but pedestrian recall in dense crowds immediately drops. Why?",
+      title: "Connecting Greedy NMS vs DETR in Crowds",
+      question: "On a benchmark with solo highway cars, an anchor detector with greedy NMS ($\\theta_{\\text{iou}} = 0.25$) matches DETR's precision and recall. When deployed on a crowded sidewalk where neighboring pedestrians routinely overlap at `0.38` IoU, why does the anchor detector's recall plunge while DETR stays robust?",
       options: [
-        "Lowering the IoU cutoff causes the ViT backbone to drop positional encodings.",
-        "Real overlapping pedestrians now exceed the strict `0.25` cutoff against higher-scoring neighbors, so NMS deletes valid people as duplicates.",
-        "A lower IoU cutoff increases the number of kept proposals until every box duplicates itself.",
-        "Lowering the IoU cutoff forces the model to disable teacher centering during inference."
+        "Lowering $\\theta_{\\text{iou}}$ disables ViT self-attention across sidewalk patches.",
+        "Because `0.38 >= 0.25`, greedy NMS deletes every lower-scoring neighboring pedestrian as a false duplicate, whereas DETR's 1-to-1 Hungarian training allows distinct queries to attend to both overlapping people.",
+        "Greedy NMS produces more duplicate ghost boxes as $\\theta_{\\text{iou}}$ decreases, drowning out precision.",
+        "DETR raises the overlap threshold automatically to `1.0` whenever pedestrian density rises."
       ],
       correctIndex: 1,
-      hint: "Think about what `IoU >= 0.25` does when two distinct people stand partially in front of one another.",
-      explanation: "Greedy NMS cannot distinguish a duplicate guess on one person from a real second person standing nearby. Setting the cutoff to `0.25` deletes any neighbor sharing at least `25%` overlap with a higher-scoring detection."
+      hint: "How does a fixed pairwise cutoff $\\text{IoU} \\ge 0.25$ treat two real pedestrians overlapping at `0.38` compared to DETR's 1-to-1 learned query competition?",
+      explanation: "On solo cars, distinct objects never overlap at `0.38`, so $\\theta_{\\text{iou}} = 0.25$ looks safe. In crowds, true neighbors exceed `0.25` IoU and get suppressed by hard NMS, whereas DETR learned global set assignment during training without a local IoU cutoff."
     }
   ],
 
@@ -545,54 +545,54 @@ export const labV1DetrDinov2OpenVocab: LabDefinition<LabV1Sim> = {
     {
       id: "dd-intro-1",
       slideId: "intro-1",
-      title: "Vision Transformer Patch Tokenization and Quadratic Scaling",
+      title: "Vision Transformer Patch Tokenization, Inductive Bias, and Quadratic Scaling",
       category: "architecture",
-      markdown: "Dosovitskiy et al. (2021) replace convolutional inductive bias with linear patch projections of size $P \\times P$, converting an $H \\times W \\times C$ image into $N = HW/P^2$ tokens plus a learnable class token and positional embeddings $E_{\\text{pos}}$. Every transformer block runs global multi-head self-attention at $O(N^2 d)$ compute, giving a full-image receptive field in layer one. In robotics systems, patch size $P$ directly trades spatial localization accuracy against token latency: halving $P$ quadruples $N$ and increases attention FLOPs by $16\\times$.",
+      markdown: "Dosovitskiy et al. (2021) replace convolutional locality and translation equivariance with a linear projection of $P \\times P$ patches, mapping an $H \\times W \\times C$ image to $N = HW/P^2$ tokens plus a class token and positional embeddings $E_{\\text{pos}}$. Because pairwise attention costs $O(N^2 d)$ compute and memory, halving $P$ quadruples $N$ and raises attention FLOPs by $16\\times$. Without convolutional weight sharing across local neighborhoods, ViTs underperform CNNs on tiny datasets until pretraining scale or self-distillation (DINOv2) supplies geometric structure; at high resolution, systems adopt windowed attention or FlashAttention to keep latency real-time.",
       formula: "N = \\frac{H W}{P^2}, \\qquad z_0 = [x_{\\text{cls}};\\, x_p^1 E;\\, \\dots;\\, x_p^N E] + E_{\\text{pos}}",
       citations: ["dosovitskiy2021vit", "vaswani2017attention"]
     },
     {
       id: "dd-intro-2",
       slideId: "intro-2",
-      title: "Greedy NMS Complexity and Crowded-Scene Recall Collapse",
+      title: "Greedy NMS Complexity, Crowded-Scene Recall Collapse, and Soft-NMS Limits",
       category: "systems",
-      markdown: "Classical anchor detectors output $M$ redundant candidate boxes per frame, sort them by confidence in $O(M \\log M)$ time, and greedily discard every lower-scoring box $b_j$ with $\\text{IoU}(b_i, b_j) \\ge \\theta_{\\text{iou}}$. Because IoU measures purely geometric overlap without knowing scene cardinality, two distinct objects whose ground-truth overlap exceeds $\\theta_{\\text{iou}}$ cannot both survive hard NMS. Soft-NMS decays scores smoothly instead of zeroing them, yet still requires hand-tuned thresholds per domain.",
+      markdown: "Classical anchor detectors emit $M$ candidate boxes per frame, sort them by score in $O(M \\log M)$ time, and evaluate $O(M^2)$ pairwise overlaps in the worst case, zeroing any lower-scoring $b_j$ with $\\text{IoU}(b_i, b_j) \\ge \\theta_{\\text{iou}}$. Formally, if two distinct ground-truth objects satisfy $\\text{IoU}(g_1, g_2) \\ge \\theta_{\\text{iou}}$, no perfect box predictor can achieve `100%` recall after hard NMS. Soft-NMS replaces hard zeroing with a Gaussian score decay $s_j \\leftarrow s_j \\exp(-\\text{IoU}^2 / \\sigma)$, mitigating abrupt cliffs yet still requiring domain-specific hyperparameters and failing to use semantic appearance cues.",
       formula: "\\text{IoU}(b_i, b_j) = \\frac{\\text{Area}(b_i \\cap b_j)}{\\text{Area}(b_i \\cup b_j)}, \\qquad s_j \\leftarrow 0 \\text{ if } \\text{IoU}(b_i, b_j) \\ge \\theta_{\\text{iou}}",
       citations: ["carion2020detr"]
     },
     {
       id: "dd-intro-3",
       slideId: "intro-3",
-      title: "Hungarian Bipartite Matching and GIoU + L1 Set Loss",
+      title: "Hungarian Bipartite Matching, GIoU Gradient Flow, and Set Loss",
       category: "theory",
-      markdown: "Carion et al. (2020) formulate object detection as finding the optimal permutation $\\hat{\\sigma} \\in S_N$ minimizing the total pairwise matching cost between $N$ predicted queries and ground-truth targets padded with $\\varnothing$ (no-object) slots. Each non-empty pair sums negative class probability, scale-invariant Generalized IoU ($1 - \\text{GIoU}$), and normalized box-corner $L_1$ error. Solving the linear assignment problem via the Hungarian algorithm takes $O(N^3)$ time per image on CPU during training, while adding zero runtime overhead at inference.",
+      markdown: "Carion et al. (2020) find the optimal bijection $\\hat{\\sigma} \\in S_N$ minimizing total matching cost between $N$ queries and ground-truth objects padded with $\\varnothing$ slots. Using Generalized IoU ($\\text{GIoU} = \\text{IoU} - |C \\setminus (A \\cup B)|/|C|$, where $C$ is the smallest enclosing box) rather than raw IoU prevents vanishing gradients whenever two boxes are disjoint, while the $L_1$ term provides smooth coordinate pull. Solving the linear assignment via the Kuhn-Munkres (Hungarian) algorithm costs $O(N^3)$ per image on CPU during training (negligible for $N \\approx 100$ to $300$) and incurs zero overhead at inference.",
       formula: "\\mathcal{L}_{\\text{match}}(y_i, \\hat{y}_{\\sigma(i)}) = -\\hat{p}_{\\sigma(i)}(c_i) + \\lambda_{\\text{iou}}(1 - \\text{GIoU}(b_i, \\hat{b}_{\\sigma(i)})) + \\lambda_{L_1}\\|b_i - \\hat{b}_{\\sigma(i)}\\|_1",
       citations: ["carion2020detr", "mena2018sinkhorn"]
     },
     {
       id: "dd-intro-4",
       slideId: "intro-4",
-      title: "DINOv2 Self-Distillation: Balancing Centering and Sharpening",
+      title: "DINOv2 Self-Distillation: Centering, Sinkhorn-Knopp, and KoLeo Spread",
       category: "theory",
-      markdown: "In DINO and DINOv2 (Oquab et al., 2024), a student encoder matches the $K$-prototype distribution of an EMA teacher across global and local augmented crops by minimizing cross-entropy $H(P_t(x), P_s(x'))$. Centering shifts teacher logits by an EMA batch mean $c$, pushing the marginal distribution toward uniform to stop one-hot collapse, while sharpening divides by low temperature $\\tau_t \\ll \\tau_s$, pushing each sample toward low entropy to stop uniform collapse. DINOv2 further pairs Sinkhorn-Knopp normalization with KoLeo regularization to spread features evenly on the hypersphere.",
+      markdown: "In DINO and DINOv2 (Oquab et al., 2024), minimizing cross-entropy $H(P_t(x), P_s(x'))$ across multi-crop views without negative pairs has two degenerate fixed points: constant output (all mass on one prototype, $H = 0$) and uniform output ($P_t = 1/K$, $H = \\log_2 K$). Subtracting the EMA batch mean $c$ enforces zero-mean marginal logits to prevent one-hot collapse, while low teacher temperature $\\tau_t \\ll \\tau_s$ enforces sharp per-sample assignments to prevent uniform collapse. DINOv2 replaces raw centering with iterative Sinkhorn-Knopp optimal transport normalization and adds KoLeo nearest-neighbor regularization to spread patch embeddings uniformly on the hypersphere.",
       formula: "P_t(x)^{(k)} = \\frac{\\exp\\!\\left((g_t(x)^{(k)} - c^{(k)})/\\tau_t\\right)}{\\sum_{j=1}^{K} \\exp\\!\\left((g_t(x)^{(j)} - c^{(j)})/\\tau_t\\right)}",
       citations: ["oquab2024dinov2", "bardes2022vicreg"]
     },
     {
       id: "dd-intro-5",
       slideId: "intro-5",
-      title: "CLIP Symmetric InfoNCE Alignment and Dense Patch Grounding",
+      title: "CLIP Symmetric InfoNCE Alignment and Dense Patch Localization Limits",
       category: "architecture",
-      markdown: "Radford et al. (2021) train dual image and text encoders by maximizing cosine similarity for matched pairs while contrasting against all $B - 1$ mismatched pairs in a batch using symmetric InfoNCE loss with a learned logit scale $\\exp(\\tau)$. Because both projections are $L_2$-normalized onto the unit sphere $S^{d-1}$, computing the inner product between every spatial ViT patch token and any novel text prompt embedding yields zero-shot open-vocabulary localization heatmaps without box-level supervision.",
+      markdown: "Radford et al. (2021) optimize symmetric cross-entropy over an $N \\times N$ cosine similarity matrix scaled by learned inverse temperature $\\exp(\\tau)$, pushing matched image-text pairs together and $N - 1$ negatives apart on the unit sphere $S^{d-1}$. Because CLIP supervises global `[CLS]` alignment rather than dense pixel boxes, raw final-layer ViT patch tokens can suffer background bleeding or noisy spatial attention; open-vocabulary detectors (OWL-ViT, MaskCLIP, Grounding DINO) therefore modify the final value-projection pooling or pair CLIP text embeddings with box-supervised region proposals.",
       formula: "s(v_p, t_q) = \\frac{v_p^{\\top} t_q}{\\|v_p\\|_2 \\, \\|t_q\\|_2} \\in [-1, 1]",
       citations: ["radford2021clip"]
     },
     {
       id: "dd-step-1",
       slideId: "step-1",
-      title: "Precision-Recall Sensitivity to the NMS Overlap Threshold",
+      title: "Precision-Recall Sensitivity and Downstream Tracker Impact of NMS",
       category: "systems",
-      markdown: "Evaluating an anchor detector across crowded scenes reveals an irreducible precision-recall pinch driven by $\\theta_{\\text{iou}}$. Tight thresholds ($\\theta_{\\text{iou}} \\le 0.30$) suppress false duplicates around isolated objects at the cost of deleting true occluded neighbors whenever pairwise ground-truth overlap reaches $\\theta_{\\text{iou}}$. Loose thresholds ($\\theta_{\\text{iou}} \\ge 0.70$) preserve crowded recall but allow misaligned anchors around a single object to survive, inflating false positives and degrading downstream multi-object tracker association.",
+      markdown: "Sweeping $\\theta_{\\text{iou}}$ in crowded scenes exposes an irreducible precision-recall pinch. Tight cutoffs ($\\theta_{\\text{iou}} \\le 0.30$) suppress ghost duplicates on isolated targets but systematically delete occluded neighbors whenever true pairwise overlap exceeds $\\theta_{\\text{iou}}$, causing identity switches and sudden obstacle disappearances in multi-object trackers. Loose cutoffs ($\\theta_{\\text{iou}} \\ge 0.70$) preserve recall yet pass double detections into Kalman/Hungarian trackers, spawning phantom obstacle tracks that trigger false emergency braking.",
       formula: "\\text{Recall}(\\theta_{\\text{iou}}) = \\frac{\\text{TP}(\\theta_{\\text{iou}})}{\\text{TP}(\\theta_{\\text{iou}}) + \\text{FN}(\\theta_{\\text{iou}})}",
       citations: ["carion2020detr"]
     },
@@ -601,34 +601,34 @@ export const labV1DetrDinov2OpenVocab: LabDefinition<LabV1Sim> = {
       slideId: "bridge-2",
       title: "Why DETR Decoder Self-Attention Acts as Learned Duplicate Removal",
       category: "architecture",
-      markdown: "Inside each DETR decoder layer, object queries first attend to one another via multi-head self-attention before cross-attending to visual image tokens. Because the Hungarian loss backpropagates a severe penalty whenever two queries converge onto the same object, query-to-query self-attention learns to inhibit overlapping predictions dynamically based on both spatial geometry and semantic appearance. Replacing hard-coded IoU rules with learned query competition enables truly end-to-end differentiable detection.",
+      markdown: "Inside each DETR decoder layer, object queries exchange messages via multi-head self-attention before cross-attending to visual tokens. Because 1-to-1 Hungarian matching penalizes every second query landing on an already-claimed target via the `bg` class loss, self-attention learns to inhibit overlapping predictions dynamically using both geometry and semantic appearance. Ablations in Carion et al. (2020) confirm that removing decoder self-attention causes duplicate detections to spike dramatically, proving that query-to-query interaction is the learned successor to NMS.",
       formula: "\\hat{y} = \\text{FFN}\\!\\left(\\text{CrossAttn}\\!\\left(\\text{SelfAttn}(Q),\\, K_{\\text{img}},\\, V_{\\text{img}}\\right)\\right)",
       citations: ["carion2020detr", "vaswani2017attention"]
     },
     {
       id: "dd-step-2",
       slideId: "step-2",
-      title: "Assignment Margin and Slow Convergence in Set Prediction",
+      title: "Assignment Margin Instability and Convergence Acceleration in DETR",
       category: "theory",
-      markdown: "When two ground-truth objects stand far apart, cross-pair matching entries $\\mathcal{L}_{\\text{match}}(y_0, \\hat{y}_1)$ grow large because $L_1$ center error rises and IoU drops to zero, creating a wide margin between the optimal permutation $\\hat{\\sigma}$ and runner-up pairings. Early in DETR training, however, unspecialized queries overlap closely and flip assignments across epochs, causing noisy gradients and slow convergence. Modern successors such as Deformable DETR and DN-DETR stabilize matching using reference points and denoising queries.",
+      markdown: "Define the assignment margin $\\Delta_{\\text{margin}}$ as the cost gap between the optimal permutation $\\hat{\\sigma}$ and the best rival permutation $\\sigma \\neq \\hat{\\sigma}$. For well-separated objects, cross-pair overlap vanishes and $L_1$ corner distance grows, giving a wide stable margin. Early in vanilla DETR training, however, unspecialized queries overlap closely so $\\Delta_{\\text{margin}} \\approx 0$; tiny weight updates flip $\\hat{\\sigma}$ across epochs, injecting high gradient variance and requiring `500` epochs to converge. Deformable DETR, DN-DETR, and DINO-DETR stabilize matching via explicit spatial reference points and noisy ground-truth denoising queries.",
       formula: "\\Delta_{\\text{margin}} = \\min_{\\sigma \\neq \\hat{\\sigma}} \\sum_{i=1}^{N} \\mathcal{L}_{\\text{match}}(y_i, \\hat{y}_{\\sigma(i)}) - \\sum_{i=1}^{N} \\mathcal{L}_{\\text{match}}(y_i, \\hat{y}_{\\hat{\\sigma}(i)})",
       citations: ["carion2020detr"]
     },
     {
       id: "dd-bridge-3",
       slideId: "bridge-3",
-      title: "Stop-Gradient, EMA Momentum, and Collapse Dynamics",
+      title: "Stop-Gradient, EMA Momentum Dynamics, and Collapse Fixed Points",
       category: "theory",
-      markdown: "Self-distillation forbids gradient flow through the teacher branch (`stopgrad`) and updates teacher weights via exponential moving average $\\theta_t \\leftarrow \\lambda \\theta_t + (1 - \\lambda)\\theta_s$ with momentum $\\lambda$ annealing from `0.996` toward `1.0`. This slow Polyak averaging acts like model ensembling across training history, giving the student a slightly better target at every step. Still, stop-gradient alone cannot prevent a constant bias in the teacher head from snow-balling without explicit centering or Sinkhorn balancing.",
+      markdown: "Self-distillation blocks gradient flow through the teacher (`stopgrad`) and updates teacher weights via Polyak EMA $\\theta_t \\leftarrow \\lambda \\theta_t + (1 - \\lambda)\\theta_s$ with momentum $\\lambda$ cosine-annealed from `0.996` to `1.0`. This asymmetry creates a moving ensemble target that consistently outpaces the student across epochs. Analytically, however, stop-gradient alone preserves any constant bias mode in the final linear head: small $\\tau_t$ amplifies the largest bias coordinate geometrically across iterations until all mass concentrates on one prototype unless centering or Sinkhorn balancing enforces marginal uniformity.",
       formula: "\\theta_t \\leftarrow \\lambda \\theta_t + (1 - \\lambda)\\theta_s, \\qquad \\mathcal{L}_{\\text{DINO}} = -\\sum_{k=1}^{K} P_t(x)^{(k)} \\log P_s(x')^{(k)}",
       citations: ["oquab2024dinov2"]
     },
     {
       id: "dd-step-3",
       slideId: "step-3",
-      title: "Temperature Sharpening, Entropy Monitoring, and Open-Vocab Pipelines",
+      title: "Entropy Telemetry, Register Tokens, and Hybrid DINOv2+CLIP Robotics Stacks",
       category: "systems",
-      markdown: "In production self-supervised pretraining, engineers monitor teacher Shannon entropy $H(P_t) = -\\sum_k P_t^{(k)} \\log_2 P_t^{(k)}$ continuously as an early warning signal: a sudden drop toward `0` signals mode collapse onto a single prototype, while saturation near $\\log_2 K$ signals uniform collapse. Combining frozen dense DINOv2 spatial descriptors with CLIP vision-language alignment powers modern open-vocabulary robotics pipelines that segment and localize arbitrary objects specified by natural-language commands.",
+      markdown: "In large-scale self-supervised training, engineers log teacher Shannon entropy $H(P_t) \\in [0, \\log_2 K]$ and batch-marginal entropy continuously: a plunge toward `0` signals prototype collapse, while saturation near $\\log_2 K$ signals over-smoothing from excessive $\\tau_t$. In addition, large ViTs trained with DINOv2 can develop high-norm artifact background tokens used as scratchpads unless extra **register tokens** are appended. Production embodied perception stacks routinely fuse DINOv2's crisp spatial geometry with CLIP's open-vocabulary semantics so robots can localize and grasp novel natural-language objects.",
       formula: "H(P_t) = -\\sum_{k=1}^{K} P_t^{(k)} \\log_2 P_t^{(k)} \\in [0, \\log_2 K]",
       citations: ["oquab2024dinov2", "radford2021clip"]
     }

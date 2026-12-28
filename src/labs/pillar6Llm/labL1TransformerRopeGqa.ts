@@ -570,7 +570,7 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
       id: "intro-1",
       kicker: "Dot-Product Routing",
       title: "How Cup Finds Red Without Saturating Softmax",
-      body: "Imagine scanning a crowded workbench for the phrase \"The arm grasps red cup\" and asking which earlier word describes \"cup\". In a Transformer, **attention** lets each token broadcast a **query** $q$ (what it looks for), advertise a **key** $k$ (what it offers), and store a **value** $v$ (its meaning). Comparing a query and key with a dot product produces a raw similarity score called a **logit**, and **softmax** converts each row of logits into positive weights summing to one. On the left, the 5x5 blue grid shows those weights for our five words, with a draggable head-width handle underneath. On the right, horizontal bars track blue **Attention Entropy** (`0.22`) and amber **Logit Variance** (`151.92`).\n\nWhy does this first screen look broken? Each query and key vector holds $d_k = 128$ numbers, called the **head dimension**. Summing 128 independent products makes the logit variance grow proportionally to $d_k$ (standard deviation $\\approx 11.3$), which is an arithmetic scaling artifact rather than a stronger word match. Extreme logits push softmax into winner-take-all spikes, collapsing row \"cup\" onto \"red\" (`1.00`) and shrinking entropy to `0.22` where gradients turn flat and learning stalls. Dividing logits by $\\sqrt{d_k}$ restores unit variance, and next we see why half of the 5x5 grid is locked at exact zero.",
+      body: "Imagine scanning a workbench for \"The arm grasps red cup\" and asking which earlier word describes \"cup\". In a Transformer, **attention** lets each token emit a **query** $q$ (what it seeks), **key** $k$ (what it offers), and **value** $v$ (its content), stacked into matrices $Q, K, V$. Query-key dot products form raw **logits**, and **softmax** converts each row into weights summing to one: $\\mathrm{Attention}(Q,K,V) = \\mathrm{softmax}(QK^\\top / \\sqrt{d_k})V$. On the left, the 5x5 blue grid shows those weights above a head-width handle; on the right, bars track blue **Attention Entropy** (`0.22`) and amber **Logit Variance** (`151.92`).\n\nWhy does this first screen look broken? Each query and key vector holds $d_k = 128$ entries, called the **head dimension**. Summing 128 independent unit-variance products inflates logit variance to $\\mathrm{Var}(q^\\top k) = d_k$ (an arithmetic scaling artifact, not a stronger match). Extreme logits drive softmax into winner-take-all spikes, collapsing row \"cup\" onto \"red\" (`1.00`) and flattening gradients until dividing by $\\sqrt{d_k}$ restores unit variance. Next, we see why half of the grid sits at exact zero.",
       callout:
         "Unscaled dot products grow in variance with head dimension $d_k$, collapsing softmax weights and flattening gradients until we divide by $\\sqrt{d_k}$.",
       presetPatch: { view: "attention", headDim: 128, useSqrtScale: false, causalMask: true }
@@ -579,7 +579,7 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
       id: "intro-2",
       kicker: "Autoregressive Prediction",
       title: "Causal Masking for Parallel Training",
-      body: "Slide 1 showed how dividing by $\\sqrt{d_k}$ restores balanced attention weights across a sentence. Look closely at the left 5x5 grid now: every cell above the main diagonal sits at exact `0.00`, even though every word has a query and a key. Decoder-only language models work by **autoregressive generation**, meaning they predict one token at a time using only past words.\n\nWhy do we need a special mask to enforce that rule? During training, GPUs score all five words at once in a single parallel matrix multiply so hardware stays fast. Without a barrier, row \"The\" could peek right into future columns like \"grasps\", \"red\", and \"cup\", cheating on training loss and collapsing during real left-to-right text generation. A **causal mask** fixes this by replacing every future logit where column index $j$ exceeds row index $i$ ($j > i$) with $-\\infty$ before softmax runs. Because $\\exp(-\\infty) = 0$, every upper-right cell becomes exact `0.00`, forcing \"The\" to place `1.00` on itself so parallel training matches sequential decoding. Next, we zoom out from one attention layer to see what happens when we stack dozens of blocks vertically.",
+      body: "Slide 1 showed how dividing by $\\sqrt{d_k}$ restores balanced attention weights across a sentence. Look closely at the left 5x5 grid now: every cell above the main diagonal sits at exact `0.00`, even though every word has a query and a key. Decoder-only language models work by **autoregressive generation**, meaning they predict one token at a time using only past words.\n\nWhy do we need a special mask to enforce that rule? During training, GPUs score all five words at once in a single parallel matrix multiply so hardware stays fast. Without a barrier, row \"The\" could peek right into future columns like \"grasps\", \"red\", and \"cup\", cheating on training loss and collapsing during real left-to-right text generation. A **causal mask** adds a matrix $M$ before softmax where $M_{i,j} = 0$ for $j \\le i$ and $M_{i,j} = -\\infty$ for future columns $j > i$, giving $\\mathrm{softmax}(QK^\\top / \\sqrt{d_k} + M)V$. Because $\\exp(-\\infty) = 0$, every upper-right cell becomes exact `0.00`, forcing \"The\" to place `1.00` on itself so parallel training matches sequential decoding. Next, we zoom out from one attention layer to see what happens when we stack dozens of blocks vertically.",
       callout:
         "Clamping future scores ($j > i$) to $-\\infty$ forces upper-triangle weights to `0.00` so fast parallel training matches left-to-right generation.",
       presetPatch: { view: "attention", headDim: 64, useSqrtScale: true, causalMask: true }
@@ -588,7 +588,7 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
       id: "intro-3",
       kicker: "Deep Residual Flow",
       title: "Pre-RMSNorm vs Post-LN Gradient Stability",
-      body: "Slides 1 and 2 examined one attention block, but frontier language models stack $L = 32$ or more blocks in a tall tower. Each block adds its update $F_l$ onto a running vector called the **residual stream**, like passing a notebook down an assembly line where each worker writes notes in the margin. To keep activations from exploding, blocks apply normalization: **LayerNorm (LN)** subtracts the mean and divides by standard deviation, whereas **RMSNorm** rescales solely by root-mean-square magnitude without centering the mean.\n\nWe now switch to the RMSNorm & SwiGLU view. On the left panel, the horizontal axis runs from Layer 1 to Layer 32 while the vertical axis plots backward gradient magnitude against a dashed reference line at `1.0`, with a depth handle below. In **Post-LN** (solid red), normalizing directly on the main trunk $L$ times in series repeatedly shrinks gradients backward, pulling early layers down to `0.28` (`6.0x` distortion) and causing training instability. **Pre-RMSNorm** (dashed blue) normalizes only inside the side branch $F_l$, preserving an untouched `+ 1` identity highway so every layer stays above `1.0` (`3.3x` distortion). Next, we inspect the right panel to see how each block processes features after attention.",
+      body: "Slides 1 and 2 examined one attention block, but frontier language models stack $L = 32$ or more blocks in a tall tower. Each block adds its update $F_l$ onto a running vector $x_{l-1}$ called the **residual stream**, like passing a notebook down an assembly line where each worker writes notes in the margin. To keep activations bounded, blocks apply normalization: **LayerNorm (LN)** subtracts the mean and divides by standard deviation, whereas **RMSNorm** rescales solely by root-mean-square magnitude.\n\nWe now switch to the RMSNorm & SwiGLU view, where the left panel plots backward gradient magnitude from Layer 1 to Layer 32 against a dashed `1.0` reference line, with a depth handle below. Legacy **Post-LN** computes $x_l = \\mathrm{LN}(x_{l-1} + F_l(x_{l-1}))$ (solid red): normalizing directly on the main trunk $L$ times in series contracts backward signals, pulling Layer 1 down to `0.28` (`6.0x` distortion). **Pre-RMSNorm** computes $x_l = x_{l-1} + F_l(\\mathrm{RMSNorm}(x_{l-1}))$ (dashed blue), placing normalization inside the side branch to keep an untouched `+ 1` identity highway so every layer stays above `1.0` (`3.3x` distortion). Next, we inspect the right panel to see how each block processes features after attention.",
       callout:
         "Placing RMSNorm on the side branch preserves an unattenuated `+ 1` identity highway across all $L$ layers instead of distorting gradients on the main trunk.",
       presetPatch: { view: "norm_swiglu", depthL: 32, normMode: "post_ln", useSwiGlu: false }
@@ -597,7 +597,7 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
       id: "intro-4",
       kicker: "Gated Feed-Forward",
       title: "SwiGLU Bilinear Gating vs ReLU",
-      body: "Slide 3 kept backward gradients healthy along the main residual stream; now focus on the right panel to examine the **feed-forward network (FFN)** that follows attention inside every block. An FFN expands each token's width-$d$ vector to a wider hidden space, applies a nonlinear activation, and projects back to width $d$. The right plot graphs activation output across inputs from `-3` to `+3`, overlaid on a purple pre-activation bell curve centered at `-0.75`, with dead-unit bars printed underneath.\n\nClassic **ReLU** (dashed red) uses two matrices of width $4d$ ($8d^2$ parameters), yet flattens every negative input strictly to zero. Under this negative bias, ReLU silences `77.1%` of units, wasting capacity and killing gradients on every negative neuron. **SwiGLU** (solid green, alongside muted dashed **GELU**) computes $(xW_1 \\odot \\mathrm{silu}(xW_3))W_2$, where $\\odot$ is elementwise multiplication and $\\mathrm{silu}(u) = u\\sigma(u)$ uses the smooth sigmoid $\\sigma(u)$ to keep gentle negative slopes alive. Shrinking hidden width to $8d/3$ keeps three matrices at the exact same $8d^2$ budget (`18,432` parameters at $d = 48$) while dropping dead units to `0.0%`. Next, we solve the final two decoder bottlenecks: encoding word order and shrinking inference memory.",
+      body: "Slide 3 kept backward gradients healthy along the residual stream; now focus on the right panel to examine the **feed-forward network (FFN)** following attention in every block. An FFN expands each width-$d$ token vector to a wider hidden space, applies a nonlinearity, and projects back to width $d$. The right plot graphs activation output across inputs from `-3` to `+3`, overlaid on a purple pre-activation bell curve centered at `-0.75`, with dead-unit bars below.\n\nClassic **ReLU** (dashed red) uses two width-$4d$ matrices ($8d^2$ parameters) yet flattens every negative input to zero, silencing `77.1%` of units and killing gradients on negative neurons. **SwiGLU** (solid green, alongside muted dashed **GELU**) computes $(xW_1 \\odot \\mathrm{silu}(xW_3))W_2$, where $\\odot$ is elementwise multiplication and $\\mathrm{silu}(u) = u\\sigma(u)$ uses sigmoid $\\sigma(u)$ to keep smooth negative slopes alive. Shrinking hidden width to $8d/3$ matches the exact $8d^2$ budget (`18,432` weights at $d = 48$) while dropping dead units to `0.0%`. Next, we solve word order and inference memory.",
       callout:
         "Parameter-matched $8d/3$ SwiGLU holds the exact same $8d^2$ weight budget as $4d$ ReLU while cutting silenced units from `77.1%` down to `0.0%`.",
       presetPatch: { view: "norm_swiglu", depthL: 24, normMode: "pre_rms", useSwiGlu: true }
@@ -606,7 +606,7 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
       id: "intro-5",
       kicker: "Position & Memory",
       title: "RoPE Rotation and Grouped-Query KV Compression",
-      body: "Notice one crucial gap across Slides 1 through 4: raw dot-product attention is completely blind to token order, so \"red cup\" and \"cup red\" would produce the same unordered set of scores. Modern decoders fix this with **Rotary Position Embedding (RoPE)**, which pairs adjacent feature channels into 2D planes and rotates query $q$ at position $m$ by angle $m\\theta_i$ and key $k$ at position $n$ by angle $n\\theta_i$ (for plane frequency $\\theta_i$). On the left unit circle, solid blue $q(m)$ and solid purple $k(n)$ sit beside dashed orange $q'(m+5)$ and dashed amber $k'(n+5)$ shifted five tokens forward. Because spinning both vectors by the same extra angle leaves the angle between them unchanged, their dot product depends strictly on relative distance $m - n$.\n\nOn the right panel, horizontal bars on a `0` to `4G` (`4096 MiB`) scale compare inference memory for the **KV cache**, the GPU buffer that stores past keys and values so autoregressive decoding never recomputes them. Standard **Multi-Head Attention (MHA)** (amber bar) keeps one KV head for every query head, whereas **Grouped-Query Attention (GQA)** (purple bar) shares one KV head across a group of queries (4 KV heads for 32 queries yields `8.0x` compression; 1 head, **MQA**, yields `32.0x`). This memory-bandwidth relief connects straight to [Lab 0.9](#lab=gpu-roofline-kernels-aoti) and real-time robotics decoders in [Lab 5.2](#lab=vlm-to-flow-vla-rtc), and next you take the controls to diagnose each mechanism yourself.",
+      body: "Across Slides 1 through 4, raw dot-product attention remains blind to word order, so \"red cup\" and \"cup red\" yield identical scores. **Rotary Position Embedding (RoPE)** pairs adjacent channels into 2D planes and applies orthogonal rotations $R_m$ at query position $m$ (angle $m\\theta_i$) and $R_n$ at key position $n$ (angle $n\\theta_i$ for frequency $\\theta_i$). On the left unit circle, solid blue $q(m)$ and purple $k(n)$ sit beside dashed orange $q'(m+5)$ and amber $k'(n+5)$ shifted five tokens forward; because $(R_m q)^\\top (R_n k) = q^\\top R_{n-m} k$, shared shifts cancel identically and attention depends strictly on relative distance $m - n$.\n\nOn the right panel (`0` to `4G`, i.e., `4096 MiB`), bars compare memory for the **KV cache**, the GPU buffer storing past keys and values so decoding never recomputes them. Standard **Multi-Head Attention (MHA)** (amber) keeps one KV head per query ($h_{kv} = h_q$), while **Grouped-Query Attention (GQA)** (purple) shares KV heads across query groups, compressing memory by $h_q / h_{kv}$ (`8.0x` for `4` KV heads across `32` queries; `32.0x` for **MQA**). This links to [Lab 0.9](#lab=gpu-roofline-kernels-aoti) and [Lab 5.2](#lab=vlm-to-flow-vla-rtc); next, test each mechanism yourself.",
       callout:
         "RoPE encodes exact relative offsets $m - n$ through orthogonal 2D rotations while GQA slashes autoregressive KV-cache memory bandwidth.",
       presetPatch: { view: "rope_gqa", ropePosM: 4, ropePosN: 1, numKvHeads: 4, seqLen: 8192 }
@@ -617,21 +617,21 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
     {
       id: "step-1",
       title: "Restoring Attention Entropy via Square-Root Scaling",
-      body: "You are back in the Attention view at the full head dimension $d_k = 128$, where every query and key vector sums 128 pairwise products. Look at the right panel: the amber **Logit Variance** bar sits at `151.92`, driving extreme raw scores into softmax. As a result, row \"cup\" on the left 5x5 grid collapses onto \"red\" (`1.00`), dragging the blue **Attention Entropy** bar down to `0.22` where softmax derivatives flatten out and training stalls.\n\nWe want to keep the full expressive width of 128 dimensions per head without suffering this variance blowup. Use the controls in this view to normalize the raw dot-product variance so logit variance returns near `1.0` and attention entropy recovers to a healthy, informative distribution across past words.",
+      body: "You are back in the Attention view at full head dimension $d_k = 128$, where every query and key sums 128 pairwise products. On the right panel, amber **Logit Variance** sits at `151.92`, driving extreme raw scores into softmax so row \"cup\" collapses onto \"red\" (`1.00`) and blue **Attention Entropy** plunges to `0.22` where gradients flatten out.\n\nA junior engineer inspects this saturation and claims that `128`-dimensional heads are simply too wide for softmax, insisting you must shrink head dimension down to `16` to restore balanced attention weights. Test whether you can refute that claim by keeping full head capacity ($d_k = 128$) intact while stabilizing logit variance near `1.0` and recovering healthy attention entropy.",
       tryPrompt:
-        "Keep full head width intact while removing the logit variance blowup so softmax stops saturating and attention entropy recovers.",
+        "Refute the narrow-head claim by keeping full head width ($d_k = 128$) intact while eliminating softmax saturation and restoring balanced attention entropy.",
       presetPatch: { view: "attention", headDim: 128, useSqrtScale: false, causalMask: true },
       visibleControls: ["view", "headDim", "useSqrtScale", "causalMask"],
       visibleLayers: ["attention"],
       focusHandles: ["sim-handle"],
       whyExplanation:
-        "You just cured dimension-driven softmax saturation without sacrificing head capacity. When two $d_k$-dimensional unit-variance vectors form a dot product, the variance of the sum scales linearly as $d_k$ and its standard deviation grows as $\\sqrt{d_k}$. Dividing logits by $\\sqrt{d_k}$ keeps pre-softmax spread invariant to width so softmax stays in its active region with non-vanishing gradients across candidate keys.",
+        "You just refuted the narrow-head claim without sacrificing representational capacity. When two $d_k$-dimensional unit-variance vectors form a dot product, the sum's variance scales linearly as $d_k$ and its standard deviation grows as $\\sqrt{d_k}$. Dividing logits by $\\sqrt{d_k}$ keeps pre-softmax spread at unit scale independent of width so softmax stays in its active region with non-vanishing gradients. In late training of frontier LLMs, growing projection norms can still inflate logits even with $1/\\sqrt{d_k}$, which is why modern backbones often add per-head QK-Norm.",
       takeaway:
         "Dividing attention logits by $\\sqrt{d_k}$ keeps pre-softmax variance at unit scale so wide attention heads retain healthy gradients.",
       goal: {
         prompt:
-          "Eliminate softmax saturation at full head width so logit variance stabilizes near unit scale and balanced attention entropy returns.",
-        hint: "Leave Head Dimension at its full width (`128`) and activate the square-root scaling control so raw dot products are divided by $\\sqrt{d_k}$.",
+          "Keep full head width ($d_k = 128$) while eliminating softmax saturation so logit variance stabilizes near unit scale and balanced attention entropy returns.",
+        hint: "When $q$ and $k$ each have $d_k = 128$ unit-variance entries, what normalization on raw dot products restores $\\mathrm{Var}(q^\\top k / c) = 1$ without shrinking $d_k$?",
         check: (sim: LabL1Sim) =>
           sim.view === "attention" && sim.headDim === 128 && sim.useSqrtScale,
         progressText: (sim: LabL1Sim) =>
@@ -644,25 +644,25 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
       },
       microCheck: {
         question:
-          "A team doubles attention head dimension $d_k$ from `64` to `128` while accidentally leaving $\\frac{1}{\\sqrt{d_k}}$ scaling turned off. What failure immediately slows training?",
+          "A team doubles attention head dimension $d_k$ from `64` to `128` while accidentally leaving $1/\\sqrt{d_k}$ scaling disabled. How do raw logit variance and softmax gradients change?",
         options: [
-          "Attention weights turn negative because dot products overshoot the unit circle.",
-          "Doubled dot-product variance pushes softmax into extreme near-0 and near-1 saturation where gradients nearly vanish.",
-          "Upper-triangle causal mask entries flip from zero to one during backpropagation.",
-          "The KV cache doubles in size even though total model dimension stayed fixed."
+          "Raw logit variance stays fixed at `1.0`, while attention weights shrink by half.",
+          "Raw logit variance doubles with $d_k$, pushing softmax deeper into near-0 and near-1 saturation where gradients nearly vanish.",
+          "Raw logit variance grows as $d_k^2$ (`4x`), causing softmax probabilities to turn negative.",
+          "Raw logit variance drops by half because summing more independent terms averages out noise."
         ],
         correctIndex: 1,
-        hint: "Think about how softmax derivatives behave when one logit sits ten standard deviations above its neighbors.",
+        hint: "If $q_r$ and $k_r$ are independent with unit variance, how does $\\mathrm{Var}(\\sum_{r=1}^{d_k} q_r k_r)$ scale when $d_k$ doubles, and what happens to $\\mathrm{diag}(p) - pp^\\top$ as $p$ approaches one-hot?",
         explanation:
-          "Summing $d_k$ independent products lifts raw logit variance to $d_k$. Without dividing by $\\sqrt{d_k}$, large positive and negative logits saturate softmax toward one-hot spikes whose gradients approach zero, starving early updates."
+          "Summing $d_k$ independent unit-variance products yields variance $d_k$, so doubling $d_k$ from `64` to `128` doubles raw logit variance (lifting standard deviation by $\\sqrt{2}$). Larger logits saturate softmax toward one-hot spikes where every entry of the Jacobian $\\mathrm{diag}(p) - pp^\\top$ collapses toward zero."
       }
     },
     {
       id: "step-2",
       title: "Enforcing Autoregressive Causal Masking",
-      body: "Step 1 stabilized logit variance, so now inspect a different failure on the left 5x5 grid at head dimension $d_k = 64$. Look across the top row (\"The\"): instead of focusing solely on itself, it assigns `0.42` to \"grasps\", `0.28` to \"red\", and `0.19` to \"cup\". Because the upper triangle of the matrix is wide open, earlier words are peeking directly at future words they have not generated yet, inflating average entropy to `1.31`.\n\nRemember that training evaluates all tokens in parallel for GPU speed, yet deployment generates one token at a time from left to right. Use the controls to block every future-token path ($j > i$) so parallel training cannot cheat and every upper-right cell drops cleanly to `0.00`.",
+      body: "Step 1 stabilized logit variance, so now inspect a different anomaly on the left 5x5 grid at head dimension $d_k = 64$. Look across the top row (\"The\"): it assigns `0.42` to \"grasps\", `0.28` to \"red\", and `0.19` to \"cup\", inflating average attention entropy to `1.31`.\n\nA teammate sees that richer entropy and lower parallel training loss and claims that leaving the upper triangle open makes a decoder language model smarter. Evaluate that claim against left-to-right autoregressive generation, and restore strict prefix-only causality so every future entry ($j > i$) drops cleanly to `0.00`.",
       tryPrompt:
-        "Block future-token leakage across the upper triangle of the 5x5 attention grid so every token attends only to itself and earlier words.",
+        "Refute the open-upper-triangle claim by enforcing strict prefix-only causality so every future entry ($j > i$) on the 5x5 grid drops to exact `0.00`.",
       presetPatch: { view: "attention", headDim: 64, useSqrtScale: true, causalMask: false },
       bridgePages: [
         {
@@ -678,13 +678,13 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
       visibleLayers: ["attention"],
       focusHandles: ["sim-handle"],
       whyExplanation:
-        "You just restored strict autoregressive causality inside a parallel training step. Inside softmax, exponentiating $-\\infty$ maps every forbidden future entry ($j > i$) to exact zero while renormalizing the remaining prefix weights to sum to one. That guarantees hidden state $i$ depends exclusively on tokens $1$ through $i$, aligning training objectives with left-to-right generation.",
+        "You just restored strict autoregressive causality inside a parallel training step. Leaving the upper triangle open only lowers training loss because token $i$ cheats by reading token $i+1$ directly, collapsing at test time when future tokens are absent. Adding $-\\infty$ before softmax maps $\\exp(-\\infty) = 0$ on every forbidden entry ($j > i$) while renormalizing prefix weights to sum to one. The tradeoff is one-way context flow: tasks that receive a complete input upfront (like BERT encoders or prefix-LMs) intentionally relax causality over the prompt prefix.",
       takeaway:
         "Causal masking zeros out future attention weights before softmax so parallel training matches autoregressive inference.",
       goal: {
         prompt:
-          "Eliminate future-token leakage across the upper triangle of the 5x5 attention matrix.",
-        hint: "Activate the Causal Masking control so every logit where column index $j$ exceeds row index $i$ is clamped to $-\\infty$ before softmax.",
+          "Eliminate future-token leakage so every upper-triangle cell ($j > i$) in the 5x5 attention matrix equals `0.00`.",
+        hint: "During left-to-right generation, which columns $j$ exist when predicting from row $i$, and what pre-softmax mask forces $\\exp(\\cdot) = 0$ on all future columns?",
         check: (sim: LabL1Sim) => sim.view === "attention" && sim.causalMask,
         progressText: (sim: LabL1Sim) =>
           `Causal Mask = ${sim.causalMask ? "Masked" : "Unmasked"}`
@@ -696,25 +696,25 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
       },
       microCheck: {
         question:
-          "Why does causal masking add $-\\infty$ to future logits before softmax instead of setting future logits to `0`?",
+          "An engineer tries to block future tokens by setting all upper-triangle logits ($j > i$) to `0` right before softmax instead of $-\\infty$. Why does this still leak future information?",
         options: [
-          "Because setting a logit to `0` gives $\\exp(0) = 1$, which still leaves a nonzero attention weight on future tokens, whereas $\\exp(-\\infty) = 0$.",
-          "Because softmax cannot accept any zero-valued inputs without dividing by zero.",
-          "Because setting logits to `0` doubles the memory footprint of the KV cache.",
-          "Because negative infinity forces the dot product to ignore query scaling."
+          "Because $\\exp(0) = 1$ in the softmax numerator, leaving strictly positive probability mass on every future token, whereas only $\\exp(-\\infty) = 0$ seals them.",
+          "Because setting logits to `0` causes softmax to divide by zero on row 1.",
+          "Because a `0` logit forces attention weights to become negative after normalization.",
+          "Because setting future logits to `0` disables $1/\\sqrt{d_k}$ scaling on past tokens ($j \\le i$)."
         ],
         correctIndex: 0,
-        hint: "Evaluate $e^{0}$ versus $e^{-\\infty}$ inside the softmax numerator.",
+        hint: "What value does $e^{z}$ produce inside the softmax numerator when $z = 0$ versus when $z = -\\infty$?",
         explanation:
-          "In softmax, a logit of `0` contributes $e^0 = 1$ to the numerator and still leaks probability mass onto future tokens. Only $-\\infty$ drives $e^{-\\infty} = 0$, strictly sealing future columns."
+          "In softmax, a masked logit of `0` contributes $e^0 = 1$ to the numerator and denominator, assigning nonzero attention weight to future tokens (even dominating any past token with negative logit). Only $-\\infty$ drives $e^{-\\infty} = 0$, strictly sealing future columns."
       }
     },
     {
       id: "step-3",
       title: "Stabilizing Deep Decoders with Pre-RMSNorm & SwiGLU",
-      body: "Now examine a 32-layer decoder configured with older **Post-LN** normalization and a `4d` **ReLU** feed-forward block. On the left panel, trace the solid red gradient curve moving backward from Layer 32 toward Layer 1: repeated main-trunk normalizations drag early-layer gradients down to `0.28` (`6.0x` distortion), while dashed blue **Pre-RMSNorm** stays comfortably above `1.0`.\n\nOn the right panel, the solid red **ReLU** curve zeroes out the entire negative half of the shaded pre-activation distribution, silencing `77.1%` of FFN units. Recall that at width $d = 48$, an `8d/3` gated block holds the exact same `18,432` parameter budget as `4d` ReLU. Upgrade both architectural choices so deep residual gradients stay clean (`3.3x` distortion) and dead FFN units vanish to `0.0%`.",
+      body: "Now examine a 32-layer legacy decoder on the **RMSNorm & SwiGLU** view. On the left panel, trace the solid red backward gradient curve from Layer 32 back to Layer 1: early-layer gradients contract down to `0.28` (`6.0x` distortion). On the right panel, the negative-biased pre-activation distribution silences `77.1%` of units inside the `4d` **ReLU** feed-forward block (`18,432` parameters at $d = 48$).\n\nA colleague claims that protecting early-layer gradients requires shrinking the model to `8` layers, and eliminating dead FFN units requires expanding the FFN parameter budget past `8d^2`. Falsify both claims at full 32-layer depth and matched `8d^2` FFN budget so early-layer gradients stay above `1.0` and dead FFN units drop to `0.0%`.",
       tryPrompt:
-        "Modernize this 32-layer block so early-layer gradients stay above `1.0` with low distortion and dead FFN units drop to `0.0%` at the same parameter budget.",
+        "Falsify both claims at full 32-layer depth and matched `8d^2` FFN parameter budget: eliminate early-layer gradient contraction and drop dead FFN units to `0.0%`.",
       presetPatch: {
         view: "norm_swiglu",
         depthL: 32,
@@ -726,7 +726,7 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
           id: "bridge-3-norm",
           kicker: "Modern Decoder Stack",
           title: "Why Pre-RMSNorm and SwiGLU Unlock Deep Scaling",
-          body: "Steps 1 and 2 perfected a single attention layer, yet frontier decoders chain dozens of layers in series where tiny per-layer flaws compound exponentially during backpropagation. Under **Post-LN**, each layer applies LayerNorm directly across the main residual trunk, forcing every backward gradient to pass through $L$ normalization Jacobians that contract early-layer signals down to `0.28`.\n\nMoving root-mean-square normalization (**Pre-RMSNorm**) inside the side branch leaves an additive `+ 1` identity shortcut untouched from output to input. Meanwhile, replacing hard-clipping `4d` ReLU with parameter-matched `8d/3` **SwiGLU** multiplies a linear projection by a smooth SiLU gate, keeping continuous gradients flowing even across negatively biased pre-activations. Next, switch both components on screen to see the combined payoff.",
+          body: "Steps 1 and 2 perfected a single attention layer, yet frontier decoders chain dozens of layers in series where tiny per-layer flaws compound exponentially during backpropagation. Under **Post-LN**, each layer applies LayerNorm directly across the main residual trunk, forcing every backward gradient to pass through $L$ normalization Jacobians that contract early-layer signals down to `0.28`.\n\nMoving root-mean-square normalization (**Pre-RMSNorm**) inside the side branch leaves an additive `+ 1` identity shortcut untouched from output to input. Meanwhile, replacing hard-clipping `4d` ReLU with parameter-matched `8d/3` **SwiGLU** multiplies a linear projection by a smooth SiLU gate, keeping continuous gradients flowing even across negatively biased pre-activations. Next, test both architectural upgrades on a 32-layer stack.",
           callout:
             "Pre-RMSNorm protects early layers via an unobstructed identity shortcut while SwiGLU removes hard-zero dead FFN units."
         }
@@ -735,13 +735,13 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
       visibleLayers: ["norm_swiglu"],
       focusHandles: ["sim-handle"],
       whyExplanation:
-        "You just upgraded a legacy Transformer block into the backbone used by modern open-weights decoders. Moving normalization onto the sub-branch injects an explicit identity matrix into every block's backward Jacobian, stopping deep gradient contraction. Pairing that highway with parameter-matched $8d/3$ SwiGLU replaces hard-zero truncation with smooth bilinear gating, preserving active gradients across negative inputs.",
+        "You just refuted both claims at full 32-layer depth and identical `18,432`-weight FFN budget. Moving RMSNorm onto the side branch inserts an explicit `+ I` identity matrix into every block's backward Jacobian, stopping serial Post-LN contraction (`3.3x` vs `6.0x` distortion). Pairing that shortcut with parameter-matched $8d/3$ SwiGLU replaces hard-zero clipping with smooth bilinear SiLU gating, dropping dead units from `77.1%` to `0.0%`. The honest tradeoff is that Pre-RMSNorm allows forward residual variance to grow with depth $L$, which production models counter by scaling output projections by $1/\\sqrt{2L}$.",
       takeaway:
         "Pre-RMSNorm preserves a clean residual gradient highway across depth while parameter-matched SwiGLU eliminates dead FFN units.",
       goal: {
         prompt:
-          "Protect early-layer residual gradients from contraction and eliminate all dead FFN units at matched parameter count.",
-        hint: "Switch residual normalization off the main trunk onto the pre-branch mode, and replace hard-zeroing ReLU with smooth gated FFN activations.",
+          "At full 32-layer depth and matched `8d^2` FFN budget, eliminate early-layer gradient contraction and drop dead FFN units to `0.0%`.",
+        hint: "Which normalization placement leaves an unobstructed `+ 1` identity path through the backward Jacobian, and which smooth gated FFN avoids zeroing negative pre-activations at matched `8d^2` weights?",
         check: (sim: LabL1Sim) =>
           sim.view === "norm_swiglu" && sim.normMode === "pre_rms" && sim.useSwiGlu,
         progressText: (sim: LabL1Sim) =>
@@ -757,25 +757,25 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
       },
       microCheck: {
         question:
-          "Why does a SwiGLU feed-forward block shrink its hidden width from $4d$ down to $8d/3$ compared with a classic ReLU FFN?",
+          "A team replaces a classic `4d` ReLU FFN ($8d^2$ parameters) with SwiGLU $(xW_1 \\odot \\mathrm{silu}(xW_3))W_2$ but forgets to shrink the hidden width from `4d` to `8d/3`. How does the FFN parameter count change?",
         options: [
-          "Because SwiGLU cannot represent hidden dimensions divisible by four.",
-          "Because SwiGLU uses three weight matrices instead of two, so width $8d/3$ keeps the total parameter count matched at $8d^2$.",
-          "Because shrinking hidden width eliminates the need for residual connections.",
-          "Because RMSNorm requires every FFN hidden layer to be narrower than $d$."
+          "It stays fixed at $8d^2$ because the elementwise gate $\\odot$ adds zero weights.",
+          "It grows by `50%` to $12d^2$, because SwiGLU adds a third $d \\times 4d$ projection matrix $W_3$.",
+          "It doubles to $16d^2$, because $\\mathrm{silu}$ requires two separate parameter matrices.",
+          "It shrinks by `33%` to $16d^2/3$ because gating removes the output projection $W_2$."
         ],
         correctIndex: 1,
-        hint: "Count how many linear projection matrices appear in $(xW_1 \\odot \\mathrm{silu}(xW_3))W_2$ versus $\\mathrm{ReLU}(xW_1)W_2$.",
+        hint: "How many $d \\times d_{\\text{ff}}$ linear matrices appear in $(xW_1 \\odot \\mathrm{silu}(xW_3))W_2$ versus $\\mathrm{ReLU}(xW_1)W_2$ when $d_{\\text{ff}} = 4d$?",
         explanation:
-          "A standard $4d$ ReLU FFN has two matrices ($2 \\times 4d^2 = 8d^2$ parameters). SwiGLU adds a third gating matrix $W_3$, so setting hidden width to $8d/3$ keeps total weights identical at $3 \\times d \\times (8d/3) = 8d^2$."
+          "A standard `4d` ReLU FFN has two matrices ($2 \\times 4d^2 = 8d^2$). SwiGLU uses three matrices ($W_1, W_3, W_2$), so keeping hidden width at `4d` inflates FFN weights by `1.5x` to $3 \\times 4d^2 = 12d^2$; shrinking width to $8d/3$ restores exact $8d^2$ parity."
       }
     },
     {
       id: "step-4",
       title: "Verifying RoPE Relative-Position Invariance",
-      body: "On the left unit circle of the RoPE & GQA view, solid blue $q$ starts at position $m = 1$ right on top of solid purple key $k$ at $n = 1$, rotating at plane frequency $\\theta = 0.42$ rad per step. Dashed orange $q'(m+5)$ and dashed amber $k'(n+5)$ depict the exact same query-key pair shifted five tokens later in the sentence. Why does this invariance matter? A phrase like \"red cup\" should compute the exact same relative attention match whether it appears near token 1 or token 5,000.\n\nRight now, the query and key sit at zero relative separation ($m - n = 0$). Use the bottom-left handle or position slider to move the query far ahead of the key along the sequence and watch both the original pair and the `+5` shifted pair spin together while the invariance error stays below `1e-12`.",
+      body: "On the left unit circle of the **RoPE & GQA** view, solid blue query $q$ starts at position $m = 1$ directly atop solid purple key $k$ at $n = 1$, rotating at plane frequency $\\theta = 0.42$ rad per token. Dashed orange $q'(m+5)$ and dashed amber $k'(n+5)$ show the exact same pair shifted five tokens later in the prompt.\n\nA skeptic inspects this `m = n = 1` starting state and claims shift invariance only works trivially when $q$ and $k$ point in the same direction, predicting that separating the query far ahead of the key will break alignment with the `+5` shifted pair and inflate invariance error. Test that claim at a wide separation ($m - n \\ge 4$) and verify whether the dot-product error stays below `1e-12`.",
       tryPrompt:
-        "Move the query far ahead of the key along the sequence and verify that the shifted dashed pair preserves an identical relative angle and `<1e-12` dot-product error.",
+        "Test the skeptic's claim at a wide query-key separation ($m - n \\ge 4$) and check whether the `+5` shifted pair preserves `<1e-12` dot-product invariance.",
       presetPatch: {
         view: "rope_gqa",
         ropePosM: 1,
@@ -796,7 +796,7 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
           id: "bridge-4b",
           kicker: "Verification",
           title: "Checking Numerical Invariance Error",
-          body: "The left unit circle tests RoPE's relative-distance theorem live in front of you. Solid blue $q(m)$ and solid purple $k(n)$ show the vectors at their current positions, while dashed orange $q'(m+5)$ and dashed amber $k'(n+5)$ show copies shifted five tokens forward along the sequence (an extra rotation of $5\\theta$ applied equally to both).\n\nBecause 2D rotation matrices are **orthogonal** ($R_{5\\theta}^T R_{5\\theta} = I$), that shared five-step spin cancels algebraically inside the inner product. Watch the `Err` readout directly beneath the legend: staying below `1e-12` proves machine-precision shift invariance for any query-key separation you create in Step 4.",
+          body: "The left unit circle tests RoPE's relative-distance theorem live in front of you. Solid blue $q(m)$ and solid purple $k(n)$ show the vectors at their current positions, while dashed orange $q'(m+5)$ and dashed amber $k'(n+5)$ show copies shifted five tokens forward along the sequence (an extra rotation of $5\\theta$ applied equally to both).\n\nBecause 2D rotation matrices are **orthogonal** ($R_{5\\theta}^\\top R_{5\\theta} = I$), that shared five-step spin cancels algebraically inside the inner product. Next, test whether that cancellation still holds to machine precision (`<1e-12`) once the query separates far ahead of the key.",
           callout:
             "Orthogonal 2D rotations cancel shared shifts identically, holding numerical invariance error below `1e-12`."
         }
@@ -805,13 +805,13 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
       visibleLayers: ["rope_gqa"],
       focusHandles: ["sim-handle"],
       whyExplanation:
-        "You just verified RoPE's complex-plane shift invariance across wide token gaps. Writing each 2D channel pair as a complex number turns position encoding into phase multiplication: $(q e^{im\\theta})(k e^{in\\theta})^* = qk^* e^{i(m-n)\\theta}$. Shifting both tokens by $+5$ adds opposite phases $+5\\theta$ and $-5\\theta$ that cancel identically, leaving attention sensitive solely to relative offset $m - n$.",
+        "You just refuted the skeptic across a wide token separation. Writing each 2D channel pair as a complex number turns position encoding into phase multiplication: $(q e^{im\\theta})(k e^{in\\theta})^* = qk^* e^{i(m-n)\\theta}$. Shifting both tokens by $+5$ multiplies by opposite phases $e^{+i5\\theta}$ and $e^{-i5\\theta}$ that cancel identically for any relative angle, keeping error below `1e-12`. The practical caveat is length extrapolation: evaluating far past the longest training sequence exposes low-frequency planes to unseen relative angles, requiring YaRN or base-frequency scaling.",
       takeaway:
         "RoPE injects relative token distance directly through orthogonal 2D rotations without learned absolute position tables.",
       goal: {
         prompt:
-          "Create a wide query-key separation along the sequence (offset at least 4 tokens) while confirming machine-precision RoPE shift invariance.",
-        hint: "Advance the query position well past the fixed key at $n = 1$ using the bottom-left drag handle or the RoPE Position m slider.",
+          "Test RoPE shift invariance at a wide relative separation ($m - n \\ge 4$) and verify that dot-product error remains below `1e-12`.",
+        hint: "When query position $m$ separates far ahead of key position $n = 1$, what happens to the shared rotation $R_{5\\theta}$ inside $(R_{m+5} q)^\\top (R_{n+5} k) = q^\\top R_{m+5}^\\top R_{n+5} k$?",
         check: (sim: LabL1Sim) => sim.view === "rope_gqa" && sim.ropePosM >= 5,
         progressText: (sim: LabL1Sim) =>
           `Query m = ${sim.ropePosM}, Key n = ${sim.ropePosN}, Offset m - n = ${sim.ropePosM - sim.ropePosN}`
@@ -824,25 +824,25 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
       },
       microCheck: {
         question:
-          "Suppose a document repeats the two-word phrase \"red cup\" at positions `(2, 3)` and again at positions `(502, 503)`. How do their RoPE-rotated query-key dot products compare?",
+          "Suppose a document repeats the exact phrase \"red cup\" at token indices `(2, 3)` and again at `(502, 503)` with identical unrotated $q$ and $k$ vectors. How do their RoPE-rotated dot products compare?",
         options: [
-          "They are identical, because both occurrences share the same relative offset $m - n = 1$ and the shared $+500$ rotation cancels.",
-          "The second pair produces a dot product 500 times larger because angles scale linearly with position.",
-          "The second pair collapses to zero because RoPE drops tokens past position 256.",
-          "They differ randomly unless an extra learned absolute lookup table is added."
+          "They are identical, because both pairs share relative offset $m - n = 1$ and the common $+500\\theta_i$ rotation cancels orthogonally.",
+          "The `(502, 503)` pair has a smaller dot product because RoPE multiplies magnitudes by an exponential decay $e^{-m/500}$.",
+          "The `(502, 503)` pair differs on high-frequency planes because $500\\theta_i$ wraps past $2\\pi$ radians.",
+          "They match only when an additive learned positional table is also added at layer 1."
         ],
         correctIndex: 0,
-        hint: "Check what happens to a common offset $\\Delta$ inside $(m + \\Delta) - (n + \\Delta)$.",
+        hint: "Does wrapping $500\\theta_i$ past $2\\pi$ change $(m + 500)\\theta_i - (n + 500)\\theta_i$ inside $R_{m+500}^\\top R_{n+500}$?",
         explanation:
-          "Because RoPE rotates queries and keys orthogonally, any common shift $\\Delta$ cancels out in $(m + \\Delta) - (n + \\Delta) = m - n$. Identical local phrases preserve the same relative dot product anywhere in the sequence."
+          "Because 2D rotation matrices are orthogonal and preserve vector norms, any common shift $\\Delta = 500$ cancels identically in $R_{m+\\Delta}^\\top R_{n+\\Delta} = R_{n-m}$, regardless of how many $2\\pi$ turns occur on fast planes."
       }
     },
     {
       id: "step-5",
       title: "Compressing KV-Cache Footprint via GQA",
-      body: "Now shift your eye to the right panel in the RoPE & GQA view at sequence length `8192` across 32 layers. The amber bar shows the **Multi-Head Attention (MHA)** baseline storing one key-value head per query head (32 KV heads), consuming `2048 MiB` of 16-bit memory for a single request. Because autoregressive decoding streams that entire cache from GPU HBM just to produce one new token, memory bandwidth starves arithmetic cores.\n\nRight now, your purple active cache sits equal to the full `2048 MiB` baseline (`1.0x` compression). Reconfigure the KV head sharing scheme so multiple query heads share each cached key-value head, slashing the purple cache bar to achieve at least a `4.0x` compression ratio (`512 MiB` or less).",
+      body: "Now examine the right panel in the **RoPE & GQA** view at sequence length `8192` across 32 layers. Both the amber **MHA** baseline (`32` KV heads) and the purple active **KV cache** sit at `2048 MiB` (`1.0x` compression) for a single request. Because autoregressive decoding streams that entire cache from GPU HBM just to generate one new token, memory bandwidth starves arithmetic cores.\n\nA systems engineer argues that shrinking KV-cache memory by `4x` at fixed `8192`-token context and `32` layers requires cutting the number of query heads by `4x` as well. Refute that claim while keeping all `32` query heads and `8192` tokens intact, cutting the active purple KV cache down to `512 MiB` or less (`>= 4.0x` compression).",
       tryPrompt:
-        "Share key-value heads across groups of queries to compress the purple KV-cache bar by at least `4.0x` relative to the 2048 MiB MHA baseline.",
+        "Refute the query-cut claim by reducing active KV-cache memory to `512 MiB` or less (`>= 4.0x` compression) while keeping all `32` query heads and `8192`-token context intact.",
       presetPatch: { view: "rope_gqa", numKvHeads: 32, seqLen: 8192 },
       bridgePages: [
         {
@@ -858,13 +858,13 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
       visibleLayers: ["rope_gqa"],
       focusHandles: ["sim-handle"],
       whyExplanation:
-        "You just relieved the primary memory-bandwidth bottleneck of long-context LLM serving. During single-token generation, each loaded key-value byte is used only once, so latency scales directly with KV-cache size. Sharing $h_{kv}$ cache heads across $h_q = 32$ query heads cuts both HBM footprint and per-token memory traffic by $h_q / h_{kv}$, unlocking larger batches and longer contexts.",
+        "You just refuted the query-cut claim and relieved the primary memory-bandwidth bottleneck of long-context LLM serving. KV-cache size scales strictly with stored key-value heads $h_{kv}$, not query heads $h_q$: sharing $h_{kv} \\le 8$ cache heads across all `32` distinct queries cuts both HBM footprint and single-token decode memory traffic by $h_q / h_{kv} \\ge 4.0\\times$. The engineering tradeoff is retrieval expressivity: extreme MQA (`1` KV head, `32x` compression) can degrade fine-grained recall or training stability, so frontier models typically pick balanced GQA groupings (`4` to `8` KV heads).",
       takeaway:
         "Grouped-Query Attention cuts decode KV-cache memory and bandwidth by $h_q / h_{kv}$ while keeping nearly full multi-head quality.",
       goal: {
         prompt:
-          "Compress the active KV-cache footprint by at least `4.0x` relative to the 32-head MHA baseline.",
-        hint: "Assign at least four query heads to each shared KV head by selecting a smaller KV Heads grouping (such as GQA or MQA).",
+          "Achieve at least `4.0x` KV-cache compression (`<= 512 MiB`) at `8192` tokens while keeping all `32` query heads intact.",
+        hint: "In $\\mathrm{Bytes}_{\\text{KV}} = 2 L T h_{kv} d_k b_{\\text{dtype}}$, which head count controls HBM storage when all $h_q = 32$ queries remain distinct?",
         check: (sim: LabL1Sim) => sim.view === "rope_gqa" && sim.numKvHeads <= 8,
         progressText: (sim: LabL1Sim) =>
           `KV Heads = ${sim.numKvHeads}, Compression = ${(sim.numQueryHeads / sim.numKvHeads).toFixed(1)}x`
@@ -876,17 +876,17 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
       },
       microCheck: {
         question:
-          "Why does Grouped-Query Attention (GQA) speed up autoregressive token generation far more than it speeds up parallel prompt prefill?",
+          "Why does Grouped-Query Attention (GQA) accelerate single-token autoregressive decoding far more than it accelerates parallel prompt prefill?",
         options: [
-          "Because prompt prefill does not use keys or values at all.",
-          "Because token-by-token decoding is memory-bandwidth bound streaming the entire KV cache from HBM for one query, so shrinking KV reads cuts latency directly.",
-          "Because GQA removes softmax during generation but keeps it during prefill.",
-          "Because GQA cuts query head count in half so matrix multiplies vanish."
+          "Because prompt prefill skips computing keys and values until generation begins.",
+          "Because single-token decoding is memory-bandwidth bound streaming the entire KV cache from HBM for one query, so shrinking $h_{kv}$ cuts HBM traffic directly.",
+          "Because GQA removes the causal mask during generation, cutting attention FLOPs in half.",
+          "Because GQA cuts query FLOPs by $h_q / h_{kv}$ during decoding but not during prefill."
         ],
         correctIndex: 1,
-        hint: "Compare how many query tokens reuse each loaded KV byte during parallel prefill versus single-token decode.",
+        hint: "How many query tokens reuse each cached KV byte loaded from HBM during parallel prefill versus single-token decoding?",
         explanation:
-          "During prefill, hundreds of query tokens reuse loaded weights and keys in dense matrix multiplies (compute bound). During decode, one new query streams the entire cached history from HBM, so shrinking KV reads by $h_q / h_{kv}$ directly accelerates latency."
+          "During parallel prefill, hundreds of query tokens reuse loaded weights and keys in compute-bound matrix multiplies. During single-token decode, one query streams the entire cached history from HBM, so shrinking $h_{kv}$ cuts memory traffic by $h_q / h_{kv}$ and directly lowers latency."
       }
     }
   ],
@@ -894,88 +894,88 @@ export const labL1TransformerRopeGqa: LabDefinition<LabL1Sim> = {
   masteryQuiz: [
     {
       id: "quiz-1",
-      title: "Dot-Product Scaling",
+      title: "Over-Scaling Attention Logits",
       kicker: "Variance",
       question:
-        "If query and key coordinates are independent with zero mean and unit variance across head dimension $d_k$, why must we divide $q \\cdot k$ by $\\sqrt{d_k}$?",
+        "A researcher replaces $1/\\sqrt{d_k}$ scaling with $1/d_k$ scaling at $d_k = 128$, expecting even healthier gradients. With unit-variance independent $q$ and $k$, what happens to the scaled logit variance and attention weights?",
       options: [
-        "To force every raw attention logit to lie strictly between `0` and `1` before softmax.",
-        "To cancel the $\\sqrt{d_k}$ growth in dot-product standard deviation so softmax does not saturate into flat-gradient spikes.",
-        "To eliminate the need for learned query and key projection matrices.",
-        "To guarantee that upper-triangle future tokens receive zero weight."
+        "Logit variance stays at `1.0`, matching standard $1/\\sqrt{d_k}$ scaling.",
+        "Logit variance collapses to $1/d_k = 1/128$ (std $\\approx 0.088$), flattening softmax toward a uniform average so heads struggle to sharpen onto relevant keys.",
+        "Logit variance grows to $d_k = 128$, saturating softmax into one-hot spikes.",
+        "Attention weights become negative because dividing by $d_k$ shifts the mean below zero."
       ],
       correctIndex: 1,
-      hint: "Compute the variance of a sum of $d_k$ independent unit-variance products.",
+      hint: "If $\\mathrm{Var}(q^\\top k) = d_k$, what is $\\mathrm{Var}(q^\\top k / c) = d_k / c^2$ when $c = d_k$ instead of $c = \\sqrt{d_k}$?",
       explanation:
-        "Summing $d_k$ independent unit-variance products gives variance $d_k$ and standard deviation $\\sqrt{d_k}$. Dividing by $\\sqrt{d_k}$ restores unit variance so softmax avoids extreme saturation and keeps gradients alive."
+        "Because $\\mathrm{Var}(q^\\top k / c) = d_k / c^2$, setting $c = d_k$ shrinks variance to $1/d_k = 1/128$. Tiny near-zero logits make softmax nearly uniform across all keys, blunting content routing (unless projection norms are specifically scaled up under infinite-head-width muP)."
     },
     {
       id: "quiz-2",
-      title: "Causal Masking",
+      title: "Post-Softmax Zeroing Flaw",
       kicker: "Autoregression",
       question:
-        "In a decoder-only Transformer trained in parallel on full sequences, how does causal masking preserve valid left-to-right generation?",
+        "Instead of adding $-\\infty$ before softmax, an engineer computes full bidirectional softmax and simply multiplies upper-triangle weights ($j > i$) by `0` afterward without renormalizing. What breaks in row 1 (\"The\") of a 5-token prompt?",
       options: [
-        "It sets every future attention logit ($j > i$) to $-\\infty$ before softmax so upper-triangle weights become exact zero.",
-        "It deletes all future token embeddings from GPU memory before layer one runs.",
-        "It multiplies value vectors $v_j$ by zero whenever a token appears after position 1.",
-        "It reverses the sequence order during backpropagation so gradients flow forward."
+        "Row 1's remaining past weight no longer sums to `1.0` because future columns stole probability mass inside the softmax denominator, distorting scale and mismatching autoregressive decoding.",
+        "Nothing breaks, because multiplying future probabilities by zero gives the exact same row weights as adding $-\\infty$ before softmax.",
+        "Row 1 assigns `1.0` to itself, but the KV cache doubles in memory.",
+        "Backpropagation cannot differentiate through multiplication by zero on the upper triangle."
       ],
       correctIndex: 0,
-      hint: "Recall what happens to $-\\infty$ when passed through the exponential function inside softmax.",
+      hint: "How does the bidirectional softmax denominator $\\sum_{k=1}^5 e^{z_{1,k}}$ compare against true causal softmax's $e^{z_{1,1}}$ on row 1?",
       explanation:
-        "Adding $-\\infty$ to logits where $j > i$ maps $\\exp(-\\infty) = 0$ after softmax, ensuring token $i$ depends exclusively on prefix tokens $1 \\dots i$ even during parallel matrix training."
+        "In bidirectional softmax, future logits inflate the denominator $\\sum_{k=1}^5 e^{z_{1,k}}$, shrinking $p_{1,1}$ well below `1.0`. Zeroing future entries afterward leaves row 1 summing to far less than `1.0` and still leaks future logit magnitudes into $p_{1,1}$ via the denominator."
     },
     {
       id: "quiz-3",
-      title: "Pre-RMSNorm & SwiGLU",
+      title: "Deep Block Upgrade Parity",
       kicker: "Modern Decoder",
       question:
-        "A 64-layer Post-LN + `4d` ReLU Transformer suffers vanishing early-layer gradients and widespread dead FFN units. Which modern pair resolves both issues at matched FFN parameter count?",
+        "A 64-layer Post-LN + `4d` ReLU Transformer suffers vanishing early-layer gradients and `77%` dead FFN units. Which modern upgrade resolves both issues while keeping FFN parameter count matched at $8d^2$?",
       options: [
-        "Removing residual shortcuts entirely and widening ReLU to `16d`.",
-        "Dropping normalization completely and replacing attention with fixed averaging.",
-        "Pre-RMSNorm to keep an unobstructed `+ 1` residual gradient highway, plus `8d/3` SwiGLU smooth multiplicative gating.",
-        "Moving LayerNorm after the final vocabulary softmax and clamping negative weights to zero."
+        "Pre-RMSNorm with `4d` SwiGLU, which keeps the exact same $8d^2$ FFN weight budget.",
+        "Post-RMSNorm with `8d/3` ReLU, which removes mean subtraction and dead neurons.",
+        "Pre-RMSNorm to preserve an unobstructed `+ 1` residual gradient highway, plus `8d/3` SwiGLU smooth multiplicative gating.",
+        "Post-LN with `8d/3` SwiGLU, which injects an identity shortcut through LayerNorm."
       ],
       correctIndex: 2,
-      hint: "Think about how sub-branch normalization preserves an identity Jacobian and how three-matrix SwiGLU matches two-matrix `4d` ReLU.",
+      hint: "Which norm placement keeps an untouched `+ 1` term in $\\partial x_L / \\partial x_0$, and what SwiGLU hidden width satisfies $3 d \\cdot d_{\\text{ff}} = 8d^2$?",
       explanation:
-        "Pre-RMSNorm keeps an additive identity path along the residual spine across all layers, while `8d/3` SwiGLU matches the $8d^2$ parameter count of `4d` ReLU and eliminates hard-zero dead units via smooth SiLU gating."
+        "Pre-RMSNorm places normalization inside the side branch so the main trunk carries an unobstructed `+ 1` identity gradient path across all 64 layers, while `8d/3` SwiGLU matches two-matrix `4d` ReLU at $3 d (8d/3) = 8d^2$ parameters and removes hard-zero dead units."
     },
     {
       id: "quiz-4",
-      title: "RoPE Invariance",
+      title: "RoPE Extrapolation Subtlety",
       kicker: "Relative Position",
       question:
-        "Why does applying Rotary Position Embedding (RoPE) to queries and keys make attention dot products depend only on relative distance $m - n$?",
+        "A team trains a 4k-context RoPE decoder and evaluates it zero-shot at 64k tokens. A teammate argues perplexity should stay flat because RoPE's dot product depends strictly on relative offset $m - n$ to machine precision. What is the flaw in their argument?",
       options: [
-        "Because RoPE adds a learned absolute vector directly onto every token embedding before layer one.",
-        "Because rotating 2D channel pairs by $m\\theta_i$ and $n\\theta_i$ cancels common shifts via $R_m^T R_n = R_{n-m}$, preserving relative angles.",
-        "Because RoPE clips all token positions above `2048` to the same boundary angle.",
-        "Because RoPE discards vector magnitudes and normalizes every query to a constant scalar."
+        "RoPE actually depends on absolute position $m + n$ once sequences pass 4k tokens.",
+        "Exact shift invariance only guarantees identical scores for seen relative offsets; at 64k tokens, low-frequency planes encounter unseen relative phase angles far outside the training distribution.",
+        "2D rotation matrices lose orthogonality ($R^\\top R \\neq I$) once token index $m$ exceeds `4096`.",
+        "RoPE doubles the KV-cache footprint at 64k tokens compared with learned absolute embeddings."
       ],
       correctIndex: 1,
-      hint: "Use complex exponent multiplication: $e^{im\\theta} e^{-in\\theta} = e^{i(m-n)\\theta}$.",
+      hint: "Even if $(R_m q)^\\top (R_n k)$ depends purely on $m - n$, has the model ever been trained on relative angles $(m - n)\\theta_i$ when $m - n = 60{,}000$?",
       explanation:
-        "Because 2D rotation matrices are orthogonal and additive in angle, shifting both query and key by the same offset cancels identically inside their inner product, leaving pure dependence on $m - n$."
+        "Orthogonal rotation invariance holds mathematically for any $m$ and $n$, but a model trained up to 4k tokens has never seen the out-of-distribution phase angles produced on low-frequency planes at $m - n = 60{,}000$. Context extension methods like YaRN rescale those low-frequency wavelengths to keep angles in distribution."
     },
     {
       id: "quiz-5",
-      title: "GQA Compression",
+      title: "GQA Roofline Scaling",
       kicker: "KV-Cache",
       question:
-        "An inference server switches a 32-query-head model from standard MHA (`32` KV heads) to GQA with `8` KV heads while holding context length fixed. What happens to KV-cache memory?",
+        "A 32-query-head decoder serving batch size $B = 1$ at `8192` tokens switches from MHA (`32` KV heads) to GQA (`4` KV heads) at fixed layers and head dimension. How do KV-cache memory footprint and single-token decode arithmetic intensity each change?",
       options: [
-        "It stays unchanged (`1x`) because query head count did not change.",
-        "It shrinks by `8x` because only one query head reads each KV head.",
-        "It shrinks by `32x` because all queries collapse into a single shared KV vector.",
-        "It shrinks by `4x`, because each of the `8` KV heads is shared across a group of `4` query heads."
+        "KV-cache memory stays unchanged, while arithmetic intensity drops by `8x`.",
+        "KV-cache memory shrinks by `4x`, and arithmetic intensity rises by `4x`.",
+        "KV-cache memory shrinks by `32x`, while arithmetic intensity stays fixed at `0.5` FLOPs/byte.",
+        "KV-cache memory shrinks by `8x`, and decode arithmetic intensity rises by `8x` because all `32` query heads compute attention while reading `8x` fewer KV bytes from HBM."
       ],
       correctIndex: 3,
-      hint: "Compute the ratio of query heads to shared key-value heads: $h_q / h_{kv}$.",
+      hint: "What is the group ratio $G = h_q / h_{kv}$ for `32` query heads and `4` KV heads, and how does $I_{\\text{decode}} = (B/2)(h_q / h_{kv})$ respond?",
       explanation:
-        "KV-cache storage scales strictly with the number of stored KV heads $h_{kv}$. Dropping from `32` KV heads to `8` shares each KV head across $32 / 8 = 4$ queries, delivering an exact `4x` memory reduction."
+        "With $h_q = 32$ and $h_{kv} = 4$, each KV head serves $G = 32 / 4 = 8$ query heads. KV-cache HBM footprint drops by `8x`, while the same query attention FLOPs stream `8x` fewer KV bytes from HBM, lifting decode arithmetic intensity by `8x`."
     }
   ],
 

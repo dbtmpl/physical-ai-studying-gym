@@ -476,7 +476,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       id: "intro-1-why-rotations",
       kicker: "3D Rotation Geometry",
       title: "Why 3D Orientations Do Not Behave Like Flat Numbers",
-      body: "Try a quick physical experiment with your phone held flat in front of you. Pitch the top edge `90°` downward and then roll `90°` to your right. Now reset and swap the order: roll `90°` right first and pitch `90°` downward second. Your phone lands pointing in a completely different direction! Unlike flat 3D positions where moving east then north matches north then east, 3D rotations are **non-commutative**, meaning order changes the outcome.\n\nPointing a spacecraft star tracker, stabilizing a quadrotor camera, or rotating a robotic wrist all require tracking rigid 3D orientations cleanly. Mathematically, valid 3D rotations form the curved space $SO(3)$ (the **Special Orthogonal group**): the family of `3x3` matrices $R$ that preserve all lengths and right angles ($R^\\top R = I$ and $\\det R = +1$). Look at the live 3D frame on screen right now, where red, green, and blue body arrows sit centered inside three nested hinge rings at rest. Next, we see how engineers turn that frame using three intuitive angles.",
+      body: "Pitching a handheld phone `90°` downward then rolling `90°` right leaves it pointing in a completely different direction than rolling first and pitching second, revealing that 3D rotations are **non-commutative** ($R_1 R_2 \\neq R_2 R_1$). Pointing a spacecraft star tracker, stabilizing a drone gimbal, or aligning a robotic wrist therefore requires a curved geometric state space rather than flat vector addition.\n\nMathematically, rigid 3D orientations form the **Special Orthogonal group** $SO(3) = \\{R \\in \\mathbb{R}^{3\\times 3} : R^\\top R = I,\\, \\det R = +1\\}$, where $R^\\top R = I$ preserves all lengths and right angles and $\\det R = +1$ forbids mirror reflections. Without enforcing $SO(3)$, naive numerical updates warp rigid bodies into skewed rubber. Look at the live 3D frame on screen right now: red, green, and blue body arrows sit centered at zero rotation inside three nested hinge rings. Next, we turn that frame using three familiar angles.",
       callout: "On screen now is a single rigid 3D body frame (red, green, blue arrows) suspended at zero rotation inside three nested gimbal rings.",
       presetPatch: {
         pitchDeg: 0,
@@ -496,7 +496,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       id: "intro-2-euler-gimbals",
       kicker: "Euler Angles",
       title: "Nested Gimbal Rings and Intrinsic ZYX Order",
-      body: "Slide 1 showed that rigid 3D orientations live in the curved space $SO(3)$ rather than a flat line of numbers. To describe any orientation with three familiar dials, engineers start with **Euler angles**: **yaw** $\\psi$ (the outer blue ring turning left or right), **pitch** $\\theta$ (the middle amber ring tipping the nose up or down), and **roll** $\\phi$ (the inner green ring banking the wings).\n\nPicture those three rings as mechanical hinges mounted inside one another like a camera stabilizer. Turning the outer blue yaw ring carries the amber pitch hinge along with it, and tilting the amber pitch ring carries the inner green roll hinge and the red-green-blue body arrows. Applying yaw, then pitch, then roll around each moved ring is called **intrinsic ZYX** order. It is wonderfully readable for pilots and designers, yet nesting hinges hides a surprising mathematical trap that we trigger on the next slide.",
+      body: "Slide 1 showed that rigid 3D orientations live in the curved group $SO(3)$ rather than a flat vector space. To describe any orientation with three intuitive dials, aerospace and robotics start with **Euler angles**: **yaw** $\\psi$ (outer blue ring turning left or right), **pitch** $\\theta$ (middle amber ring tipping the nose up or down), and **roll** $\\phi$ (inner green ring banking the wings).\n\nPicture those three rings as nested hinges mounted inside one another like a camera stabilizer. Turning the outer blue yaw ring carries the amber pitch hinge along with it, and tilting pitch carries inner green roll and the red-green-blue body arrows, composing in **intrinsic ZYX** order as $R_{\\text{ZYX}}(\\psi, \\theta, \\phi) = R_z(\\psi) R_y(\\theta) R_x(\\phi)$. While wonderfully readable for pilots, nesting three hinges hides a severe mathematical trap that we trigger on the next slide.",
       callout: "Outer blue yaw carries middle amber pitch, which carries inner green roll and the body's red-green-blue axes.",
       presetPatch: {
         pitchDeg: 25,
@@ -556,7 +556,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       id: "intro-5-slerp-geodesic",
       kicker: "Quaternion Geodesics",
       title: "Constant-Speed SLERP and the Opposite-Sign Detour",
-      body: "Slide 4 revealed that every physical 3D orientation lives at two opposite points $\\mathbf{q}$ and $-\\mathbf{q}$ on the 4D sphere $S^3$. Now suppose a camera gimbal or robotic wrist must swing smoothly from start orientation $\\mathbf{q}_0$ to goal orientation $\\mathbf{q}_1$. **Spherical Linear Interpolation**, or `SLERP`, glides at constant angular speed along a **geodesic**, meaning the shortest great-circle arc across the surface of $S^3$.\n\nLook at the circular $S^3$ cross-section inside the lower box on screen right now. Both orange $\\mathbf{q}_1$ and purple $-\\mathbf{q}_1$ mark the exact same physical goal pose on opposite sides of the sphere. Whenever the dot product $\\mathbf{q}_0 \\cdot \\mathbf{q}_1 < 0$, the target sits in the far hemisphere, so naive `SLERP` traces the orange long arc around the back of the sphere, whipping the wrist past $180^\\circ$! Negating $\\mathbf{q}_1 \\mapsto -\\mathbf{q}_1$ leaves the physical goal untouched while snapping onto the direct purple $<180^\\circ$ geodesic. Next, we move from blending two known poses to solving an optimization problem over 3D point clouds.",
+      body: "Slide 4 revealed that every physical 3D orientation lives at two opposite points $\\mathbf{q}$ and $-\\mathbf{q}$ on the 4D sphere $S^3$. To glide a camera gimbal or robot wrist smoothly from start $\\mathbf{q}_0$ to goal $\\mathbf{q}_1$ at constant angular speed along a great-circle **geodesic** on $S^3$, **Spherical Linear Interpolation**, or `SLERP`, evaluates $\\mathbf{q}(t) = \\frac{\\sin((1-t)\\Omega)}{\\sin\\Omega}\\mathbf{q}_0 + \\frac{\\sin(t\\Omega)}{\\sin\\Omega}\\mathbf{q}_1$, where $\\Omega = \\arccos(\\mathbf{q}_0 \\cdot \\mathbf{q}_1)$ is the half-angle separation.\n\nLook at the circular $S^3$ cross-section inside the lower box on screen right now. Both orange $\\mathbf{q}_1$ and purple $-\\mathbf{q}_1$ represent the exact same physical goal pose on opposite sides of the sphere. Whenever $\\mathbf{q}_0 \\cdot \\mathbf{q}_1 < 0$, naive `SLERP` traces the orange long arc around the far side, whipping the wrist past $180^\\circ$! Negating $\\mathbf{q}_1 \\mapsto -\\mathbf{q}_1$ leaves the physical goal untouched while snapping onto the direct purple $<180^\\circ$ geodesic. Next, we move from blending two known poses to solving 3D point-cloud registration.",
       callout: "On the S³ circle, orange traces the >180° double-cover detour around the back side while purple takes the direct shortest geodesic.",
       presetPatch: {
         pitchDeg: 35,
@@ -576,7 +576,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       id: "intro-6-alignment-shear",
       kicker: "Pose Alignment",
       title: "Matching 6 Landmark Corners: Why Flat Matrix GD Shears",
-      body: "Slides 1 through 5 studied orientations alone, and now we switch to a classic 3D perception problem: a camera or LiDAR scanner sees 6 known corners on a rigid box (the dashed gray target wireframe on screen) and must solve for the full rigid 3D pose $(R, \\mathbf{t})$ in $SE(3)$ (rotation plus 3D translation) that aligns them. We measure remaining mismatch with **RMS error**, the root-mean-square corner gap in meters.\n\nWhat breaks if we run standard flat gradient descent directly on the 9 entries of the `3x3` rotation matrix $R$? Treating $R$ as 9 independent numbers in flat space $\\mathbb{R}^9$ allows an additive step $M - \\eta \\nabla L$ to step off the curved $SO(3)$ surface, violating $R^\\top R = I$. Look at the orange wireframe and its nonzero orthogonality error $\\|M^\\top M - I\\| > 0$: that off-manifold step visibly **shears and squashes a rigid solid like soft rubber**! Next, we see how Lie-algebra twists keep every update strictly rigid.",
+      body: "Slides 1 through 5 studied orientations alone, and now we switch to a classic 3D perception problem: a camera or LiDAR scanner sees 6 known corners on a rigid box (the dashed gray target wireframe on screen) and must solve for the full rigid 3D pose $(R, \\mathbf{t})$ in $SE(3)$ (rotation plus 3D translation) that aligns them. We measure remaining mismatch with **RMS error**, the root-mean-square corner gap in meters.\n\nWhat breaks if we run standard flat gradient descent directly on the 9 entries of the `3x3` rotation matrix $R$? Treating $R$ as 9 independent numbers in flat space $\\mathbb{R}^9$ allows an additive step $M - \\eta \\nabla L$ to step off the curved $SO(3)$ surface, violating $R^\\top R = I$. Look at the orange wireframe and its nonzero orthogonality error $\\left\\|M^\\top M - I\\right\\| > 0$: that numerical off-manifold artifact visibly **shears and squashes a rigid solid like soft rubber**! Next, we see how Lie-algebra twists keep every update strictly rigid.",
       callout: "Nonzero ||MᵀM − I|| proves the orange Euclidean matrix left SO(3), shearing and squashing a rigid wireframe.",
       presetPatch: {
         pitchDeg: 35,
@@ -617,9 +617,9 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
     {
       id: "euler-gimbal-lock",
       title: "ZYX Euler Gimbal Lock (det E = cos θ)",
-      body: "We start with the **intrinsic ZYX Euler gimbal** from Slides 2 and 3: outer blue yaw ($\\psi$), middle amber pitch ($\\theta$), and inner green roll ($\\phi$). Right now, the body sits at a mild pitch where all three hinge axes point in well-separated directions and the Euler-rate Jacobian determinant $\\det E = \\cos\\theta$ stays comfortably away from zero.\n\nRemember that a real aircraft or robot wrist never physically jams in 3D space, yet flight software converting gyroscope body spin $\\boldsymbol{\\omega}_b$ into Euler angle rates must invert $E(\\phi, \\theta)$. Pitch the aircraft nose toward straight vertical until the inner green roll ring folds flat onto the outer blue yaw ring, collapsing $\\det E$ near zero and driving condition number $\\kappa(E)$ skyward.",
+      body: "We begin with the **intrinsic ZYX Euler gimbal** from Slides 2 and 3: outer blue yaw ($\\psi$), middle amber pitch ($\\theta$), and inner green roll ($\\phi$). At baseline ($\\theta = 35^\\circ$, $\\phi = 20^\\circ$, $\\psi = 45^\\circ$), all three hinge axes point in well-separated directions and the Euler-rate determinant $\\det E = \\cos\\theta \\approx 0.819$ stays nonsingular.\n\nA student inspects the three angle sliders and claims that setting **Roll** or **Yaw** to $\\pm 90^\\circ$ triggers gimbal lock just as easily as changing pitch, or that spinning roll can unlock a singular attitude. Test that claim across the three angles to find which coordinate actually collapses $\\det E(\\phi, \\theta)$ near zero and sends condition number $\\kappa(E)$ skyward.",
       tryPrompt:
-        "Tilt the middle amber pitch ring toward vertical (using the slider or the canvas pitch handle) until the inner roll and outer yaw gimbals align into **gimbal lock** and $\\det E$ collapses near zero.",
+        "Test the student's claim across the three ZYX Euler angles to find the attitude regime where two gimbal axes become collinear and $\\det E$ collapses near zero.",
       presetPatch: {
         pitchDeg: 35,
         rollDeg: 20,
@@ -637,8 +637,8 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.16, nx: 0.50, ny: 0.48 },
       goal: {
-        prompt: "Pitch the gimbal into the vertical singularity regime where roll aligns with yaw and det E collapses near zero.",
-        hint: "Move the Pitch Angle slider or drag the canvas pitch handle near plus or minus ninety degrees until the inner ring turns red and signals gimbal lock.",
+        prompt: "Reach the ZYX Euler coordinate singularity regime where roll and yaw axes align and det E collapses near zero.",
+        hint: "In $\\det E(\\phi, \\theta) = \\cos\\theta$, which of the three angles $(\\phi, \\theta, \\psi)$ actually controls the determinant, and near what value does $\\cos\\theta$ vanish?",
         check: (sim, params) => {
           syncSimFromParams(sim, params);
           return Math.abs(sim.pitchDeg) >= 85;
@@ -649,7 +649,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
             (Number(params.rollDeg ?? 20) * Math.PI) / 180,
             (sim.pitchDeg * Math.PI) / 180
           );
-          return `θ = ${sim.pitchDeg.toFixed(0)}° · det E = ${jac.det.toFixed(3)} · ${Math.abs(sim.pitchDeg) >= 85 ? "Gimbal lock reached" : "Tilt closer to vertical"}`;
+          return `θ = ${sim.pitchDeg.toFixed(0)}° · det E = ${jac.det.toFixed(3)} · ${Math.abs(sim.pitchDeg) >= 85 ? "Gimbal lock reached" : "Explore singularity angle"}`;
         },
         insight:
           "At pitch ±90°, the Euler-rate Jacobian loses rank so roll and yaw spin around the exact same world axis."
@@ -657,7 +657,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       takeaway:
         "Intrinsic ZYX Euler angles suffer a coordinate singularity at θ = ±90° where det E = cos θ collapses to zero.",
       whyExplanation:
-        "You just triggered the algebraic core of gimbal lock. Tilting the middle pitch ring vertical made the inner roll axis collinear with the outer yaw axis, collapsing $\\det E = \\cos\\theta \\to 0$. Although the physical body remains free to turn in any 3D direction, software inverting $E$ divides by $\\cos\\theta \\approx 0$, blowing up condition number $\\kappa(E)$ and commanded angle speeds.",
+        "You just refuted the student's claim and pinpointed the algebraic root of ZYX gimbal lock. Neither roll $\\phi$ nor yaw $\\psi$ enters $\\det E(\\phi, \\theta) = \\cos\\theta$; only tipping the middle pitch ring to $\\theta = \\pm 90^\\circ$ aligns the inner roll axis with the outer yaw axis and drives $\\det E \\to 0$ and $\\kappa(E) \\sim |\\sec\\theta| \\to \\infty$. Real aircraft never jam in 3D space, so Euler angles remain useful only for cockpit readouts near level flight while autopilots switch to quaternions.",
       formalization: {
         label: "ZYX Euler-Rate Jacobian",
         formula:
@@ -674,7 +674,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
           id: "bridge-euler-to-quat-1",
           kicker: "Concept Bridge (1 of 2)",
           title: "Why 4 Numbers With Half-Angles Remove Gimbal Lock",
-          body: "Step 1 showed three Euler angles pinching at $\\theta = \\pm 90^\\circ$ where $\\det E = \\cos\\theta$ hits zero. Just as you cannot flatten a globe onto a single rectangular sheet without pinching the poles, no 3-parameter angle chart covers all of $SO(3)$ smoothly. Robotics avoids singularities permanently by lifting orientation onto a 4D **unit quaternion** $\\mathbf{q} = (\\cos(\\alpha / 2),\\, \\sin(\\alpha / 2)\\,\\hat{\\mathbf{n}})$ living on the unit hypersphere $S^3$ (the Lie group $SU(2)$).\n\nBecause the half-angle $\\alpha / 2$ advances by $180^\\circ$ whenever the physical body completes a full $360^\\circ$ turn, negating every component gives the exact same physical rotation: $R(\\mathbf{q}) = R(-\\mathbf{q})$. That **2-to-1 double cover** eliminates gimbal lock everywhere, while introducing one simple sign check when interpolating.",
+          body: "Step 1 showed three Euler angles pinching at $\\theta = \\pm 90^\\circ$ where $\\det E = \\cos\\theta$ hits zero. Just as you cannot flatten a globe onto a single rectangular sheet without pinching the poles, no 3-parameter angle chart covers all of $SO(3)$ smoothly. Robotics avoids singularities permanently by lifting orientation onto a 4D **unit quaternion** $\\mathbf{q} = (\\cos(\\alpha / 2),\\, \\sin(\\alpha / 2)\\,\\hat{\\mathbf{n}})$ living on the unit hypersphere $S^3$ (the Lie group $SU(2)$).\n\nBecause the half-angle $\\alpha / 2$ advances by $180^\\circ$ whenever the physical body completes a full $360^\\circ$ turn, negating every component gives the exact same physical rotation: $R(\\mathbf{q}) = R(-\\mathbf{q})$. That **2-to-1 double cover** eliminates gimbal lock everywhere, while introducing one simple sign check when interpolating. Next, we see what happens on $S^3$ when two endpoints sit in opposite hemispheres.",
           callout: "Every 3D orientation maps to two opposite antipodal twins q and −q on the 4D unit sphere S³.",
           presetPatch: { pitchDeg: 35, rollDeg: 25, yawDeg: 40, shortestArc: false, slerpT: 0.25, alignIter: 5 },
           visibleLayers: ["gimbal", "slerp"],
@@ -687,7 +687,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
           id: "bridge-quat-to-slerp",
           kicker: "Concept Bridge (2 of 2)",
           title: "Constant-Speed SLERP and the Hemisphere Sign Check",
-          body: "Now watch what that antipodal twin pair does during motion planning. **Spherical Linear Interpolation**, or `SLERP`, smoothly guides a robot wrist or camera from start pose $\\mathbf{q}_0$ to goal pose $\\mathbf{q}_1$ at constant angular speed along a great-circle geodesic across $S^3$.\n\nWhen the dot product $\\mathbf{q}_0 \\cdot \\mathbf{q}_1 < 0$, the goal quaternion sits in the opposite hemisphere of $S^3$. Look at the circular diagram inside the bottom box: naive `SLERP` walks the long orange arc around the back side of the sphere, spinning more than $180^\\circ$ unnecessarily! Checking the dot product and replacing $\\mathbf{q}_1$ with $-\\mathbf{q}_1$ preserves the exact physical goal while snapping interpolation onto the direct purple shortest arc.",
+          body: "Now watch what that antipodal twin pair does during motion planning. **Spherical Linear Interpolation**, or `SLERP`, smoothly guides a robot wrist or camera from start pose $\\mathbf{q}_0$ to goal pose $\\mathbf{q}_1$ at constant angular speed along a great-circle geodesic across $S^3$.\n\nWhen the dot product $\\mathbf{q}_0 \\cdot \\mathbf{q}_1 < 0$, the goal quaternion sits in the opposite hemisphere of $S^3$. Look at the circular diagram inside the bottom box: naive `SLERP` walks the long orange arc around the back side of the sphere, spinning more than $180^\\circ$ unnecessarily! Next, you will put a common misconception about great-circle `SLERP` arcs to the test.",
           callout: "Always check q₀ · q₁ < 0 before SLERP so motion follows the direct <180° geodesic rather than whipping backward.",
           presetPatch: { pitchDeg: 35, rollDeg: 25, yawDeg: 40, shortestArc: false, slerpT: 0.45, alignIter: 5 },
           visibleLayers: ["gimbal", "slerp"],
@@ -697,9 +697,9 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
           camera: { scale: 1.12, nx: 0.50, ny: 0.56 }
         }
       ],
-      body: "On screen right now, the bottom `SLERP` box is running naive double-cover interpolation between $\\mathbf{q}_0$ and an antipodal target $\\mathbf{q}_1$ with $\\mathbf{q}_0 \\cdot \\mathbf{q}_1 < 0$. Notice the orange arc wrapping more than $180^\\circ$ around the back side of the $S^3$ circle and the HUD reporting a wasteful long rotation angle.\n\nFix this double-cover detour so the interpolator enforces the same-hemisphere sign flip and glides cleanly along the direct purple `<180°` geodesic, then scrub the interpolation progress handle to watch constant-speed motion between $\\mathbf{q}_0$ and $-\\mathbf{q}_1$.",
+      body: "On screen right now, the lower `SLERP` panel interpolates from $\\mathbf{q}_0$ to an antipodal goal representation $\\mathbf{q}_1$ with $\\mathbf{q}_0 \\cdot \\mathbf{q}_1 < 0$, tracing the orange arc past $180^\\circ$ around the back side of the $S^3$ circle.\n\nA graphics developer argues that because `SLERP` always travels along a great circle of $S^3$, an arc exceeding $180^\\circ$ must mean the physical start and goal orientations are genuinely more than $180^\\circ$ apart. Falsify that claim by finding the interpolator setting that reaches the exact same physical goal pose along a `<180°` geodesic, then scrub interpolation progress $t$ to audit constant-speed motion.",
       tryPrompt:
-        "Eliminate the greater-than-$180^\\circ$ double-cover spin so `SLERP` follows the direct purple geodesic on $S^3$, then scrub the interpolation parameter $t$ to inspect constant-speed motion.",
+        "Falsify the developer's claim by putting `SLERP` onto the `<180°` geodesic to the same physical goal pose, then scrub parameter $t$ to inspect constant-speed motion.",
       presetPatch: {
         pitchDeg: 35,
         rollDeg: 25,
@@ -717,8 +717,8 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.12, nx: 0.50, ny: 0.56 },
       goal: {
-        prompt: "Eliminate the >180° double-cover detour so quaternion interpolation follows the shortest geodesic arc on S³.",
-        hint: "Turn on the shortest-arc hemisphere check so endpoints with negative dot product are negated before SLERP, turning the active arc purple.",
+        prompt: "Eliminate the >180° double-cover detour so quaternion interpolation follows the direct <180° geodesic on S³.",
+        hint: "Since $\\mathbf{q}_1$ and $-\\mathbf{q}_1$ represent the exact same physical 3D rotation, how does checking the sign of $\\mathbf{q}_0 \\cdot \\mathbf{q}_1$ change the half-angle $\\Omega = \\arccos(\\mathbf{q}_0 \\cdot \\mathbf{q}_1)$?",
         check: (_sim, params) => Boolean(params.shortestArc),
         progressText: (sim, params) => {
           syncSimFromParams(sim, params);
@@ -731,7 +731,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       takeaway:
         "Unit quaternions double-cover SO(3), requiring a sign flip whenever q₀ · q₁ < 0 to guarantee shortest-arc SLERP.",
       whyExplanation:
-        "You just resolved the classic double-cover bug in 3D animation and robotics. Because $\\mathbf{q}_1$ and $-\\mathbf{q}_1$ encode the exact same physical orientation, negating $\\mathbf{q}_1$ whenever $\\mathbf{q}_0 \\cdot \\mathbf{q}_1 < 0$ forces the half-angle $\\Omega \\le \\pi / 2$ so the physical rotation stays under $180^\\circ$ and robot joints never whip unexpectedly around the long way.",
+        "You just refuted the developer's claim and resolved the classic double-cover unwinding bug. Because $R(\\mathbf{q}_1) = R(-\\mathbf{q}_1)$, negating $\\mathbf{q}_1$ whenever $\\mathbf{q}_0 \\cdot \\mathbf{q}_1 < 0$ moves the target into the same hemisphere of $S^3$ without changing the physical goal, forcing half-angle $\\Omega \\le \\pi/2$ and total physical spin $2\\Omega \\le 180^\\circ$. The engineering tradeoff is minimal bookkeeping: quaternions eliminate gimbal lock with only 4 floats, requiring only hemisphere sign checks and periodic renormalization $\\|\\mathbf{q}\\| = 1$.",
       formalization: {
         label: "SU(2) Double Cover & SLERP Geodesic",
         formula:
@@ -748,7 +748,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
           id: "bridge-slerp-to-lie",
           kicker: "Concept Bridge",
           title: "From Two-Pose Interpolation to Iterative 3D Alignment",
-          body: "Step 2 used unit quaternions to blend smoothly between two known orientations. Real SLAM, LiDAR registration, and camera tracking face a harder inverse problem: finding the rigid 3D pose $T = (R, \\mathbf{t}) \\in SE(3)$ that aligns 6 measured 3D landmarks onto a target wireframe.\n\nIf flat Euclidean gradient descent edits the 9 entries of $R$ additively via $M - \\eta \\nabla L$, every step leaves the curved $SO(3)$ surface ($R^\\top R \\neq I$), shearing the orange wireframe like soft rubber unless you pay for an extra SVD projection cleanup. **Lie-algebra Gauss-Newton** instead solves $(J^\\top J + \\lambda I)\\delta\\boldsymbol{\\xi} = -J^\\top \\mathbf{e}$ for a minimal 6-number tangent twist $\\delta\\boldsymbol{\\xi} \\in \\mathfrak{se}(3)$ and applies it multiplicatively via $T \\leftarrow \\exp(\\delta\\boldsymbol{\\xi}^\\wedge) T$, staying strictly rigid at every step.",
+          body: "Step 2 used unit quaternions to blend smoothly between two known orientations. Real SLAM, LiDAR registration, and camera tracking face a harder inverse problem: finding the rigid 3D pose $T = (R, \\mathbf{t}) \\in SE(3)$ that aligns 6 measured 3D landmarks onto a target wireframe.\n\nIf flat Euclidean gradient descent edits the 9 entries of $R$ additively via $M - \\eta \\nabla L$, every step leaves the curved $SO(3)$ surface ($R^\\top R \\neq I$), shearing the orange wireframe like soft rubber unless you pay for an extra SVD projection cleanup. **Lie-algebra Gauss-Newton** instead solves $(J^\\top J + \\lambda I)\\delta\\boldsymbol{\\xi} = -J^\\top \\mathbf{e}$ for a minimal 6-number tangent twist $\\delta\\boldsymbol{\\xi} \\in \\mathfrak{se}(3)$ and applies it multiplicatively via $T \\leftarrow \\exp(\\delta\\boldsymbol{\\xi}^\\wedge) T$, staying strictly rigid at every step. Next, you will put a flat-matrix alignment claim to the test across iterations.",
           callout: "Watch orange Euclidean orthogonality error ||MᵀM − I|| climb while green se(3) stays rigid to machine precision.",
           presetPatch: { pitchDeg: 35, rollDeg: 25, yawDeg: 40, shortestArc: true, slerpT: 0.5, alignIter: 1 },
           visibleLayers: ["align"],
@@ -758,9 +758,9 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
           camera: { scale: 1.14, nx: 0.50, ny: 0.48 }
         }
       ],
-      body: "On screen right now at iteration zero, both the orange flat-matrix solver and the green $\\mathfrak{se}(3)$ Lie-algebra solver start far from the dashed gray 6-corner target box. Recall from Slide 6 that flat gradient descent treats a `3x3` rotation matrix as nine unconstrained numbers in $\\mathbb{R}^9$, whereas Lie-algebra Gauss-Newton computes 6-DoF tangent twists wrapped onto $SE(3)$ with Rodrigues' exponential map.\n\nStep the iterative alignment solver forward until the green rigid wireframe locks crisply onto the gray dashed target corners while keeping $\\|R^\\top R - I\\| \\approx 10^{-13}$. Compare that rigid convergence against the visibly distorted orange wireframe and check your diagnosis in the Concept Check.",
+      body: "At iteration $k = 0$ on screen right now, both the orange flat-matrix solver and the green $\\mathfrak{se}(3)$ Lie-algebra solver begin at the exact same rigid starting box far from the dashed gray 6-corner target.\n\nA developer claims that because both optimizers minimize the identical 6-corner `RMS` distance to a rigid target box, both will converge cleanly onto the target without distorting the box's shape. Step the registration solver into convergence to test whether additive $\\mathbb{R}^9$ updates actually preserve rigidity compared to multiplicative $\\mathfrak{se}(3)$ Gauss-Newton, then complete the Concept Check.",
       tryPrompt:
-        "Advance the iterative 6-point pose solver (using the slider or canvas iteration handle) until green $\\mathfrak{se}(3)$ Gauss-Newton converges rigidly onto the dashed target, compare it against the sheared orange fit, and answer the Concept Check.",
+        "Test the developer's claim by advancing the 6-point pose solver until $\\mathfrak{se}(3)$ Gauss-Newton converges onto the dashed target, auditing orthogonality error $\\|M^\\top M - I\\|$ vs $\\|R^\\top R - I\\|$, and answering the Concept Check.",
       presetPatch: {
         pitchDeg: 35,
         rollDeg: 25,
@@ -778,8 +778,8 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.16, nx: 0.50, ny: 0.48 },
       goal: {
-        prompt: "Iterate the 6-point registration solver until green se(3) Gauss-Newton converges tightly onto the target wireframe with zero shear.",
-        hint: "Advance the Alignment Iteration control or drag the bottom canvas track through several Gauss-Newton steps until se(3) RMS drops close to zero.",
+        prompt: "Advance the 6-point pose solver until green se(3) Gauss-Newton reaches tight convergence on the target wireframe.",
+        hint: "As iteration $k$ advances past zero, how do `se(3) RMS` and orthogonality residual $\\|M^\\top M - I\\|$ evolve for additive $\\mathbb{R}^9$ steps versus multiplicative $\\exp(\\delta\\boldsymbol{\\xi}^\\wedge) T_k$ steps?",
         check: (sim, params) => {
           syncSimFromParams(sim, params);
           return sim.alignIter >= 5;
@@ -794,22 +794,22 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       },
       microCheck: {
         question:
-          "During 6-point 3D box alignment, flat Euclidean gradient descent over the 9 matrix entries of $R$ visibly skews and shrinks the orange wireframe, raising $\\|M^\\top M - I\\|$ above zero. Why does that distortion happen?",
+          "During 6-point 3D box alignment, flat Euclidean gradient descent over the 9 entries of $R$ visibly skews and squashes the orange wireframe ($\\|M^\\top M - I\\| > 0$). Why does that distortion appear even though the target box is perfectly rigid?",
         options: [
-          "Because $\\mathbb{R}^9$ is a flat space where subtracting a gradient step leaves the curved orthogonal manifold $SO(3)$, breaking $R^\\top R = I$.",
-          "Because Rodrigues' exponential map always divides by zero once alignment reaches iteration 5.",
-          "Because intrinsic ZYX Euler yaw locks permanently at `40°`.",
-          "Because adding a 3D translation vector $\\mathbf{t}$ changes the determinant of a rigid rotation matrix."
+          "Because $SO(3)$ is a curved submanifold inside $\\mathbb{R}^9$, so subtracting an additive gradient $M_k - \\eta G$ moves along a straight chord off the manifold and violates $M^\\top M = I$.",
+          "Because the gradient step size $\\eta$ was slightly too small; taking more additive steps automatically restores $M^\\top M = I$ without projection.",
+          "Because translating the box by $\\mathbf{t}$ alters the singular values of the `3x3` rotation block $M$.",
+          "Because the target wireframe sits near ZYX pitch $\\theta = 90^\\circ$, forcing $M$ to lose rank."
         ],
         correctIndex: 0,
-        hint: "Ask what geometric property $R^\\top R = I$ enforces on edge lengths and right angles, and whether subtracting two rotation matrices stays orthogonal.",
+        hint: "Expand $(M_k - \\eta G)^\\top (M_k - \\eta G)$ when $M_k^\\top M_k = I$: do the cross-terms and $\\eta^2 G^\\top G$ vanish for an arbitrary gradient matrix $G$?",
         explanation:
-          "Orthogonal matrices form a curved manifold, not a flat vector space, so additive updates $M_{k+1} = M_k - \\eta \\nabla L$ violate $M^\\top M = I$ and introduce scaling and shear. Multiplicative updates $\\exp(\\delta\\boldsymbol{\\xi}^\\wedge) T_k$ map tangent twists strictly back onto $SE(3)$."
+          "Orthogonal matrices form a curved manifold, not a linear subspace, so $(M_k - \\eta G)^\\top (M_k - \\eta G) = I - \\eta(M_k^\\top G + G^\\top M_k) + \\eta^2 G^\\top G \\neq I$ introduces non-unit singular values (scale and shear). Multiplicative updates $\\exp(\\delta\\boldsymbol{\\xi}^\\wedge) T_k$ stay closed on $SE(3)$ to machine precision."
       },
       takeaway:
         "Left-perturbation Gauss-Newton on se(3) converges in a few iterations while preserving machine-precision rigidity without SVD projection.",
       whyExplanation:
-        "You just solved a nonlinear 3D registration problem directly on the Lie group $SE(3)$. Linearizing errors in the 6-dimensional tangent algebra $\\mathfrak{se}(3)$ gave Gauss-Newton rapid quadratic convergence, while wrapping each step with Rodrigues' exponential map preserved exact lengths and right angles ($\\|R^\\top R - I\\| < 10^{-13}$) where flat matrix steps sheared the box.",
+        "You just refuted the flat-matrix alignment claim directly on the 6-corner box. Additive gradient steps in $\\mathbb{R}^9$ leave the curved $SO(3)$ manifold immediately, introducing shear and scale error $\\|M^\\top M - I\\| > 0$ unless repaired with expensive SVD polar projection. Linearizing in the minimal 6-DoF tangent space $\\mathfrak{se}(3)$ and wrapping each step via Rodrigues' exponential map gives rapid Gauss-Newton convergence with $\\|R^\\top R - I\\| < 10^{-13}$, trading simple vector subtraction for Lie-group exponential arithmetic.",
       formalization: {
         label: "Rodrigues Exp & se(3) Gauss-Newton",
         formula:
@@ -826,7 +826,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
           id: "bridge-lie-to-synthesis",
           kicker: "Concept Bridge",
           title: "Putting All Three Representations Inside One Robotics Stack",
-          body: "Steps 1 through 3 examined Euler angles, unit quaternions, and $\\mathfrak{se}(3)$ tangent twists one at a time. Inside a real drone autopilot, humanoid controller, or SLAM backend (such as [Lab 4.5](#lab=ekf-factor-graph-slam)), all three representations work together as one clean division of labor.\n\nEuler angles survive solely as human-readable cockpit readouts, never inside the core math loop. Unit quaternions store global 3D attitude globally without poles and drive smooth shortest-arc `SLERP` between waypoints, while 6-DoF $\\mathfrak{se}(3)$ Lie-algebra twists power fast, shear-free sensor alignment and state estimation. Next, you will place both panels side by side to prove manifold immunity directly.",
+          body: "Steps 1 through 3 examined Euler angles, unit quaternions, and $\\mathfrak{se}(3)$ tangent twists one at a time. Inside a real drone autopilot, humanoid controller, or SLAM backend (such as [Lab 4.5](#lab=ekf-factor-graph-slam)), all three representations work together as one clean division of labor.\n\nEuler angles survive solely as human-readable cockpit readouts, never inside the core math loop. Unit quaternions store global 3D attitude globally without poles and drive smooth shortest-arc `SLERP` between waypoints, while 6-DoF $\\mathfrak{se}(3)$ Lie-algebra twists power fast, shear-free sensor alignment and state estimation. Next, you will place both panels side by side to stress-test whether an Euler singularity can disrupt the manifold pipelines.",
           callout: "Even when the left Euler readout locks near vertical pitch, quaternion SLERP and right-hand se(3) alignment stay completely smooth.",
           presetPatch: { pitchDeg: 35, rollDeg: 25, yawDeg: 40, shortestArc: true, slerpT: 0.5, alignIter: 5 },
           visibleLayers: ["gimbal", "slerp", "align"],
@@ -836,9 +836,9 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
           camera: { scale: 1.0, nx: 0.50, ny: 0.50 }
         }
       ],
-      body: "Both panels are now live side by side so you can verify the complete robotics architecture in one view. On the left sit the Euler gimbal rings and the $S^3$ quaternion `SLERP` hemisphere box; on the right sits the 6-point rigid alignment solver comparing sheared Euclidean updates against rigid $\\mathfrak{se}(3)$ Gauss-Newton.\n\nDemonstrate why modern state estimators decouple global manifold representation from local tangent optimization: drive the left Euler gimbal straight into vertical gimbal lock while keeping shortest-arc quaternion interpolation active and the right-hand $\\mathfrak{se}(3)$ wireframe rigidly converged on target. Notice how $\\det E$ crashes on the Euler chart while both manifold pipelines stay completely smooth and orthogonal, preparing you directly for factor-graph SLAM in [Lab 4.5](#lab=ekf-factor-graph-slam).",
+      body: "Both panels now run side by side: the ZYX Euler gimbal and $S^3$ quaternion `SLERP` diagram on the left, and the 6-point rigid alignment solver on the right, starting at a nonsingular attitude ($\\theta = 35^\\circ$).\n\nA skeptical engineer worries that when an aircraft or robotic wrist enters an Euler singularity, the entire estimation stack, including quaternion interpolation and $\\mathfrak{se}(3)$ pose alignment, must stall or lose orthogonality too. Stress-test that claim by driving the left Euler chart into gimbal lock while auditing whether shortest-arc `SLERP` and converged $\\mathfrak{se}(3)$ alignment remain smooth and orthogonal, preparing you directly for factor-graph SLAM in [Lab 4.5](#lab=ekf-factor-graph-slam).",
       tryPrompt:
-        "Drive the left Euler gimbal into vertical **gimbal lock** while verifying that **Shortest-Arc SLERP** stays active on $S^3$ and green **se(3) Gauss-Newton** remains rigidly converged on the right panel.",
+        "Stress-test the engineer's claim by driving the left Euler chart into gimbal lock while verifying whether shortest-arc `SLERP` and converged $\\mathfrak{se}(3)$ alignment stay unaffected.",
       presetPatch: {
         pitchDeg: 35,
         rollDeg: 25,
@@ -856,8 +856,8 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       resetSimOnEnter: true,
       camera: { scale: 1.0, nx: 0.50, ny: 0.50 },
       goal: {
-        prompt: "Demonstrate manifold immunity by driving the Euler gimbal into vertical lock while keeping shortest-arc SLERP and converged se(3) alignment active.",
-        hint: "Tilt Pitch Angle near plus or minus ninety degrees so the left gimbal locks, while leaving shortest-arc SLERP enabled and the alignment solver converged on target.",
+        prompt: "Reach an Euler gimbal-lock attitude on the left while maintaining shortest-arc SLERP and converged rigid se(3) alignment.",
+        hint: "When the Euler-rate determinant $\\det E(\\phi, \\theta) = \\cos\\theta$ collapses near zero, do the $S^3$ quaternion geodesic angle or the $\\mathfrak{se}(3)$ orthogonality error $\\|R^\\top R - I\\|$ depend on Euler pitch?",
         check: (sim, params) => {
           syncSimFromParams(sim, params);
           return Math.abs(sim.pitchDeg) >= 85 && Boolean(params.shortestArc) && sim.alignIter >= 5;
@@ -872,7 +872,7 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       takeaway:
         "Modern robotics stacks keep global state on SO(3)/S³ and compute local updates in se(3) so Euler poles never break control or SLAM.",
       whyExplanation:
-        "You just proved visually why production navigation stacks ban Euler angles from internal estimators and optimizers. Even as $\\det E = \\cos\\theta$ vanishes on the Euler display, unit quaternions interpolate smoothly along $S^3$ geodesics and $\\mathfrak{se}(3)$ Gauss-Newton maintains exact rigidity ($\\|R^\\top R - I\\| \\approx 10^{-13}$), guaranteeing singularity-free 3D estimation across every attitude.",
+        "You just refuted the engineer's worry and proved manifold immunity across the full kinematics stack. Even as $\\det E = \\cos\\theta$ vanishes on the Euler display, unit quaternions glide smoothly along $S^3$ geodesics and $\\mathfrak{se}(3)$ Gauss-Newton holds $\\|R^\\top R - I\\| \\approx 10^{-13}$. Decoupling global $SO(3)/S^3$ state from minimal 6-DoF tangent steps eliminates singularities everywhere, at the modest engineering cost of implementing $\\boxplus / \\boxminus$ manifold operators and quaternion sign hygiene.",
       formalization: {
         label: "Manifold-Safe State Estimation & Control",
         formula:
@@ -886,19 +886,19 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
     {
       id: "lab44-q1",
       kicker: "Concept Check",
-      title: "Cause of ZYX Euler Gimbal Lock",
+      title: "Cause and Scaling of ZYX Euler Gimbal Lock",
       question:
-        "An aerobatic quadrotor pitches nose-up to $\\theta = +90^\\circ$ while running a legacy intrinsic ZYX Euler autopilot. What happens physically to the drone versus mathematically inside its Euler-rate Jacobian $E(\\phi, \\theta)$?",
+        "An aerobatic quadrotor pitches from $\\theta = 60^\\circ$ ($\\cos 60^\\circ = 0.5$) up to $\\theta = 89^\\circ$ ($\\cos 89^\\circ \\approx 0.0175$) while running a legacy intrinsic ZYX Euler autopilot. What happens physically versus mathematically inside $E(\\phi, \\theta)^{-1}$?",
       options: [
-        "All three physical axes freeze in space while $\\det E$ jumps to $+1$.",
-        "The physical drone stays free to rotate in 3D, yet roll and yaw align onto one axis in the angle chart, collapsing $\\det E = \\cos\\theta$ to zero.",
-        "Unit quaternion norm $\\|\\mathbf{q}\\|$ diverges to infinity at vertical pitch.",
-        "Rodrigues' exponential map converts rotations into pure linear translations."
+        "The drone's roll and yaw motors physically lock up in midair, while $\\det E = \\cos\\theta$ approaches $+1$.",
+        "The physical drone stays free to rotate in all 3D directions, yet inner roll and outer yaw nearly align, shrinking $\\det E$ by ~`29x` and magnifying inverted angle rates ($\\propto \\sec\\theta$) by ~`29x`.",
+        "Switching from ZYX to extrinsic XYZ order removes the $\\theta = \\pm 90^\\circ$ singularity completely for all 3-angle charts.",
+        "Only changing roll angle $\\phi$ to `0°` restores $\\det E(\\phi, 89^\\circ) = 1.0$."
       ],
       correctIndex: 1,
-      hint: "Separate real 3D rigid-body motion from the coordinate determinant $\\det E(\\phi, \\theta) = \\cos\\theta$ at $\\theta = 90^\\circ$.",
+      hint: "Compare $\\det E(\\phi, \\theta) = \\cos\\theta$ and its inverse scaling $\\sec\\theta = 1/\\cos\\theta$ at $\\theta = 60^\\circ$ versus $\\theta = 89^\\circ$: does $\\phi$ appear in $\\det E$?",
       explanation:
-        "A real drone never mechanically jams in open air. Instead, gimbal lock is a coordinate singularity where inner roll and outer yaw become collinear at $\\theta = \\pm 90^\\circ$, making $\\det E = \\cos\\theta = 0$ so $E^{-1}$ blows up.",
+        "A real drone never jams in empty space. Because $\\det E(\\phi, \\theta) = \\cos\\theta$ is independent of $\\phi$, pitching from $60^\\circ$ to $89^\\circ$ shrinks $\\cos\\theta$ from `0.5` to `0.0175` (nearly `29x` smaller), blowing up $\\sec\\theta$ rates and condition number $\\kappa(E)$ identically regardless of roll.",
       presetPatch: { pitchDeg: 88, rollDeg: 20, yawDeg: 45, shortestArc: true, slerpT: 0.5, alignIter: 5 },
       visibleLayers: ["gimbal"],
       camera: { scale: 1.16, nx: 0.5, ny: 0.48 }
@@ -906,19 +906,19 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
     {
       id: "lab44-q2",
       kicker: "Concept Check",
-      title: "Quaternion Double-Cover Antipodal Pairs",
+      title: "Quaternion Double-Cover Antipodal Pairs in Pose Regression",
       question:
-        "Two unit quaternions on the 4D hypersphere $S^3$ satisfy $\\mathbf{q}_1 = -\\mathbf{q}_0$. When converted to `3x3` rotation matrices, how do $R(\\mathbf{q}_0)$ and $R(\\mathbf{q}_1)$ compare?",
+        "A neural policy predicts unit quaternion $\\hat{\\mathbf{q}} = -\\mathbf{q}_{\\text{true}}$ for a robot wrist target $\\mathbf{q}_{\\text{true}}$. A teammate inspects naive MSE loss $\\|\\hat{\\mathbf{q}} - \\mathbf{q}_{\\text{true}}\\|_2^2 = 4.0$ and concludes the wrist points $180^\\circ$ backward. What is the flaw in their conclusion?",
       options: [
-        "They point $180^\\circ$ backward in opposite physical directions.",
-        "$R(\\mathbf{q}_1)$ is the inverse transpose $R(\\mathbf{q}_0)^\\top$.",
-        "They are completely identical matrices representing the exact same physical 3D orientation (the 2-to-1 double cover of $SO(3)$).",
-        "$R(\\mathbf{q}_1)$ reflects handedness so $\\det R = -1$."
+        "The wrist actually points $90^\\circ$ sideways because quaternion half-angles double on conversion.",
+        "$R(-\\mathbf{q})$ is the inverse transpose $R(\\mathbf{q})^\\top$, reversing only the roll axis.",
+        "Because $R(\\mathbf{q})$ is quadratic in quaternion entries, $R(-\\mathbf{q}) = R(\\mathbf{q})$ represents the exact same physical 3D orientation (the 2-to-1 double cover of $SO(3)$), so naive MSE penalizes a zero physical error.",
+        "Negating a unit quaternion flips handedness to $\\det R = -1$, making it an invalid reflection."
       ],
       correctIndex: 2,
-      hint: "Remember how every entry of $R(\\mathbf{q})$ is quadratic in the components of $\\mathbf{q}$, so flipping all signs cancels.",
+      hint: "In the sandwich product $\\mathbf{v}' = \\mathbf{q} \\otimes (0, \\mathbf{v}) \\otimes \\mathbf{q}^*$, what happens when you replace $\\mathbf{q}$ with $-\\mathbf{q}$?",
       explanation:
-        "Because converting a unit quaternion to a rotation matrix multiplies pairs of quaternion components ($q_i q_j$), negating $\\mathbf{q} \\mapsto -\\mathbf{q}$ leaves every entry unchanged: $R(\\mathbf{q}) = R(-\\mathbf{q})$.",
+        "Because every entry of $R(\\mathbf{q})$ multiplies pairs of quaternion components ($q_i q_j$), $(-1)^2 = +1$ gives $R(-\\mathbf{q}) = R(\\mathbf{q})$. Naive Euclidean MSE treats identical physical poses $\\mathbf{q}$ and $-\\mathbf{q}$ as maximally far apart, which is why pose networks use sign-invariant geodesic loss $2\\arccos(|\\hat{\\mathbf{q}} \\cdot \\mathbf{q}|)$.",
       presetPatch: { pitchDeg: 35, rollDeg: 25, yawDeg: 40, shortestArc: true, slerpT: 0.5, alignIter: 5 },
       visibleLayers: ["gimbal", "slerp"],
       camera: { scale: 1.1, nx: 0.5, ny: 0.56 }
@@ -928,17 +928,17 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
       kicker: "Concept Check",
       title: "Why Multiplicative se(3) Steps Stay Rigid",
       question:
-        "During 6-point pose registration, why does the multiplicative update $T_{k+1} = \\exp(\\delta\\boldsymbol{\\xi}^\\wedge) T_k$ keep the wireframe strictly rigid across iterations while flat matrix descent shears it?",
+        "During 6-point pose registration, why does the multiplicative update $T_{k+1} = \\exp(\\delta\\boldsymbol{\\xi}^\\wedge) T_k$ preserve $\\|R^\\top R - I\\| < 10^{-13}$ without SVD projection while additive matrix descent $M_k - \\eta G$ shears the wireframe?",
       options: [
-        "It projects the 3D box onto a 2D pinhole strip so 3D shear is invisible.",
-        "It resets the rotation matrix back to the identity matrix after every iteration.",
-        "It takes a 9D Euclidean step and rescales the matrix by its largest entry.",
-        "Rodrigues' exponential map sends every 6-DoF tangent twist $\\delta\\boldsymbol{\\xi}$ onto the group $SE(3)$, and multiplying two elements of $SE(3)$ stays strictly orthogonal ($R^\\top R = I$)."
+        "Because $\\exp(\\delta\\boldsymbol{\\xi}^\\wedge)$ resets $T_{k+1}$ close to the identity matrix after every iteration.",
+        "Because additive descent uses a 6-DoF Jacobian whereas Gauss-Newton optimizes all 12 entries of the `3x4` pose matrix independently.",
+        "Because scaling $M_k - \\eta G$ by its Frobenius norm automatically restores $M^\\top M = I$ without changing singular values.",
+        "Because Rodrigues' exponential map sends every tangent twist $\\delta\\boldsymbol{\\xi} \\in \\mathfrak{se}(3)$ strictly onto $SE(3)$, and group closure guarantees the product of two rigid transforms remains strictly orthogonal ($R^\\top R = I$, $\\det R = +1$)."
       ],
       correctIndex: 3,
-      hint: "Compare subtracting a gradient in flat $\\mathbb{R}^9$ against group multiplication of two valid rigid transforms in $SE(3)$.",
+      hint: "Is $SE(3)$ closed under matrix addition $T_1 + T_2$, or under matrix multiplication $T_1 T_2$?",
       explanation:
-        "Because $\\exp(\\delta\\boldsymbol{\\xi}^\\wedge) \\in SE(3)$ and $SE(3)$ is closed under matrix multiplication, $T_{k+1}$ preserves lengths, right angles, and $\\det R = +1$ to machine precision without needing SVD cleanup.",
+        "The Lie group $SE(3)$ is closed under multiplication, not addition. Additive chords $M_k - \\eta G$ leave $SO(3)$ and distort singular values, whereas $\\exp(\\delta\\boldsymbol{\\xi}^\\wedge) \\in SE(3)$ keeps every product $T_{k+1}$ strictly rigid to floating-point precision.",
       presetPatch: { pitchDeg: 35, rollDeg: 25, yawDeg: 40, shortestArc: true, slerpT: 0.5, alignIter: 5 },
       visibleLayers: ["align"],
       camera: { scale: 1.14, nx: 0.5, ny: 0.48 }
@@ -946,19 +946,19 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
     {
       id: "lab44-q4",
       kicker: "Concept Check",
-      title: "Minimal Degrees of Freedom of se(3)",
+      title: "Minimal Degrees of Freedom of se(3) and Covariance Rank",
       question:
-        "A Gauss-Newton solver linearizes a rigid 3D pose update as a tangent twist $\\delta\\boldsymbol{\\xi} \\in \\mathfrak{se}(3)$. How many independent unconstrained numbers make up $\\delta\\boldsymbol{\\xi}$?",
+        "Why do production SLAM backends (`GTSAM`, `Ceres`, `g2o`) store a `6x6` pose covariance matrix in tangent space $\\mathfrak{se}(3)$ instead of a `12x12` covariance over the top `3x4` pose matrix entries?",
       options: [
-        "6 numbers: 3 rotational axis-angle components plus 3 translational components, matching the 6 degrees of freedom of a rigid body in 3D.",
-        "12 numbers: every entry of the top `3x4` pose matrix block.",
-        "9 numbers: all entries of the `3x3` rotation matrix alone.",
-        "4 numbers: one unit quaternion scalar plus its three vector entries."
+        "Because $SE(3)$ is a 6-dimensional manifold (3 rotations + 3 translations), so $\\mathfrak{se}(3) \\cong \\mathbb{R}^6$ gives minimal unconstrained coordinates with full-rank positive-definite `6x6` covariance, whereas 12 matrix entries carry 6 redundant orthogonality constraints.",
+        "Because a `12x12` matrix cannot be inverted numerically in `64-bit` floating point.",
+        "Because $\\mathfrak{se}(3)$ drops 3D translation and models only the 6 independent entries of a symmetric `3x3` rotation matrix.",
+        "Because unit quaternions have 6 entries once time derivatives are appended."
       ],
       correctIndex: 0,
-      hint: "Count the independent ways a rigid camera or spacecraft can move locally in 3D space (rotations plus translations).",
+      hint: "How many independent degrees of freedom does a rigid body have in 3D space, and what happens to the rank of a covariance matrix over 12 constrained matrix entries?",
       explanation:
-        "The Lie group $SE(3)$ is a 6-dimensional manifold (3 rotational and 3 translational degrees of freedom), so its tangent algebra $\\mathfrak{se}(3) \\cong \\mathbb{R}^6$ uses exactly 6 unconstrained coordinates with zero redundant constraints.",
+        "A `3x3` rotation matrix satisfies 6 nonlinear orthogonality constraints ($R^\\top R = I$), leaving only 3 rotational plus 3 translational degrees of freedom. Expressing uncertainty in the 6D tangent space $\\mathfrak{se}(3)$ avoids singular rank-deficient `12x12` covariances.",
       presetPatch: { pitchDeg: 35, rollDeg: 25, yawDeg: 40, shortestArc: true, slerpT: 0.5, alignIter: 3 },
       visibleLayers: ["align"],
       camera: { scale: 1.14, nx: 0.5, ny: 0.48 }
@@ -966,19 +966,19 @@ export const lab44So3LieAlgebra: LabDefinition<Lab44Sim> = {
     {
       id: "lab44-q5",
       kicker: "Concept Check",
-      title: "Choosing Quaternion Sign Before SLERP",
+      title: "Computing Naive vs Shortest-Arc SLERP Rotation Angle",
       question:
-        "A robot wrist controller prepares to run `SLERP` from current orientation $\\mathbf{q}_0$ to target orientation $\\mathbf{q}_1$ and measures dot product $\\mathbf{q}_0 \\cdot \\mathbf{q}_1 = -0.65$. What must the controller do before interpolating?",
+        "A wrist controller prepares to run `SLERP` from $\\mathbf{q}_0$ to $\\mathbf{q}_1$ and measures dot product $\\mathbf{q}_0 \\cdot \\mathbf{q}_1 = -0.50$ (recall $\\arccos(-0.5) = 120^\\circ$ and $\\arccos(+0.5) = 60^\\circ$). What physical spin angle does naive `SLERP` execute versus shortest-arc `SLERP` after negating $\\mathbf{q}_1 \\mapsto -\\mathbf{q}_1$?",
       options: [
-        "Abandon quaternions and convert both poses into ZYX Euler angles at $\\theta = 90^\\circ$.",
-        "Negate $\\mathbf{q}_1 \\mapsto -\\mathbf{q}_1$ so the dot product becomes $+0.65$ and `SLERP` follows the direct shortest geodesic under $180^\\circ$.",
-        "Multiply $\\mathbf{q}_1$ by `10` so the dot product grows in magnitude.",
-        "Linearly add $\\mathbf{q}_0 + \\mathbf{q}_1$ without normalizing to unit length."
+        "Naive `SLERP` spins `120°`, while negating $\\mathbf{q}_1$ spins `60°` to the opposite backward orientation.",
+        "Naive `SLERP` spins `240°` around the long double-cover arc ($2 \\times 120^\\circ$), while negating $\\mathbf{q}_1$ makes $\\mathbf{q}_0 \\cdot (-\\mathbf{q}_1) = +0.50$ and reaches the exact same physical pose in `120°` ($2 \\times 60^\\circ$).",
+        "Both spin `120°`, because `SLERP` automatically ignores the sign of $\\mathbf{q}_0 \\cdot \\mathbf{q}_1$.",
+        "Naive `SLERP` spins `180°`, while negating $\\mathbf{q}_1$ shrinks the angle to `0°`."
       ],
       correctIndex: 1,
-      hint: "Recall that $\\mathbf{q}_1$ and $-\\mathbf{q}_1$ represent the exact same physical orientation in opposite hemispheres of $S^3$.",
+      hint: "Because quaternions store half-angles ($\\Omega = \\alpha / 2$), what is the full physical rotation $2\\Omega = 2\\arccos(\\mathbf{q}_0 \\cdot \\mathbf{q}_1)$ before versus after flipping $\\mathbf{q}_1$ to $-\\mathbf{q}_1$?",
       explanation:
-        "A negative dot product means $\\mathbf{q}_1$ lies in the far hemisphere of $S^3$, causing naive `SLERP` to take the long $>180^\\circ$ arc. Negating $\\mathbf{q}_1$ preserves the physical goal pose while making $\\mathbf{q}_0 \\cdot (-\\mathbf{q}_1) = +0.65 > 0$ so interpolation takes the shortest path.",
+        "On $S^3$, half-angle $\\Omega = \\arccos(-0.5) = 120^\\circ$ corresponds to a wasteful $2\\Omega = 240^\\circ$ physical spin! Flipping $\\mathbf{q}_1 \\mapsto -\\mathbf{q}_1$ keeps the exact same 3D orientation while flipping the dot product to $+0.50$, cutting half-angle to $\\Omega = 60^\\circ$ and physical rotation to $2\\Omega = 120^\\circ$.",
       presetPatch: { pitchDeg: 35, rollDeg: 25, yawDeg: 40, shortestArc: false, slerpT: 0.45, alignIter: 5 },
       visibleLayers: ["gimbal", "slerp"],
       camera: { scale: 1.1, nx: 0.5, ny: 0.56 }
