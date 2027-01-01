@@ -325,10 +325,18 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
   hasTransport: true,
   introPages: [
     {
+      id: "intro-0-overview",
+      kicker: "Big Picture",
+      title: "Overview: DeFormer & Crashtral",
+      body: "Designing a safe car requires testing hundreds of crash variations, yet a single nonlinear finite-element crash run takes hours on a supercomputer because thin steel folds plastically in milliseconds. In this lab, you will explore how fast neural surrogates predict vehicle impacts in seconds, why naive graph networks slice steel walls illegally through each other, and how modern contact-aware models restore physical accuracy.",
+      callout: "Double-wall bumper beam pole crash comparing GNN rollout drift & illegal crossings against DeFormer contact edges and Crashtral geodesic/weld tokens.",
+      camera: { scale: 1.01 }
+    },
+    {
       id: "intro-1-hook",
       kicker: "Crash Simulation Surrogates",
       title: "Can Fast Neural Surrogates Replace Hours of Car Crash Simulation?",
-      body: "Designing a safe car requires testing hundreds of crash variations, yet a single nonlinear finite-element crash run takes hours on a supercomputer because thin steel folds plastically in milliseconds. Fast neural surrogates promise to predict full crashes in seconds instead of hours, provided they obey real contact and energy laws.\n\nOn screen, a circular rigid impact pole crushes a hollow double-wall steel bumper beam (solid dark lines) drawn directly over the faint dashed ground-truth reference. Safety engineers track **intrusion** (how many millimeters the bumper caves inward toward the passenger cabin) and impact energy measured in **kilojoules** (`kJ`) for a vehicle of mass $M$. Next, we look inside this double-wall bumper to see how its layers and spot welds carry the blow.",
+      body: "Look at the canvas right now. A circular rigid impact pole crushes a hollow double-wall steel bumper beam (solid dark lines) drawn directly over the faint dashed ground-truth reference.\n\nSafety engineers track **intrusion** (how many millimeters the bumper caves inward toward the passenger cabin) and impact energy in **kilojoules** (`kJ`) for a vehicle of mass $M$. Next, we look inside this double-wall bumper to see how its layers and spot welds carry the blow.",
       callout: "Watch the rigid pole crush the double-wall steel bumper compared directly against faint dashed ground-truth outlines.",
       presetPatch: {
         model: "deformer",
@@ -347,7 +355,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       id: "intro-2-walls-welds",
       kicker: "Physical Setup",
       title: "Double-Wall Bumpers, Spot Welds, and Energy Balance",
-      body: "Slide 1 introduced the pole impact test and cabin intrusion. Real automotive bumpers are not solid bars; they are lightweight hollow boxes made of an outer steel sheet (black curve) and an inner sheet (gray curve) pinned together by discrete **diamond spot welds**. Those welds force both walls to bend together until the local stretch exceeds a weld's strength, snapping the diamond red ($k_{\\text{weld}} \\to 0$) and letting the walls separate.\n\nAt the same time, conservation of energy governs every millisecond of the impact. The vehicle starts with initial kinetic energy $E_0 = \\frac{1}{2} M v_0^2$. As the bumper folds, that budget converts smoothly into three buckets: remaining motion $E_{\\text{kin}}$ (blue), permanent plastic steel bending $E_{\\text{int}}$ (orange), and sliding friction heat $W_{\\text{fric}}$ (purple). In real physics, those three always sum cleanly back to $E_0$. Next, we see how standard graph neural networks break both geometry and energy.",
+      body: "Slide 1 introduced the pole impact test and cabin intrusion. Real car bumpers are not solid bars: they are hollow steel boxes made of an outer sheet (black curve) and an inner sheet (gray curve) pinned together by discrete **diamond spot welds**. Those welds force both walls to bend together until local stretch exceeds a weld's strength, snapping the diamond red ($k_{\\text{weld}} \\to 0$) and letting the walls separate.\n\nEvery millisecond of the crash must also obey conservation of energy. The car enters with initial kinetic energy $E_0 = \\frac{1}{2} M v_0^2$ (gut-check: doubling speed $v_0$ quadruples impact energy $E_0$!).\n\nAs the bumper crushes, that budget splits smoothly into three buckets: remaining motion $E_{\\text{kin}}$ (blue), permanent plastic bending $E_{\\text{int}}$ (orange), and sliding friction heat $W_{\\text{fric}}$ (purple). In real physics, all three always sum cleanly back to $E_0$. Next, we see how standard graph neural networks break both geometry and energy.",
       callout: "Diamond spot welds link outer and inner walls; snapping an overloaded weld decouples the two layers and shifts crumpling paths.",
       presetPatch: {
         model: "deformer",
@@ -366,7 +374,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       id: "intro-3-gnn-failure",
       kicker: "Visual Guide",
       title: "Message-Passing GNNs, Shell Crossings, and Rollout Drift",
-      body: "Slide 2 showed how real double-wall beams absorb energy without ever passing through themselves. Early neural physics simulators such as **MeshGraphNets (`GNN`)** predict motion using **message passing**, where each mesh node updates its acceleration by reading only its fixed neighbors wired together at $t = 0$. They then run an **autoregressive rollout**, feeding each predicted frame back as the input to the next millisecond.\n\nLook at what breaks on screen when a fixed-topology GNN predicts this impact. Because the outer and inner walls start separated by an air gap with no mesh wire linking them, the outer shell slices illegally straight through the inner wall (red hatched crossing zones). Meanwhile, small one-step prediction errors compound on the right-hand energy chart so total energy drifts far off the horizontal dashed $E_0$ line. Both crossings and energy drift are **neural rollout artifacts**, never real steel. Next, we see how **DeFormer** repairs both failures.",
+      body: "Slide 2 showed how real double-wall beams absorb energy without ever passing through themselves. Early neural physics simulators like **MeshGraphNets (`GNN`)** predict motion by **message passing**: each node updates its acceleration using only its fixed neighbors wired together at $t = 0$. They then run an **autoregressive rollout**, feeding each predicted frame back as the input to the next millisecond.\n\nLook at what breaks on screen when a fixed-topology GNN predicts this impact. Because the outer and inner sheets start separated by an empty air gap with zero mesh wire between them, the outer wall slices illegally straight through the inner wall (red hatched crossing zones).\n\nMeanwhile, tiny one-step prediction errors compound on the right-hand energy chart so total energy drifts far off the dashed $E_0$ line. Both crossings and energy drift are **neural rollout artifacts**, never real steel. Next, we see how **DeFormer** repairs both failures.",
       callout: "Red hatched overlaps expose unphysical shell interpenetration, and climbing off the dashed $E_0$ line reveals neural energy drift.",
       presetPatch: {
         model: "gnn",
@@ -385,7 +393,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       id: "intro-4-deformer",
       kicker: "Contact Correctors",
       title: "DeFormer: Dynamic Proximity Edges and Energy Conservation",
-      body: "Slide 3 exposed why fixed rest-mesh graphs pass through separate walls and leak energy. **DeFormer** solves both weaknesses by combining long-range physics attention with live collision sensing. First, global `GeoTransolver` slice tokens summarize stress waves traveling rapidly across the entire bumper so distant brackets feel the impact immediately.\n\nSecond, whenever two separate sheets approach within a close threshold, DeFormer creates **dynamic proximity contact edges** (drawn as **green vertical bars** between approaching walls, distinct from the diamond spot welds) so the shells exchange repulsive contact forces on the fly. Paired with a physics-constrained rollout that audits $E_{\\text{kin}} + E_{\\text{int}} + W_{\\text{fric}} = E_0$, DeFormer eliminates shell crossings and holds energy drift under `1%`. Next, we contrast this step-by-step rollout with a single-shot foundation model built for million-element car bodies.",
+      body: "Slide 3 exposed why fixed rest-mesh graphs pass through separate walls and leak energy. **DeFormer** fixes both weaknesses by pairing long-range physics attention with live collision sensing.\n\nFirst, global `GeoTransolver` slice tokens carry fast stress waves across the whole bumper so distant brackets feel the blow immediately. Second, whenever two separate sheets come within close range, DeFormer spawns **dynamic proximity contact edges** (the **green vertical bars** between approaching walls, distinct from diamond spot welds) so the shells exchange repulsive contact forces on the fly.\n\nPaired with a physics-constrained rollout auditing $E_{\\text{kin}} + E_{\\text{int}} + W_{\\text{fric}} = E_0$, DeFormer eliminates shell crossings and holds energy drift under `1%`. Next, we contrast this step-by-step rollout with a single-shot foundation model built for million-element car bodies.",
       callout: "Green vertical contact bars stop phantom shell crossings on the fly while work-energy constraints hold total drift under `1%`.",
       presetPatch: {
         model: "deformer",
@@ -404,7 +412,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       id: "intro-5-crashtral",
       kicker: "Million-Element Snapshots",
       title: "Crashtral: Geodesic Patches, Weld Tokens, and Off-Center Hits",
-      body: "Slide 4 showed DeFormer stepping accurately millisecond by millisecond. Full production vehicles, however, contain millions of shell elements, making long step-by-step rollouts expensive during rapid design screening. **Crashtral** takes an alternative foundation-model approach by compressing the mesh into **geodesic surface patches** (drawn as **colored brackets** grouped by walking distance along each steel sheet, never jumping across thin air gaps) plus dedicated **weld tokens** for every diamond fastener.\n\nInstead of rolling out frame by frame, Crashtral predicts a **direct single-shot snapshot** of the deformed crash frame in milliseconds. Here is the honest engineering tradeoff: trained heavily on canonical centered `56.3 km/h` frontal tests (standard Euro NCAP / FMVSS 208 impacts), it excels near those conditions yet exhibits noticeable energy drift when an unseen **off-center** pole strike shifts the crumple pattern. Next, you will stress-test all three crash models yourself.",
+      body: "Slide 4 showed DeFormer stepping accurately millisecond by millisecond. Full production cars, however, hold millions of shell elements, making long rollouts costly during rapid design screening.\n\n**Crashtral** tackles scale by compressing the mesh into **geodesic surface patches** (the **colored brackets** grouped by walking distance along each steel sheet, never jumping across air gaps) plus dedicated **weld tokens** for every diamond fastener. Instead of rolling out frame by frame, it predicts a **direct single-shot snapshot** of the crumpled frame in milliseconds.\n\nHere is the honest tradeoff: trained heavily on canonical centered `56.3 km/h` frontal tests (standard Euro NCAP / FMVSS 208 impacts), it excels near those conditions yet shows noticeable energy drift when an unseen **off-center** strike shifts the crumple pattern. Next, you will stress-test all three crash models yourself.",
       callout: "Colored geodesic patch brackets keep separated steel sheets distinct, while direct snapshots trade strict energy conservation for speed.",
       presetPatch: {
         model: "crashtral",
@@ -979,7 +987,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
     {
       id: "gnn-crossings",
       title: "Rollout Error & Illegal Shell Crossings",
-      body: "Right now, at $t = 6.0\\text{ ms}$ of a `68 km/h` pole impact, the baseline fixed-topology **MeshGraphNet (`GNN`)** shows zero wall overlap because the air gap between the black outer steel sheet and gray inner sheet has not yet closed.\n\nA machine learning engineer inspects this clean early frame and argues that because the `GNN` propagates nodal accelerations along every rest-mesh edge built at $t = 0$, the outer wall will automatically push the inner wall backward once the bumper collapses. Test that claim deeper into the crash timeline and see whether fixed rest-mesh edges actually prevent illegal shell interpenetration.",
+      body: "Right now, at $t = 6.0\\text{ ms}$ of a `68 km/h` pole impact, the baseline fixed-topology **MeshGraphNet (`GNN`)** shows zero wall overlap because the air gap between the black outer sheet and gray inner sheet has not closed yet.\n\nA machine learning engineer inspects this clean early frame and argues that because the `GNN` propagates nodal accelerations along every rest-mesh edge built at $t = 0$, the outer wall will automatically push the inner wall backward once the bumper collapses.\n\nTest that claim deeper into the crash timeline and see whether fixed rest-mesh edges actually prevent illegal shell interpenetration.",
       tryPrompt:
         "Falsify the rest-mesh contact claim by exploring deeper into the `GNN` impact until unphysical shell interpenetration exceeds `4.0 mm`.",
       presetPatch: { model: "gnn", v0Kmh: 68, sigmaY: 300, weldThreshold: 0.62, timeMs: 6 },
@@ -1035,7 +1043,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
           camera: { scale: 1.14, nx: 0.5, ny: 0.52 }
         }
       ],
-      body: "On screen right now at $t = 32.0\\text{ ms}$, **DeFormer** keeps the outer and inner sheets from crossing illegally, and all five diamond spot welds remain intact under high-strength `420 MPa` steel and tough `0.85` weld capacity.\n\nA structural analyst inspects this clean baseline and conjectures that once neural shell crossings are eliminated, the double-wall box remains permanently coupled together as a single rigid channel. Using the failure law $r_{\\text{weld}} = (|\\Delta y_{\\text{out}} - \\Delta y_{\\text{in}}| / \\delta_{\\text{ref}})(\\sigma_{\\text{ref}} / \\sigma_y) > \\tau_{\\text{weld}}$, find a material or fastener regime where at least one diamond nugget physically ruptures ($k_{\\text{weld}} \\to 0$).",
+      body: "On screen right now at $t = 32.0\\text{ ms}$, **DeFormer** keeps the outer and inner sheets from crossing illegally, and all five diamond spot welds remain intact under high-strength `420 MPa` steel and tough `0.85` weld capacity.\n\nA structural analyst inspects this clean baseline and conjectures that once neural shell crossings are eliminated, the double-wall box remains permanently coupled together as a single rigid channel.\n\nUsing the failure law $r_{\\text{weld}} = (|\\Delta y_{\\text{out}} - \\Delta y_{\\text{in}}| / \\delta_{\\text{ref}})(\\sigma_{\\text{ref}} / \\sigma_y) > \\tau_{\\text{weld}}$, find a material or fastener regime where at least one diamond nugget physically ruptures ($k_{\\text{weld}} \\to 0$).",
       tryPrompt:
         "Falsify the permanent-coupling assumption by finding a fastener or material regime where at least one diamond spot weld exceeds its failure criterion and ruptures.",
       presetPatch: { model: "deformer", v0Kmh: 68, sigmaY: 420, weldThreshold: 0.85, timeMs: 32 },
@@ -1092,7 +1100,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "At the starting timestamp $t = 10.0\\text{ ms}$ under **DeFormer**, the hollow walls have barely started closing, so dynamic contact edges are not yet active and early energy error looks benign on almost any model.\n\nA skeptic argues that once deep wall-to-wall contact engages late in the impact (`t >= 30 ms`), *every* autoregressive neural rollout will inevitably drift far off the dashed $E_0$ energy ceiling just like the baseline `GNN`. Test that claim in late-stage impact under **DeFormer** (and compare against **GNN** if you wish) to verify whether active dynamic contact edges and sub-`1%` energy balance hold simultaneously.",
+      body: "At the starting timestamp $t = 10.0\\text{ ms}$ under **DeFormer**, the hollow walls have barely started closing. Dynamic contact edges are not active yet, and early energy error looks benign on almost any model.\n\nA skeptic argues that once deep wall-to-wall contact engages late in the impact (`t >= 30 ms`), *every* autoregressive neural rollout will inevitably drift far off the dashed $E_0$ energy ceiling just like the baseline `GNN`.\n\nTest that claim in late-stage impact under **DeFormer** (and compare against **GNN** if you wish) to verify whether active dynamic contact edges and sub-`1%` energy balance hold simultaneously.",
       tryPrompt:
         "Test the skeptic's late-rollout drift claim under **DeFormer** (`t >= 30 ms`), verifying active green proximity contact edges and sub-`1%` energy drift.",
       presetPatch: { model: "deformer", v0Kmh: 56, sigmaY: 340, weldThreshold: 0.62, timeMs: 10 },
@@ -1121,7 +1129,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
       takeaway:
         "Dynamic proximity contact edges plus physics-constrained rollout eliminate shell crossings and hold work-energy drift below `1%`.",
       whyExplanation:
-        "You just refuted the skeptic's claim by verifying both halves of DeFormer's architecture late in the collision. Rebuilding spatial proximity edges dynamically stops interpenetration as separated walls collide, while global `GeoTransolver` slice attention and physics-constrained rollout anchor $E_{\\text{kin}} + E_{\\text{int}} + W_{\\text{fric}}$ to $E_0$ within `1%`. The honest engineering tradeoff is inference latency: stepping frame by frame with spatial neighbor updates costs more compute than a single-shot snapshot, which we test next.",
+        "You just refuted the skeptic's claim by verifying both halves of DeFormer's architecture late in the collision. Rebuilding spatial proximity edges dynamically stops interpenetration as separated walls collide, while global `GeoTransolver` slice attention and physics-constrained rollout anchor $E_{\\text{kin}} + E_{\\text{int}} + W_{\\text{fric}}$ to $E_0$ within `1%`.\n\nThe honest engineering tradeoff is inference latency: stepping frame by frame with spatial neighbor updates costs more compute than a single-shot snapshot, which we test next.",
       camera: { scale: 1.0, nx: 0.5, ny: 0.5 },
       formalization: {
         label: "Formalize Work-Energy Conservation & Contact Corrector",
@@ -1149,7 +1157,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
           camera: { scale: 1.0, nx: 0.5, ny: 0.5 }
         }
       ],
-      body: "Right now, **Crashtral** sits inside its canonical Euro NCAP training regime: a centered frontal strike ($x = 0.00\\text{ m}$) at `56 km/h`, where its colored geodesic patch brackets and diamond weld tokens match the dashed FEA reference with tiny energy drift.\n\nA product manager sees this fast, accurate centered snapshot and claims that because Crashtral uses geodesic surface tokens and weld connectors, its single-shot predictions will conserve work-energy just as tightly across unseen crash geometries and impact speeds. Test that generalization claim away from the canonical centered regime until work-energy drift exceeds `2.8%`, then answer the Concept Check.",
+      body: "Right now, **Crashtral** sits inside its canonical Euro NCAP training regime: a centered frontal strike ($x = 0.00\\text{ m}$) at `56 km/h`, where its colored geodesic patch brackets and diamond weld tokens match the dashed FEA reference with tiny energy drift.\n\nA product manager sees this fast, accurate centered snapshot and claims that because Crashtral uses geodesic surface tokens and weld connectors, its single-shot predictions will conserve work-energy just as tightly across unseen crash geometries and impact speeds.\n\nTest that generalization claim away from the canonical centered regime until work-energy drift exceeds `2.8%`, then answer the Concept Check.",
       tryPrompt:
         "Falsify the universal-conservation claim by testing **Crashtral** outside its canonical centered `56 km/h` frontal regime until energy drift exceeds `2.8%`, then answer the Concept Check.",
       presetPatch: { model: "crashtral", v0Kmh: 56, sigmaY: 340, weldThreshold: 0.52, timeMs: 32 },
@@ -1308,7 +1316,7 @@ export const lab33DeformerCrashtral: LabDefinition<Lab33Sim> = {
   diveDeeper: [
     {
       id: "dd-intro-1-hook",
-      slideId: "intro-1-hook",
+      slideIds: ["intro-0-overview", "intro-1-hook"],
       title: "Why Explicit Full-Car Crash FEA Takes Hours",
       category: "systems",
       markdown:

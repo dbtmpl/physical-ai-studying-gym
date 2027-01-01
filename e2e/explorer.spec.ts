@@ -365,8 +365,10 @@ test.describe("Physical AI Studying Gym E2E", () => {
     await expect(page.locator('.pe-deep-dive-trigger[aria-expanded="false"]')).toBeVisible();
     await assertCanvasRendered(page, "conservation-projection-intro1");
 
-    // Intro 1 -> Intro 2 -> Intro 3 -> Intro 4 -> Step 1
+    // Intro 0 (Overview) -> Intro 1 -> Intro 2 -> Intro 3 -> Intro 4 -> Step 1
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "lab01_intro1_hook.png") });
+    await page.locator(".pe-action-dock .pe-continue-btn").click();
+    await page.waitForTimeout(650);
     await page.locator(".pe-action-dock .pe-continue-btn").click();
     await page.waitForTimeout(650);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "lab01_intro2_source_zoom.png") });
@@ -719,7 +721,7 @@ test.describe("Physical AI Studying Gym E2E", () => {
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(320);
 
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < 3; i++) {
         await page.locator(".pe-action-dock .pe-continue-btn").click();
         await page.waitForTimeout(200);
       }

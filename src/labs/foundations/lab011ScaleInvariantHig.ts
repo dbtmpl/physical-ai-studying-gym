@@ -506,10 +506,18 @@ export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {
   hasTransport: false,
   introPages: [
     {
+      id: "intro-0-overview",
+      kicker: "Big Picture",
+      title: "Overview: SIP & HIG Gradients",
+      body: "Imagine steering a heavy ship with two rudders: one huge rudder swings the bow wildly at the slightest touch, while a tiny trim tab barely nudges the hull. In this lab, you will explore why steep physical scale gaps stall standard gradient descent and Adam, how Bayesian inverse solvers (SIP) cure double-blurring in heat conduction, and how truncated Half-Inverse Gradients (HIG) generalize safely without needing a hand-crafted inverse.",
+      callout: "See why gradient descent and diagonal Adam stall on stiff rotated physics, how Bayesian-damped SIP recovers heat spectra, and why Half-Inverse Gradients truncate rather than clamp small singular values.",
+      camera: { scale: 1.01 }
+    },
+    {
       id: "intro-1-problem-3spaces",
       kicker: "Stiff Inverse Physics",
       title: "The Stiff Inverse-Physics Problem and Three Spaces",
-      body: "Imagine steering a heavy ship with two rudders: one massive rudder swings the bow wildly at the slightest touch, while a tiny trim tab barely nudges the hull. Training a neural network through a physical simulator couples **three linked spaces**: **parameter space** $\\theta$ (network weights), **physical state space** $x = f(\\theta)$ (inputs entering the simulator, such as an initial thermal pulse), and **target output space** $y = \\mathcal{P}(x)$ matched against goal $y^*$.\n\nConsider the coupled toy map $y = [\\lambda u_0,\\; u_1^2]$ with **scale factor** $\\lambda = 3.4$: because squared-error curvature scales quadratically with $\\lambda$, the Hessian condition number explodes as $\\kappa(J^T J) \\propto \\lambda^2$, carving a narrow **ill-conditioned ravine**. On screen right now, the left plot draws those gray elliptical canyon contours around target $x^*$. Red **Gradient Descent** (**GD**) bounces across steep walls and stalls far from $x^*$, whereas green **Physics Gradients** (**PG**) step directly toward $y^*$ in output space and invert cleanly back to $x^*$. Next, we tilt that canyon to see why standard adaptive optimizers also struggle.",
+      body: "Training a neural network through a physics simulator links **three spaces**: **parameter space** $\\theta$ (network weights), **physical state space** $x = f(\\theta)$ (inputs entering the simulator, like an initial heat pulse), and **target output space** $y = \\mathcal{P}(x)$ compared against goal $y^*$.\n\nConsider the toy map $y = [\\lambda u_0,\\; u_1^2]$ with **scale factor** $\\lambda = 3.4$. Because squared-error curvature scales as $\\lambda^2$, the Hessian condition number shoots up as $\\kappa(J^T J) \\propto \\lambda^2$ (at $\\lambda = 4$, that is a `16:1` steepness gap!), carving a narrow **ill-conditioned ravine**. On screen, red **Gradient Descent** (**GD**) bounces across steep canyon walls and stalls far from $x^*$, while green **Physics Gradients** (**PG**) step straight toward $y^*$ in output space and invert cleanly back to $x^*$. Next, we tilt that canyon to test adaptive optimizers.",
       callout: "Three spaces ($\\theta \\to x \\to y$): condition number $\\kappa \\propto \\lambda^2$ stalls red GD while green PG steps in output space and inverts back.",
       presetPatch: { anisotropy: 3.4, rotDeg: 0 },
       canvasStage: "toy3",
@@ -520,18 +528,23 @@ export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {
       id: "intro-2-rotation-adam",
       kicker: "Coupled Coordinates",
       title: "Why Rotation Breaks Both GD and Diagonal Adam",
-      body: "Slide 1 showed an axis-aligned canyon where steep and flat modes lined up with horizontal and vertical axes. Real physical variables rarely stay uncoupled: velocity, pressure, and temperature mix diagonally across space. Here we rotate the ravine by angle $\\phi = 36^\\circ$ so stiff and flat directions couple together, governed by the **Jacobian** matrix $J = \\partial y / \\partial x$ and rotated curvature $H(\\phi) = R(\\phi)^T \\Sigma^2 R(\\phi)$.\n\nWhy do standard optimizers stall here? First-order **GD** (red) multiplies output errors by $J^T$, multiplying steep axes by $\\lambda$ a second time while starving flat axes. Adaptive **Adam** (amber dashed) rescales each coordinate independently via a diagonal variance buffer $\\mathrm{diag}(H)^{-1/2}$. Once the valley tilts by $\\phi = 36^\\circ$, diagonal scaling misses the off-diagonal cross-terms and drifts off course. On the right **Final Distance to Target After 16 Steps** chart, only full-inversion methods like purple **Gauss-Newton** (**GN**) and green **PG** land near $x^*$. Next, we watch this exact stiffness strike a real PDE.",
+      body: "Slide 1 showed an axis-aligned canyon where steep and flat modes lined up neatly with horizontal and vertical axes. Real physical fields rarely stay uncoupled: velocity, pressure, and temperature mix diagonally across space. Here we rotate the ravine by angle $\\phi = 36^\\circ$ so stiff and flat directions couple together, governed by the **Jacobian** $J = \\partial y / \\partial x$ and rotated curvature $H(\\phi) = R(\\phi)^T \\Sigma^2 R(\\phi)$.\n\nWhy do standard optimizers stall here? First-order **GD** (red) multiplies output errors by $J^T$, multiplying steep axes by $\\lambda$ a second time while starving flat axes. Adaptive **Adam** (amber dashed) rescales each coordinate separately via a diagonal variance buffer $\\mathrm{diag}(H)^{-1/2}$.\n\nOnce the valley tilts by $\\phi = 36^\\circ$, diagonal scaling misses the off-diagonal cross-terms and deflects off course. On the right **Final Distance to Target After 16 Steps** chart, only full-inversion methods like purple **Gauss-Newton** (**GN**) and green **PG** land near $x^*$. Next, we watch this exact stiffness strike a real PDE.",
       callout: "Compare all four paths (GD red, Adam amber, GN purple, PG green): rotating the ravine defeats diagonal Adam.",
       presetPatch: { anisotropy: 3.8, rotDeg: 36 },
       canvasStage: "toy3",
       hudIndices: [0],
-      camera: { scale: 1.05, nx: 0.5, ny: 0.5 }
+      camera: { scale: 1.05, nx: 0.5, ny: 0.5 },
+      manimVideo: {
+        src: "manim/lab011_rotated_ravine_adam_svd.mp4",
+        caption:
+          "Rotating an ill-conditioned 3D loss canyon by 36° couples the axes so GD ricochets and diagonal Adam deflects off course, whereas SVD preconditioning rounds the valley into an isotropic bowl."
+      }
     },
     {
       id: "intro-3-heat-preview",
       kicker: "Inverse PDE Conditioning",
       title: "Real PDE Example: Why Backprop Through Heat Blurs Twice",
-      body: "Slides 1 and 2 studied a `2`-variable canyon. Now watch the same stiffness hit a real PDE: **1D inverse heat conduction** on a periodic metal ring ($s \\in [0, 2\\pi]$). Forward diffusion smooths sharp corners of the true initial temperature (dashed black `True`) into blurry, noisy sensor readings (gray `Obs`). In **Fourier mode** space, where wavenumber $k$ counts spatial oscillation frequency, forward diffusion shrinks each mode by $a_k = e^{-\\nu T k^2}$ (diffusivity $\\nu$ times elapsed time $T$).\n\nWatch what happens when standard backpropagation tries to recover the sharp pulse from blurry readings. Because linear heat diffusion is symmetric ($A^T = A$), multiplying by the transpose during backprop applies $a_k$ a *second* time, producing **double damping** $a_k^2 = e^{-2\\nu T k^2}$ that erases sharp edges twice as hard on orange `Recon` and drops the right log-scale spectrum $|c_k|$ far below truth. Both double blurring under GD and noise spikes under naive division $1/a_k$ are **inverse-optimization artifacts**, not real thermal physics. Next, we preview two principled remedies.",
+      body: "Slides 1 and 2 studied a `2`-variable canyon. Now watch the same stiffness hit a real PDE: **1D inverse heat conduction** on a periodic metal ring ($s \\in [0, 2\\pi]$). Forward diffusion smooths sharp corners of the true starting temperature (dashed black `True`) into blurry, noisy sensor readings (gray `Obs`). In **Fourier mode** space, where wavenumber $k$ counts spatial ripples, forward heat shrinks each mode by $a_k = e^{-\\nu T k^2}$ (diffusivity $\\nu$ times elapsed time $T$).\n\nNow watch what happens when standard backpropagation tries to recover the sharp pulse from blurry readings. Because linear heat diffusion is symmetric ($A^T = A$), multiplying by the transpose during backprop applies $a_k$ a *second* time! That creates **double damping** $a_k^2 = e^{-2\\nu T k^2}$, erasing sharp edges twice as hard on orange `Recon` and dropping the right log-scale spectrum $|c_k|$ far below truth.\n\nBoth double blurring under GD and noise explosions under naive division $1/a_k$ are **inverse-optimization artifacts**, not real thermal physics. Next, we preview two principled remedies.",
       callout: "Standard backprop blurs high-$k$ thermal edges twice ($e^{-2\\nu T k^2}$), while naive division explodes sensor noise ($e^{+\\nu T k^2}$).",
       presetPatch: { nuT: 0.045, sigmaNoise: 0.09, heatMode: "gd" },
       canvasStage: "heat",
@@ -680,7 +693,7 @@ export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {
           id: "bridge-011-heat-b",
           kicker: "Concept Bridge 2B",
           title: "Wiener-Damped SIP and stop_gradient Proxy Loss",
-          body: "Concept Bridge 2A showed why we need to invert low-to-mid frequencies cleanly while quieting noisy high frequencies. **Scale-Invariant Physics** (**SIP**) solves this by replacing naive division $1 / a_k$ with a **Bayesian / Wiener signal-to-noise filter**: $a_k / (a_k^2 + \\sigma_n^2 / p_k)$, where $\\sigma_n^2$ is sensor noise variance and $p_k$ is expected physical signal power at mode $k$. Where true signal dominates noise ($a_k^2 \\gg \\sigma_n^2 / p_k$), the filter recovers the crisp inverse $1 / a_k$; where noise dominates ($a_k^2 \\ll \\sigma_n^2 / p_k$), it smoothly damps toward `0`.\n\nHow does a neural network learn from that clean physical update without getting blurred twice by backprop? SIP computes the physical target state $\\tilde{x} = x + \\Delta x_{\\text{PG}}$ once, freezes it with a `stop_gradient` barrier, and trains the network weights $\\theta$ using ordinary Adam on the decoupled proxy loss $\\frac{1}{2}\\|x(\\theta) - \\operatorname{stop\\_grad}(\\tilde{x})\\|^2$. Next, test all three heat inversion modes under live sensor noise.",
+          body: "Concept Bridge 2A showed why we need to invert low-to-mid frequencies cleanly while quieting noisy high frequencies. **Scale-Invariant Physics** (**SIP**) replaces naive division $1 / a_k$ with a **Bayesian / Wiener signal-to-noise filter**: $a_k / (a_k^2 + \\sigma_n^2 / p_k)$, where $\\sigma_n^2$ is sensor noise variance and $p_k$ is expected signal power at mode $k$.\n\nDo a quick gut check at both limits. Where true signal dominates noise ($a_k^2 \\gg \\sigma_n^2 / p_k$), the noise term vanishes and the filter recovers the exact inverse $1 / a_k$. Where noise dominates ($a_k^2 \\ll \\sigma_n^2 / p_k$), the denominator wins and smoothly damps toward `0`.\n\nHow does a neural network learn from that clean physical update without getting blurred twice by backprop? SIP computes the physical target state $\\tilde{x} = x + \\Delta x_{\\text{PG}}$ once, freezes it with a `stop_gradient` barrier, and trains weights $\\theta$ with ordinary Adam on the decoupled proxy loss $\\frac{1}{2}\\|x(\\theta) - \\operatorname{stop\\_grad}(\\tilde{x})\\|^2$. Next, test all three heat inversion modes under live sensor noise.",
           callout: "Decoupling solver inversion from Adam via a stop-gradient proxy target avoids double-blurring through the PDE.",
           presetPatch: { heatMode: "naive_inv", nuT: 0.048, sigmaNoise: 0.12 },
           canvasStage: "heat",
@@ -736,7 +749,7 @@ export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {
           id: "bridge-011-hig-b",
           kicker: "Concept Bridge 3B",
           title: "Clamping vs. Truncating Tiny Singular Values (and tanh Death)",
-          body: "Concept Bridge 3A introduced the $-1/2$ singular-value power inside HIG. One implementation detail separates rapid convergence from total network death: what should we do with tiny noise-dominated singular values below a cutoff threshold $\\tau$ ($\\sigma_i < \\tau$)?\n\nA tempting mistake is **clamping** small singular values up to the floor $\\tau$ instead of dropping them, which still divides by $\\sqrt{\\tau}$ and turns a noisy singular vector into a massive `15x` to `30x` weight jump. On the right **Neuron Activation Histogram**, those exploding jumps slam hidden `tanh` neurons against the red **`-1` and `+1` saturation walls**, where local derivative $1 - \\tanh^2(z) \\approx 0$ kills future learning completely (an **optimization gradient-death artifact**). **Truncating** instead zeroes all modes with $\\sigma_i < \\tau$, discarding unreliable noise safely while keeping neurons centered in the healthy blue zone.",
+          body: "Concept Bridge 3A introduced the $-1/2$ singular-value power inside HIG. One implementation choice separates rapid convergence from total network death: what should we do with tiny noise-dominated singular values below cutoff threshold $\\tau$ ($\\sigma_i < \\tau$)?\n\nThe tempting naive fix is **clamping** tiny singular values up to floor $\\tau$ instead of dropping them. Do a quick gut check at $\\tau = 0.004$: clamping still divides by $\\sqrt{0.004}$, amplifying a pure noise vector by nearly `16x` into a giant weight jump!\n\nOn the right **Neuron Activation Histogram**, those exploding jumps slam hidden `tanh` neurons against the red **`-1` and `+1` saturation walls**, where local derivative $1 - \\tanh^2(z) \\approx 0$ kills future learning (an **optimization gradient-death artifact**). **Truncating** instead zeroes all modes with $\\sigma_i < \\tau$, discarding unreliable noise safely while keeping neurons centered in the healthy blue zone.",
           callout: "Watch the red edge bars at `-1` and `+1` on the right activation histogram whenever singular-value clamping amplifies noise.",
           presetPatch: { higMethod: "hig_clamp", tau: 0.004, condLambda: 0.05 },
           canvasStage: "hig",
@@ -908,7 +921,7 @@ export const lab011ScaleInvariantHig: LabDefinition<Lab011Sim> = {
   diveDeeper: [
     {
       id: "dd-011-intro-1",
-      slideId: "intro-1-problem-3spaces",
+      slideIds: ["intro-0-overview", "intro-1-problem-3spaces"],
       title: "Three Spaces (θ → x → y), Condition Number & GD Convergence Rate",
       category: "theory",
       markdown:

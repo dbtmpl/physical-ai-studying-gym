@@ -589,8 +589,8 @@ describe("Physical AI Studying Gym content integrity", () => {
       ).toBeGreaterThanOrEqual(4);
       expect(
         intros.length,
-        `${lab.code}: expected 4..7 introPages, got ${intros.length}`
-      ).toBeLessThanOrEqual(7);
+        `${lab.code}: expected 4..8 introPages, got ${intros.length}`
+      ).toBeLessThanOrEqual(8);
 
       const seenIds = new Set<string>();
       for (const s of lab.steps) seenIds.add(s.id);
@@ -790,8 +790,8 @@ describe("Physical AI Studying Gym content integrity", () => {
       ).toBeGreaterThanOrEqual(4);
       expect(
         intros.length,
-        `${lab.code}: expected 4..7 introPages, got ${intros.length}`
-      ).toBeLessThanOrEqual(7);
+        `${lab.code}: expected 4..8 introPages, got ${intros.length}`
+      ).toBeLessThanOrEqual(8);
 
       const quizPages = buildLessonPages(lab).filter((p) => p.kind === "quiz");
       expect(

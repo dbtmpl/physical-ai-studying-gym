@@ -310,10 +310,18 @@ export const labR4ParticleFiltersSmcLocalization: LabDefinition<LabR4Sim> = {
 
   introPages: [
     {
+      id: "intro-0-overview",
+      kicker: "Big Picture",
+      title: "Overview: Particle Filters & SMC",
+      body: "Imagine waking up blindfolded in a `12`-meter hallway with three identical doors at `2`, `6`, and `9` meters plus one unique end wall at `11.4` meters. Sensing \"doorway\" creates a **multimodal** belief with three separated peaks. In this lab, you will explore how **Particle Filters** (**Sequential Monte Carlo**, or `SMC`) track multiple competing hypotheses simultaneously, why particle weights silently collapse without resampling, and how a unique landmark snaps global localization into place.",
+      callout: "Sequential Monte Carlo tracking of multimodal doorway hypotheses, effective sample size collapse, systematic resampling, and symmetry breaking.",
+      camera: { scale: 1.03 }
+    },
+    {
       id: "intro-1",
       kicker: "Multimodal Localization",
       title: "1. Three Identical Doors & the Unimodal Trap",
-      body: "Imagine waking up blindfolded in a `12`-meter hallway with three identical doors at `2`, `6`, and `9` meters plus one unique end wall at `11.4` meters. Sensing \"doorway\" creates a **multimodal** belief with three separated peaks. On the left, the hallway spans `0` to `12` m with amber bands (`D1`, `D2`, `D3`), a purple `Wall`, and a green robot triangle.\n\nA standard **Extended Kalman Filter (EKF)** (extending [Lab R.1](#lab=hmm-forward-backward-kalman-rts) with one bell curve) fails here because one Gaussian can hold only one peak, stranding the orange curve `3.96 m` off (an estimator failure, not a physical robot jump). A **Particle Filter** (**Sequential Monte Carlo / SMC**) solves this with a **nonparametric** empirical posterior $p(x_t \\mid y_{1:t}) \\approx \\sum_{i=1}^N w_t^{(i)} \\delta(x_t - x_t^{(i)})$, drawing a blue cloud and histogram covering all three doors at once while right bars compare `SMC Error`, `EKF Error`, and `Eff Sample Ratio`. Next, we see how each tick updates those particles.",
+      body: "On the left, the hallway spans `0` to `12` m with amber doorway bands (`D1`, `D2`, `D3`), a purple `Wall`, and a green robot triangle. A standard **Extended Kalman Filter (`EKF`)** (extending [Lab R.1](#lab=hmm-forward-backward-kalman-rts)) fails here because one bell curve can hold only one peak, stranding the orange curve `3.96 m` off (an estimator failure, not a physical robot jump).\n\nA **Particle Filter** instead represents belief as a weighted cloud of $N$ guesses: $p(x_t \\mid y_{1:t}) \\approx \\sum_{i=1}^N w_t^{(i)} \\delta(x_t - x_t^{(i)})$. On screen, the blue cloud and histogram cover all three doors at once while right bars compare `SMC Error`, `EKF Error`, and `Eff Sample Ratio`. Next, we see how each tick updates those particles.",
       callout: "A nonparametric cloud of weighted particles tracks multiple separated doorway hypotheses simultaneously where a single Gaussian fails.",
       presetPatch: { view: "corridor", stepCount: 1, numParticles: 120, motionNoise: 0.18, sensorNoise: 0.35, resampleThreshold: 0.5 }
     },
@@ -321,7 +329,7 @@ export const labR4ParticleFiltersSmcLocalization: LabDefinition<LabR4Sim> = {
       id: "intro-2",
       kicker: "Importance Sampling",
       title: "2. Predict, Weight, and Normalize",
-      body: "Slide 1 tracked multimodal belief with $N$ weighted samples $(x_t^{(i)}, w_t^{(i)})$, where $x_t^{(i)}$ is particle $i$'s guessed coordinate at step $t$ and $w_t^{(i)}$ is its weight (summing to `1`). Every tick runs a three-stage **predict-weight-normalize loop**.\n\nFirst, **predict**: each particle advances by the robot's **odometry** step (`0.85 m`) plus wheel-slip jitter drawn from $p(x_t \\mid x_{t-1}^{(i)})$. Second, **weight**: each particle updates via Bayes' rule $w_t^{(i)} \\propto w_{t-1}^{(i)}\\, p(y_t \\mid x_t^{(i)})$, multiplying its old weight by the **sensor likelihood** of reading $y_t$ (open hall, door, or wall). Third, **normalize**: divide every weight by the sum so $\\sum_i w_t^{(i)} = 1$. At step `6` on screen, asymmetric door spacing (`4 m` between `D1` and `D2` vs `3 m` between `D2` and `D3`) already locks blue particles onto the robot. Yet repeating this loop without pruning causes a hidden collapse we uncover next.",
+      body: "Slide 1 tracked multimodal belief with $N$ weighted samples $(x_t^{(i)}, w_t^{(i)})$, where $x_t^{(i)}$ is particle $i$'s guessed coordinate at step $t$ and $w_t^{(i)}$ is its weight (summing to `1`). Every tick runs a simple three-stage **predict-weight-normalize loop**.\n\nFirst, **predict**: each particle moves forward by the robot's **odometry** step (`0.85 m`) plus random wheel-slip jitter drawn from $p(x_t \\mid x_{t-1}^{(i)})$. Second, **weight**: each particle updates by Bayes' rule $w_t^{(i)} \\propto w_{t-1}^{(i)}\\, p(y_t \\mid x_t^{(i)})$, multiplying its old weight by how well its guess explains sensor reading $y_t$ (open hall, door, or wall). Third, **normalize**: divide every weight by the total so $\\sum_i w_t^{(i)} = 1$.\n\nAt step `6` on screen, asymmetric door spacing (`4 m` from `D1` to `D2` vs `3 m` from `D2` to `D3`) already locks blue particles onto the robot. Yet repeating this loop without pruning causes a hidden collapse we uncover next.",
       callout: "Every step advances particles via noisy odometry, reweights them by sensor likelihood, and renormalizes weights to sum to one.",
       presetPatch: { view: "corridor", stepCount: 6, numParticles: 120, motionNoise: 0.18, sensorNoise: 0.35, resampleThreshold: 0.5 }
     },
@@ -329,7 +337,7 @@ export const labR4ParticleFiltersSmcLocalization: LabDefinition<LabR4Sim> = {
       id: "intro-3",
       kicker: "Weight Degeneracy",
       title: "3. Effective Sample Size Collapse",
-      body: "Slide 2 updated weights by multiplying by sensor likelihood on every tick. Repeating this without pruning triggers **weight degeneracy**, an estimator artifact where one lucky particle absorbs nearly `100%` of the mass while $N - 1$ others sit near zero as wasted compute.\n\nSMC tracks this with **Effective Sample Size** $N_{\\mathrm{eff}} = 1 / \\sum_{i=1}^N (w_t^{(i)})^2$, estimating how many unweighted particles the cloud is worth. Uniform weights give $N_{\\mathrm{eff}} = N$ (`100%`); one dominant weight drives $N_{\\mathrm{eff}}$ toward `1`. In this newly switched **Degeneracy Trace** view with resampling off, the left blue curve plots $N_{\\mathrm{eff}} / N$ over steps `0` to `9` against the dashed orange trigger, plunging to `6%` (`6.7 / 120`) and turning dots red below `25%`. On the right, blue `SMC Error` and orange `EKF Error` track error in meters over time. Next, we cure collapse without losing diversity.",
+      body: "Slide 2 updated weights by multiplying by sensor likelihood on every tick. Repeating this without pruning triggers **weight degeneracy**, an estimator artifact where one lucky particle absorbs nearly `100%` of the mass while $N - 1$ others sit near zero as wasted compute.\n\n`SMC` diagnoses this collapse with **Effective Sample Size**: $N_{\\mathrm{eff}} = 1 / \\sum_{i=1}^N (w_t^{(i)})^2$, estimating how many unweighted particles the cloud is worth. Gut-check both extremes: uniform weights ($w_i = 1/N$) give $N_{\\mathrm{eff}} = N$ (`100%`); one dominant weight ($w_1 = 1$) drives $N_{\\mathrm{eff}}$ down to `1`.\n\nIn this newly switched **Degeneracy Trace** view with resampling off, the left blue curve plots $N_{\\mathrm{eff}} / N$ over steps `0` to `9` against the dashed orange trigger, plunging to `6%` (`6.7 / 120`) and turning dots red below `25%`. On the right, blue `SMC Error` and orange `EKF Error` track error in meters over time. Next, we cure collapse without losing diversity.",
       callout: "Without resampling, multiplicative likelihood updates collapse almost all probability mass onto a tiny fraction of particles.",
       presetPatch: { view: "neff", stepCount: 9, numParticles: 120, motionNoise: 0.18, sensorNoise: 0.35, resampleThreshold: 0.0 }
     },
@@ -337,7 +345,7 @@ export const labR4ParticleFiltersSmcLocalization: LabDefinition<LabR4Sim> = {
       id: "intro-4",
       kicker: "Symmetry Breaking",
       title: "4. Resampling, Jitter & Landmark Collapse",
-      body: "Slide 3 showed how unpruned weights collapse $N_{\\mathrm{eff}}$ toward `1`. Whenever $N_{\\mathrm{eff}} / N$ dips below the adaptive trigger, **systematic resampling** lays an evenly spaced comb $u_j = u_0 + (j - 1)/N$ ($u_0 \\sim \\mathcal{U}[0, 1/N)$) across cumulative weights `[0, 1]`, duplicating strong particles, dropping dead ones, and resetting weights to $1/N$.\n\nCopying exact coordinates creates a second artifact called **sample impoverishment**, collapsing the cloud onto discrete spikes; adding **motion roughening jitter** spreads offspring locally to preserve diversity. At step `12` on screen, reaching the unique purple `Wall` (`11.4 m`) triggers **symmetry breaking**, wiping out false modes so SMC locks onto the green robot at `0.00 m` error while the orange EKF still lags `0.55 m` behind. Next, you will test all four phenomena directly.",
+      body: "Slide 3 showed unpruned weights collapsing $N_{\\mathrm{eff}}$ toward `1`. Whenever $N_{\\mathrm{eff}} / N$ dips below the adaptive trigger, **systematic resampling** lays an evenly spaced comb $u_j = u_0 + (j - 1)/N$ ($u_0 \\sim \\mathcal{U}[0, 1/N)$) across cumulative weights `[0, 1]`. It duplicates strong particles, drops dead ones, and resets all weights to $1/N$.\n\nCloning exact coordinates creates a second artifact called **sample impoverishment**, collapsing the cloud onto discrete spikes. Adding **motion roughening jitter** spreads offspring locally to preserve diversity.\n\nAt step `12` on screen, reaching the unique purple `Wall` (`11.4 m`) triggers **symmetry breaking**, wiping out false modes so `SMC` locks onto the green robot at `0.00 m` error while the orange `EKF` still lags `0.55 m` behind. Now you will test all four phenomena directly.",
       callout: "Adaptive systematic resampling plus motion roughening keeps particles healthy until a unique landmark collapses global ambiguity.",
       presetPatch: { view: "corridor", stepCount: 12, numParticles: 120, motionNoise: 0.18, sensorNoise: 0.35, resampleThreshold: 0.5 }
     }
@@ -645,7 +653,7 @@ export const labR4ParticleFiltersSmcLocalization: LabDefinition<LabR4Sim> = {
   diveDeeper: [
     {
       id: "dd-intro-1",
-      slideId: "intro-1",
+      slideIds: ["intro-0-overview", "intro-1"],
       title: "Empirical Point-Mass Posterior Approximation & Monte Carlo Localization",
       category: "theory",
       markdown:

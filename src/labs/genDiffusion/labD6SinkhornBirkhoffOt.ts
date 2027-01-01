@@ -297,44 +297,61 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
 
   introPages: [
     {
+      id: "intro-0-overview",
+      kicker: "Big Picture",
+      title: "Overview: Sinkhorn & Birkhoff OT",
+      body: "In robotics, 3D vision, and multi-object tracking, neural networks often need to match one set of items to another one-to-one, such as pairing detected objects across camera frames or aligning two 3D point clouds. In this lab, you will see how to turn rigid one-to-one matching into a smooth, differentiable layer using five drones and five landing pads, exploring soft matching matrices, entropic temperature, and the Sinkhorn-Knopp balancing algorithm. We care because classical discrete matchers block gradient backpropagation, stopping neural encoders from learning better coordinates end to end.",
+      callout: "Iterative matrix balancing onto doubly stochastic permutations, entropic cost gap, and bipartite matching.",
+      camera: { scale: 1.03 }
+    },
+    {
       id: "intro-1",
       kicker: "Discrete Matching",
       title: "Differentiable Matching Across Point Clouds",
-      body: "Imagine five blue delivery drones (`A0` through `A4`) hovering above a warehouse yard with five landing pads (`B1` through `B4` in purple, plus draggable orange pad `B0`). Flying drone $i$ to pad $j$ incurs the **squared distance cost** $C_{ij} = \\|A_i - B_j\\|_2^2$, and exact collision-free pairing solves the linear assignment problem $\\min_{\\Pi \\in \\mathcal{P}_5} \\sum_{i,j} \\Pi_{ij} C_{ij}$ over binary **permutation matrices** $\\Pi$ having exactly one `1` in every row and every column. Because permutation entries jump abruptly between `0` and `1`, $\\partial \\Pi^* / \\partial C = 0$ almost everywhere and blocks end-to-end neural training.\n\nLook at both panels on screen right now. On the left, dashed green lines trace the exact shortest one-to-one pairing while translucent blue lines show a smooth transport plan. On the right, the top grid plots the $5 \\times 5$ coupling matrix $P$ beside row-sum gauges (right edge) and column-sum gauges (bottom edge), above the `Log10 Marginal Error` curve after one balancing step. Next, we embed discrete permutations inside a continuous convex shape that admits smooth gradients.",
-      callout: "Hard permutation matrices sit at discrete corners whose zero derivative prevents end-to-end gradient training.",
-      presetPatch: { tau: 0.35, iterations: 1, b0x: 0.22, b0y: 0.12 }
+      body: "Imagine five blue delivery drones (`A0` through `A4`) hovering over five landing pads (`B1` through `B4` in purple, plus draggable orange pad `B0`). Pairing drone $i$ with pad $j$ costs the **squared distance** $C_{ij} = \\|A_i - B_j\\|_2^2$, which penalizes long flights. To prevent collisions and leave no drone stranded, we seek a binary **permutation matrix** $\\Pi$ with a single `1` in every row and every column that minimizes total cost $\\min_{\\Pi \\in \\mathcal{P}_5} \\sum_{i,j} \\Pi_{ij} C_{ij}$. However, binary entries cannot change smoothly: nudging a drone slightly leaves the winning matrix $\\Pi^*$ frozen, so its gradient $\\partial \\Pi^* / \\partial C = 0$ almost everywhere and neural training gets no learning signal.\n\nLook at both panels on screen right now. On the left, dashed green lines trace this exact shortest one-to-one pairing between drones and pads. On the right, the $5 \\times 5$ grid displays the matching matrix $\\Pi^*$ with drone rows `A0` through `A4` and pad columns `B0` through `B4`, where `1.00` marks each assigned pair and `0.00` marks unused pairs. Next, we relax these rigid `0`-or-`1` entries into continuous fractions that still conserve every drone and pad.",
+      callout: "Binary permutation matrices stay flat under small coordinate shifts, giving zero gradient for end-to-end neural training.",
+      presetPatch: { tau: 0.35, iterations: 1, b0x: 0.22, b0y: 0.12 },
+      visibleLayers: ["exact", "matrix"]
     },
     {
       id: "intro-2",
       kicker: "Convex Hull",
       title: "The Birkhoff Polytope",
-      body: "Slide 1 showed why binary `0`-or-`1` permutations starve neural encoders of gradient slope. To relax matching continuously while conserving every drone and every pad, we replace binary entries with non-negative fractions $P_{ij} \\ge 0$ obeying simultaneous row and column conservation: $P\\mathbf{1} = \\mathbf{1}$ (every drone sends `100%` of its mass) and $P^\\top \\mathbf{1} = \\mathbf{1}$ (every pad receives exactly one drone's mass). Any non-negative matrix satisfying both sum rules is called **doubly stochastic**.\n\nThe set of all $N \\times N$ doubly stochastic matrices forms a bounded convex solid called the **Birkhoff polytope**, written $\\mathcal{B}_N = \\{P \\in \\mathbb{R}_+^{N \\times N} : P\\mathbf{1} = \\mathbf{1},\\, P^\\top \\mathbf{1} = \\mathbf{1}\\}$. By the **Birkhoff-von Neumann theorem**, its sharp outer corners are precisely the $N!$ discrete permutation matrices, and every interior point is a convex blend of valid one-to-one assignments. After `10` steps on screen now, every row and column gauge turns green at `1.00`, confirming $P \\in \\mathcal{B}_5$. Next, we steer $P$ smoothly toward the minimum-cost corner.",
-      callout: "Every doubly stochastic matrix inside $\\mathcal{B}_N$ is a convex blend of valid one-to-one permutations.",
-      presetPatch: { tau: 0.35, iterations: 10, b0x: 0.22, b0y: 0.12 }
+      body: "Slide 1 showed why binary `0`-or-`1` entries starve neural networks of gradients. To make matching smooth without losing or duplicating drones, we replace binary entries with fractional weights $P_{ij} \\ge 0$ obeying two sum rules: $P\\mathbf{1} = \\mathbf{1}$ (every drone's row sums to `1`, sending `100%` of its mass) and $P^\\top \\mathbf{1} = \\mathbf{1}$ (every pad's column sums to `1`, receiving one drone's mass). A non-negative matrix meeting both rules is **doubly stochastic**. If you view each $N \\times N$ matrix as a point in $N^2$-dimensional space, all doubly stochastic matrices form a **convex set** called the **Birkhoff polytope** $\\mathcal{B}_N$: any weighted average $\\alpha P + (1 - \\alpha) Q$ (with $0 \\le \\alpha \\le 1$) of two valid matchings stays valid. We care about convexity because a convex region has no holes or disconnected islands, so gradient descent can move smoothly between matchings without leaving the valid set.\n\nBy the **Birkhoff-von Neumann theorem**, the sharp corners of $\\mathcal{B}_N$ are the $N!$ discrete permutations, while interior points blend valid one-to-one matchings. On the left, translucent blue lines now show these fractional weights $P_{ij}$ (thicker lines carry more weight). On the right, each `Row Σ` bar (right edge) checks one drone's total outgoing weight and each `Col Σ` bar (bottom edge) checks one pad's total incoming weight; green at the dashed `1.0` line confirms $P \\in \\mathcal{B}_5$. Next, we steer $P$ toward the lowest-cost corner.",
+      callout: "Every doubly stochastic matrix inside the convex Birkhoff polytope $\\mathcal{B}_N$ is a weighted blend of valid one-to-one permutations.",
+      presetPatch: { tau: 0.35, iterations: 10, b0x: 0.22, b0y: 0.12 },
+      visibleLayers: ["coupling", "matrix", "gauges"]
     },
     {
       id: "intro-3",
       kicker: "Entropic OT",
       title: "Regularizing Optimal Transport with Temperature",
-      body: "Slide 2 built a smooth convex arena $\\mathcal{B}_N$ around discrete permutations. Yet minimizing pure linear cost $\\langle P, C \\rangle = \\sum_{i,j} P_{ij} C_{ij}$ over a polytope still slides straight into sharp corners, producing discontinuous jumps whenever two matchings tie. **Entropic Optimal Transport** smooths those corners by solving $\\min_{P \\in \\mathcal{B}_N} \\langle P, C \\rangle - \\tau H(P)$, subtracting Shannon entropy $H(P) = -\\sum_{i,j} P_{ij} \\ln P_{ij}$ ([Lab M.1](#lab=bayes-decision-kl-divergence)) weighted by **temperature** $\\tau > 0$.\n\nBecause $-H(P)$ is strictly convex, subtracting $\\tau H(P)$ makes the optimal plan unique and infinitely differentiable with respect to costs $C$. At warm $\\tau = 0.45$ (shown now), the entropy reward encourages each drone to split fractional weight across nearby pads. That extra travel cost above the exact dashed green matching is **Cost Gap**, a solver regularization artifact rather than real physical detour that shrinks back toward zero as $\\tau$ cools. Next, we learn the fast GPU algorithm that computes this matrix.",
-      callout: "Entropic temperature $\\tau$ trades strictly convex smooth gradients against closeness to the exact discrete assignment cost.",
-      presetPatch: { tau: 0.45, iterations: 20, b0x: 0.22, b0y: 0.12 }
+      body: "Slide 2 built a smooth convex region $\\mathcal{B}_N$ around discrete permutations (binary `0`-or-`1` assignment matrices where each drone locks onto one pad). Yet minimizing pure linear travel cost $\\langle P, C \\rangle = \\sum_{i,j} P_{ij} C_{ij}$ inside a **polytope** (a flat-sided geometric region bounded by linear walls and sharp corners, like a polygon in higher dimensions) still pushes the solution all the way to a sharp corner, just like a marble rolling across a tilted flat tray always stops in the lowest corner. That causes discontinuous jumps whenever two matchings tie (for instance, if moving pad `B0` makes two different drone pairings tie in total distance, the lowest corner snaps instantaneously from one pairing to the other).\n\n**Entropic Optimal Transport** fixes those jumps by solving $\\min_{P \\in \\mathcal{B}_N} \\langle P, C \\rangle - \\tau H(P)$, where $H(P) = -\\sum_{i,j} P_{ij} \\ln P_{ij}$ is **Shannon entropy** ([Lab M.1](#lab=bayes-decision-kl-divergence)) weighted by a tunable **temperature** $\\tau > 0$. Intuitively, entropy measures spread or surprise: $H(P) = 0$ when every drone locks `100%` onto one pad, and grows when weight is shared across pads. Subtracting $\\tau H(P)$ rewards mild spreading and bends the flat tilted tray into a smooth, strictly bowl-shaped (**strictly convex**) valley with one unique bottom; nudging a pad moves that bottom smoothly (at an exact tie, the entropy bonus splits weight `0.50 / 0.50` instead of snapping). Look at the `Entropic OT Breakdown` bars below Matrix $P$ at warm $\\tau = 0.45$: the orange **Cost Gap** measures the real extra travel cost above the exact green pairing caused by entropy blur. Temperature $\\tau$ does not shrink on its own, so practitioners manually cool $\\tau$ toward `0` once training stabilizes so `Cost Gap` tightens and the model commits to accurate pairings. Next, we learn the fast GPU algorithm that computes this matrix.",
+      callout: "Subtracting $\\tau H(P)$ bends flat linear cost into a smooth bowl, trading tunable Cost Gap against differentiable gradients.",
+      manimVideo: {
+        src: "manim/labD6_entropic_ot_3d.mp4",
+        caption: "3D view: linear OT (τ = 0) forms a flat tilted tray where the minimum snaps between corners, while subtracting τH(P) bends it into a smooth, strictly convex bowl whose minimum glides continuously across ties."
+      },
+      presetPatch: { tau: 0.45, iterations: 20, b0x: 0.22, b0y: 0.12 },
+      visibleLayers: ["coupling", "matrix", "gauges", "ot"]
     },
     {
       id: "intro-4",
       kicker: "Alternating Scaling",
       title: "Sinkhorn-Knopp Matrix Balancing",
-      body: "Slide 3 formulated smooth entropic optimal transport, yet solving constrained convex programs with linear programming is slow and awkward to differentiate. Setting the Lagrangian gradient of $\\langle P, C \\rangle - \\tau H(P)$ to zero reveals that the unique solution must factor as $P_{ij}^* = \\exp(u_i) K_{ij} \\exp(v_j)$ over the positive **Gibbs kernel** $K_{ij} = \\exp(-C_{ij} / \\tau)$, which gives high weight to close pairs and tiny weight to distant ones.\n\nThe **Sinkhorn-Knopp algorithm** finds those scaling factors by alternating two elementary sweeps: normalize every row to sum to `1`, then normalize every column to sum to `1`. Fixing columns nudges rows slightly off target, yet repeating both projections contracts marginal imbalance geometrically on every pass, driving purple `Log10 Marginal Error` straight downward on the right. To avoid `float32` exponential underflow at cold $\\tau$, production code updates dual log-scales via $u_i^{(t+1)} = -\\ln \\sum_j \\exp(-C_{ij}/\\tau + v_j^{(t)})$. Next, we connect Sinkhorn matching to broader Physical AI.",
-      callout: "Log-domain Sinkhorn scaling replaces combinatorial Hungarian search with fast, differentiable GPU matrix operations.",
-      presetPatch: { tau: 0.15, iterations: 25, b0x: 0.22, b0y: 0.12 }
+      body: "Slide 3 defined smooth entropic optimal transport, yet solving it with general-purpose linear or convex solvers is slow and awkward to differentiate: those solvers run sequential CPU pivoting loops in $O(N^3)$ time that neither parallelize across GPU mini-batches nor expose simple closed-form steps for autograd. Instead, we handle the row-sum and column-sum constraints with **Lagrange multipliers**, attaching one adjustable penalty weight $u_i$ to each drone row rule and $v_j$ to each pad column rule, then finding where the slope (gradient) of the combined objective equals zero. Because the derivative of entropy $-P_{ij} \\ln P_{ij}$ contains $\\ln P_{ij}$, solving for $P_{ij}^*$ exponentiates negative scaled costs into a baseline similarity table $K_{ij} = \\exp(-C_{ij} / \\tau)$ called the **Gibbs kernel** (borrowed from statistical physics, where lower-cost pairs receive exponentially higher weight, just like softmax). The optimal matrix then factors simply as $P_{ij}^* = e^{u_i} K_{ij} e^{v_j}$: take that similarity table $K$ and rescale each row by $e^{u_i}$ and each column by $e^{v_j}$ until every row and column sums to `1`.\n\nThe **Sinkhorn-Knopp algorithm** finds those row and column rescalers by alternating two simple GPU-friendly sweeps: normalize every row to sum to `1`, then normalize every column to sum to `1`. Fixing columns nudges rows slightly off target, yet repeating both projections shrinks marginal imbalance geometrically on every pass, driving the newly revealed purple `Log10 Marginal Error` curve straight downward on the bottom right. To avoid `float32` exponential underflow at cold $\\tau$, production code updates the log-rescalers directly via $u_i^{(t+1)} = -\\ln \\sum_j \\exp(-C_{ij}/\\tau + v_j^{(t)})$. Next, we connect Sinkhorn matching to broader Physical AI.",
+      callout: "Log-domain Sinkhorn scaling rescales the Gibbs similarity kernel $K$ using fast, differentiable GPU matrix operations.",
+      presetPatch: { tau: 0.15, iterations: 25, b0x: 0.22, b0y: 0.12 },
+      visibleLayers: ["coupling", "matrix", "gauges", "error"]
     },
     {
       id: "intro-5",
       kicker: "Connections",
       title: "From Discrete Choices to Graph Optimal Transport",
-      body: "Slides 1 through 4 turned five-drone matching into a smooth, GPU-friendly layer. It directly generalizes the single-winner simplex relaxation of [Lab D.5](#lab=gumbel-softmax-subset-graph-sampling) from choosing one item to pairing entire sets of 3D keypoints, detections, or particles one to one. Notice how relocating orange pad `B0` across the yard on screen right now triggers a clean reassignment while preserving smooth derivatives straight across the switch.\n\nFurthermore, the scaled converged transport cost $\\frac{1}{N}\\langle P^*, C \\rangle$ approximates the squared **Wasserstein-2 distance** $W_2^2$, a geometric metric measuring the minimum squared work required to morph one empirical point cloud into another. That same optimal transport machinery powers distributional metrics on turbulent fluid graphs in [Lab 1.12](#lab=diffusion-graph-nets-bifurcation-w2) and latent graph discovery in [Lab D.7](#lab=discrete-graph-sampling-nri-interaction-discovery). Next, you will put convergence, temperature, target motion, and cold-kernel stiffness to the test.",
+      body: "Slides 1 through 4 turned rigid five-drone matching into a smooth, GPU-friendly layer. Notice how this generalizes the single-winner relaxation in [Lab D.5](#lab=gumbel-softmax-subset-graph-sampling). Instead of picking one winning item from a list, we now pair entire sets of 3D keypoints, detections, or particles one to one.\n\nLook at the yard on screen right now. Orange pad `B0` has moved across the field to the right-hand cluster, triggering a clean global reassignment while keeping smooth derivatives straight through the switch.\n\nThere is also a deep geometric bonus hiding in the final cost. Once Sinkhorn converges, the average transport cost $\\frac{1}{N}\\langle P^*, C \\rangle$ approximates the squared **Wasserstein-2 distance** $W_2^2$. Think of $W_2^2$ as the minimum physical work needed to morph one cloud of points into another.\n\nLet's do a quick gut check: when two point clouds sit on top of each other, every pair has zero distance, so $W_2^2 = 0$; when you shift an entire cloud by distance $d$, every point moves by $d$, so $W_2^2 = d^2$. That same transport metric measures turbulent fluid graphs in [Lab 1.12](#lab=diffusion-graph-nets-bifurcation-w2) and drives latent graph discovery in [Lab D.7](#lab=discrete-graph-sampling-nri-interaction-discovery). Next, you will put convergence, temperature, target motion, and cold-kernel stiffness to the test.",
       callout: "Differentiable Sinkhorn matching links combinatorial assignment directly to Wasserstein transport across point clouds and graphs.",
-      presetPatch: { tau: 0.08, iterations: 30, b0x: 0.72, b0y: 0.36 }
+      presetPatch: { tau: 0.08, iterations: 30, b0x: 0.72, b0y: 0.36 },
+      visibleLayers: ["coupling", "matrix", "gauges", "error"]
     }
   ],
 
@@ -342,12 +359,12 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
     {
       id: "step-1",
       title: "Test Single-Pass vs Iterated Matrix Balancing",
-      body: "Slide 4 introduced Sinkhorn-Knopp as alternating row and column normalization. Right now, the solver has completed only `1` pass at $\\tau = 0.35$: because the column sweep ran last, all five bottom column gauges sit green at `1.00`, yet that column division knocked row sums off target (orange row gauges along the right edge of Matrix $P$) and `Log10 Marginal Error` holds a single high purple dot.\n\nA classmate sees that all column sums are already exact at `1.00` and conjectures that tuning temperature $\\tau$ alone after one pass will align the orange row gauges without needing extra balancing rounds. Test their conjecture, then find a regime that drives Matrix $P$ firmly onto the doubly stochastic Birkhoff polytope with every row and column gauge green (`Max Marginal Error < 0.05`).",
+      body: "Slide 4 introduced Sinkhorn-Knopp as alternating row and column normalization. Right now, the solver has run only `1` pass at $\\tau = 0.35$.\n\nLook closely at the gauges around Matrix $P$. Because the column sweep ran last, all five bottom `Col Σ` bars sit green at `1.00`. However, dividing each column knocked the rows off balance, leaving the right-edge `Row Σ` bars orange and keeping `Log10 Marginal Error` pinned at one high purple dot.\n\nA classmate sees the five green column gauges and makes a claim. They conjecture that tuning temperature $\\tau$ alone after one pass will align the orange row gauges without needing extra balancing rounds. Test their conjecture, then drive Matrix $P$ onto the doubly stochastic Birkhoff polytope so every row and column gauge locks green (`Max Marginal Error < 0.05`).",
       tryPrompt: "Test whether tuning temperature alone fixes row sums after one pass, then drive Matrix $P$ onto the Birkhoff polytope so every row and column gauge locks green.",
       presetPatch: { tau: 0.35, iterations: 1, b0x: 0.22, b0y: 0.12 },
       visibleControls: ["iterations", "tau"],
-      visibleLayers: ["coupling", "matrix"],
-      whyExplanation: "Your test refutes the single-pass conjecture. Changing $\\tau$ modifies the initial Gibbs kernel $K_{ij} = \\exp(-C_{ij}/\\tau)$ without removing the fact that dividing columns by five unequal sums disrupts previously normalized rows. Repeating alternating row and column projections contracts marginal imbalance exponentially under Hilbert's projective metric until every gauge locks green at `1.00` (with the systems tradeoff that more unrolled steps require extra GPU passes and backprop memory).",
+      visibleLayers: ["coupling", "matrix", "gauges", "error"],
+      whyExplanation: "Your test refutes the single-pass conjecture. Changing $\\tau$ only reshapes the starting Gibbs similarity table $K_{ij} = \\exp(-C_{ij}/\\tau)$. Dividing columns by five unequal sums still knocks previously normalized rows off `1.00`.\n\nRepeating alternating row and column sweeps shrinks the leftover imbalance geometrically on every pass under Hilbert's projective metric until every gauge locks green at `1.00`. The engineering tradeoff is straightforward: more unrolled passes cost extra GPU matrix sweeps and backpropagation memory.",
       takeaway: "Single-pass column normalization always disturbs row sums; iterating alternating projections contracts marginal imbalance exponentially onto the Birkhoff polytope.",
       goal: {
         prompt: "Balance Matrix $P$ onto the doubly stochastic Birkhoff polytope (`Max Marginal Error < 0.05`) with all marginal gauges green.",
@@ -392,7 +409,7 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
     {
       id: "step-2",
       title: "Closing the Entropic Cost Gap",
-      body: "Step 1 balanced Matrix $P$ cleanly onto the Birkhoff polytope, yet balance alone does not guarantee a sharp matching. Look at the live state right now (`20` steps, $\\tau = 0.65$): every row and column gauge already glows green at `1.00`, yet a dense web of faded blue lines splits each drone across multiple pads and `Cost Gap` sits above `1.2` (a solver regularization artifact, not physical travel).\n\nAn engineer sees the blurry web and assumes Sinkhorn simply has not finished converging, claiming that doubling the balancing steps to `40` will erase `Cost Gap` and snap blue lines onto the dashed green assignment. Test their iteration claim directly, then find a converged regime that collapses the blurred coupling onto the dashed green matching (`Cost Gap < 0.15`).",
+      body: "Step 1 balanced Matrix $P$ cleanly onto the Birkhoff polytope, yet balance alone does not guarantee a sharp matching. Look at the live state right now (`20` steps, $\\tau = 0.65$). Every row and column gauge already glows green at `1.00`.\n\nEven so, a dense web of faded blue lines splits each drone across several pads. Below the matrix, `Cost Gap` sits above `1.2`, which is a solver regularization artifact rather than real flight distance.\n\nAn engineer sees this blurry web and assumes Sinkhorn simply stopped too early. They claim that doubling the balancing steps to `40` will erase `Cost Gap` and snap the blue lines onto the dashed green assignment. Test their iteration claim directly, then reach a converged regime that collapses the blurred coupling onto the dashed green matching (`Cost Gap < 0.15`).",
       tryPrompt: "Test whether extra Sinkhorn iterations eliminate the `Cost Gap`, then collapse the blurred blue couplings onto the dashed green optimal matching (`Cost Gap < 0.15`).",
       presetPatch: { tau: 0.65, iterations: 20, b0x: 0.22, b0y: 0.12 },
       bridgePages: [
@@ -400,13 +417,13 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
           id: "bridge-2",
           kicker: "Annealing",
           title: "What Sets the Entropic Cost Gap?",
-          body: "In Step 1, you saw alternating Sinkhorn passes enforce row and column conservation at a fixed blur level. Now examine the objective those passes actually minimize: $\\min_{P \\in \\mathcal{B}_N} \\langle P, C \\rangle - \\tau H(P)$. Because every doubly stochastic matrix satisfies $0 \\le H(P) \\le N \\ln N$, the converged optimum $P_\\tau^*$ obeys the exact gap bound $0 \\le \\langle P_\\tau^*, C \\rangle - \\langle \\Pi^*, C \\rangle \\le \\tau N \\ln N$.\n\nAt warm $\\tau$, maximizing entropy $H(P)$ pays a substantial reward for spreading mass across neighboring pads, yielding smooth early-training gradients at the cost of a wide `Cost Gap`. Next, you will test whether full marginal convergence alone can ever close that gap.",
+          body: "In Step 1, alternating Sinkhorn passes enforced row and column conservation at a fixed blur level. Now ask what objective those passes actually minimize: $\\min_{P \\in \\mathcal{B}_N} \\langle P, C \\rangle - \\tau H(P)$.\n\nLet's gut-check the entropy term $H(P)$ on an $N \\times N$ matching. For a rigid one-to-one permutation, $H(P) = 0$; for a completely flat uniform spread, $H(P) = N \\ln N$. Because $H(P)$ sits inside that range, the converged optimum $P_\\tau^*$ obeys a clean gap bound: $0 \\le \\langle P_\\tau^*, C \\rangle - \\langle \\Pi^*, C \\rangle \\le \\tau N \\ln N$.\n\nAt warm $\\tau$, the entropy bonus pays a generous reward for spreading mass across nearby pads. That gives smooth gradients early in training, but it also guarantees a wide `Cost Gap` even after perfect convergence. Next, you will test whether extra balancing steps can ever close that gap.",
           callout: "The converged entropic plan obeys $0 \\le \\langle P_\\tau^*, C \\rangle - \\langle \\Pi^*, C \\rangle \\le \\tau N \\ln N$."
         }
       ],
       visibleControls: ["tau", "iterations"],
-      visibleLayers: ["coupling", "matrix"],
-      whyExplanation: "Your experiment refutes the under-convergence claim: at `20` steps with $\\tau = 0.65$, Sinkhorn has already reached the exact global optimum of $\\langle P, C \\rangle - \\tau H(P)$, so doubling iterations leaves `Cost Gap` untouched. Cooling temperature ($\\tau \\le 0.08$) shrinks the entropy reward and magnifies pairwise distance margins inside $-C_{ij}/\\tau$, concentrating each row onto a single bright cell and pulling `Cost Gap` below `0.15` (at the tradeoff of a stiffer kernel that converges more slowly).",
+      visibleLayers: ["coupling", "matrix", "gauges", "error"],
+      whyExplanation: "Your experiment refutes the under-convergence claim. At `20` steps with $\\tau = 0.65$, Sinkhorn has already reached the exact global optimum of $\\langle P, C \\rangle - \\tau H(P)$, so doubling iterations leaves `Cost Gap` untouched.\n\nCooling temperature ($\\tau \\le 0.08$) shrinks the entropy reward and amplifies distance differences inside $-C_{ij}/\\tau$. Each row concentrates onto a single bright cell and `Cost Gap` drops below `0.15`. The tradeoff is numerical stiffness: a colder kernel takes more iterations to balance cleanly.",
       takeaway: "Once Sinkhorn has converged, only cooling temperature shrinks the entropic cost gap and pulls a blurry plan onto an exact permutation corner.",
       goal: {
         prompt: "Collapse the blurred coupling onto the dashed green optimal permutation with `Cost Gap < 0.15`.",
@@ -451,7 +468,7 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
     {
       id: "step-3",
       title: "Testing Assignment Switches Across Distance Ties",
-      body: "Steps 1 and 2 kept every drone and landing pad frozen in space. Right now, orange pad `B0` sits on the left near top-left drone `A0` (horizontal coordinate `0.22`), so the dashed green optimal pairing links `A0` directly to `B0` while the sharp Sinkhorn matrix ($\\tau = 0.08$, `25` steps) aligns closely with it.\n\nA classmate claims that because Matrix $P$ is already near-binary at $\\tau = 0.08$, relocating pad `B0` across the yard into the right-hand cluster of drones will make both the dashed green optimal matching and the blue Sinkhorn coupling jump discontinuously together. Test their claim by moving orange pad `B0` into the right-hand region of the arena and inspecting both couplings as `B0` crosses a geometric tie.",
+      body: "Steps 1 and 2 kept every drone and landing pad frozen in place. Right now, orange pad `B0` sits on the left near top-left drone `A0` (horizontal coordinate `0.22`). The dashed green optimal pairing links `A0` directly to `B0`, and the sharp Sinkhorn matrix ($\\tau = 0.08$, `25` steps) matches it closely.\n\nA classmate looks at that near-binary matrix and makes a prediction. They claim that relocating pad `B0` across the yard into the right-hand drone cluster will force both the dashed green optimal matching and the blue Sinkhorn coupling to snap discontinuously together.\n\nTest their claim by moving orange pad `B0` into the right-hand region of the arena and watching how both couplings cross a geometric distance tie.",
       tryPrompt: "Test the simultaneous-jump claim by relocating orange pad `B0` into the right-hand region of the yard and comparing how the dashed green pairing and blue coupling cross the tie.",
       presetPatch: { tau: 0.08, iterations: 25, b0x: 0.22, b0y: 0.12 },
       bridgePages: [
@@ -459,14 +476,14 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
           id: "bridge-3",
           kicker: "Phase Transitions",
           title: "Continuous Motion vs Discrete Reassignment",
-          body: "Why do neural object trackers and 3D keypoint matchers embed unrolled Sinkhorn layers instead of calling a classical Hungarian solver inside training? Whenever a moving target crosses a geometric tie between two competing permutations, a hard Hungarian solver jumps instantaneously from one corner of $\\mathcal{B}_N$ to another.\n\nThat abrupt corner jump leaves zero derivative everywhere away from the tie and an undefined discontinuity right on it, blinding gradient-based learning to nearby rearrangements. Unrolled Sinkhorn layers retain fractional shared mass across competing cells right through the crossover, preserving informative gradients. Next, you will test how both the exact green pairing and smooth blue coupling cross a distance tie.",
+          body: "Why do neural object trackers and 3D keypoint matchers embed unrolled Sinkhorn layers instead of calling a classical Hungarian solver during training? Picture sliding a target pad slowly across the yard until two different drone pairings tie in total distance.\n\nRight at that geometric tie, a hard Hungarian solver jumps instantaneously from one sharp corner of $\\mathcal{B}_N$ to another. That sudden snap gives zero derivative away from the tie and an undefined cliff right on it, blinding gradient-based learning to nearby rearrangements.\n\nUnrolled Sinkhorn layers stay inside the smooth interior of $\\mathcal{B}_N$ and share fractional mass across competing pairs right through the crossover. Next, you will watch both the exact green pairing and smooth blue coupling cross a distance tie.",
           callout: "Entropic OT turns discontinuous corner flips across distance ties into smooth, differentiable mass transfers."
         }
       ],
       visibleControls: ["b0x", "b0y", "tau"],
-      visibleLayers: ["coupling"],
+      visibleLayers: ["coupling", "matrix", "gauges", "error"],
       focusHandles: ["b0"],
-      whyExplanation: "Your motion test refutes the simultaneous-jump claim. Relocating `B0` across the yard updates column 0 of $C_{ij} = \\|A_i - B_j\\|_2^2$ until a different global pairing beats the original sum of squared distances, causing the dashed green discrete matching to flip abruptly. Meanwhile, even at $\\tau = 0.08$, the blue Sinkhorn coupling smoothly shifts weight through fractional values right across the tie, keeping $\\partial P / \\partial B_0$ finite and informative (with the tradeoff that colder $\\tau$ narrows the smooth zone and scales local slopes as $1/\\tau$).",
+      whyExplanation: "Your motion test refutes the simultaneous-jump claim. Sliding `B0` across the yard updates column 0 of $C_{ij} = \\|A_i - B_j\\|_2^2$ until a new global pairing beats the old total distance, causing the dashed green discrete matching to flip abruptly.\n\nEven at $\\tau = 0.08$, the blue Sinkhorn coupling transfers weight smoothly through fractional values straight across the tie. That keeps $\\partial P / \\partial B_0$ finite and informative for backpropagation, with the tradeoff that colder $\\tau$ narrows the smooth transition band and scales local slopes as $1/\\tau$.",
       takeaway: "Unrolled Sinkhorn layers transfer coupling weight continuously straight across discrete permutation flips, keeping coordinate gradients alive through distance ties.",
       goal: {
         prompt: "Relocate orange pad `B0` into the right-hand region of the yard to trigger a global reassignment across a distance tie.",
@@ -503,7 +520,7 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
     {
       id: "step-4",
       title: "Stiffness Tradeoff: Sharpness vs Balance",
-      body: "Steps 1 and 2 introduced iteration count and temperature separately; now confront how they conflict numerically. At the starting baseline ($\\tau = 0.25$, `2` Sinkhorn steps, pad `B0` near a contested coordinate `(0.56, 0.16)`), Matrix $P$ is both blurry and unbalanced, with orange row gauges and noticeable `Row Error`.\n\nA developer on a strict latency budget wants a razor-sharp permutation quickly and hypothesizes that cooling $\\tau$ sharply while keeping only `2` to `5` Sinkhorn steps will snap `Row Error` toward zero faster because entries concentrate onto one cell per row. Test that hypothesis on the live error readout, then find a joint operating regime that is simultaneously sharp (near-permutation) AND accurately doubly stochastic (`Row Error < 0.01`, all gauges green).",
+      body: "Steps 1 and 2 studied iteration count and temperature separately. Now confront how they fight each other numerically.\n\nAt the starting baseline ($\\tau = 0.25$, `2` Sinkhorn steps, pad `B0` near a contested spot `(0.56, 0.16)`), Matrix $P$ is both blurry and unbalanced. Orange row gauges sit off `1.00`, and `Row Error` stays noticeably elevated.\n\nA developer on a strict latency budget wants a razor-sharp permutation quickly. They hypothesize that cooling $\\tau$ sharply while keeping only `2` to `5` Sinkhorn steps will snap `Row Error` toward zero faster because weight concentrates onto one cell per row. Test that hypothesis on the live error readout, then find a joint operating regime that is both sharp (near-permutation) and accurately doubly stochastic (`Row Error < 0.01`, all gauges green).",
       tryPrompt: "Test whether cooling temperature at a tiny step count speeds up balancing, then reach a sharp near-permutation regime that stays tightly balanced on the Birkhoff polytope (`Row Error < 0.01`).",
       presetPatch: { tau: 0.25, iterations: 2, b0x: 0.56, b0y: 0.16 },
       bridgePages: [
@@ -511,13 +528,13 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
           id: "bridge-4",
           kicker: "Stiff Scaling",
           title: "Why Cold Kernels Contract More Slowly",
-          body: "Step 2 showed that cooling $\\tau$ pulls $P$ toward a sharp permutation corner, yet cold temperatures carry a hidden numerical bill. When $\\tau$ shrinks, the dynamic range between the largest and smallest entries of the Gibbs kernel $K_{ij} = \\exp(-C_{ij}/\\tau)$ expands exponentially with $\\Delta C / \\tau$.\n\nIn Hilbert's projective geometry, that growing cross-ratio pushes the contraction constant $\\lambda(K)$ closer to `1`, so every Sinkhorn pass removes a smaller fraction of marginal error. Halting early at cold $\\tau$ leaves broken row sums and distorted gradients, which is why GPU pipelines pair low temperatures with higher step counts or warm-started epsilon-scaling. Next, you will test whether cooling temperature alone is safe under a tight step budget.",
+          body: "Step 2 showed that cooling $\\tau$ pulls Matrix $P$ toward a sharp permutation corner, yet cold temperatures carry a hidden numerical bill. Look inside the Gibbs similarity table $K_{ij} = \\exp(-C_{ij}/\\tau)$.\n\nWhen $\\tau$ drops by a factor of five, the ratio between the largest and smallest entries of $K$ explodes exponentially as $\\exp(\\Delta C / \\tau)$. That extreme dynamic range makes the matrix numerically **stiff**: each alternating row-and-column sweep removes a much smaller fraction of the remaining marginal error.\n\nHalting early at cold $\\tau$ therefore leaves broken row sums and distorted gradients. Production GPU pipelines counter this by pairing low temperatures with more iterations or warm-started temperature annealing. Next, test whether cooling temperature alone is safe under a tight step budget.",
           callout: "Cold Gibbs kernels stretch dynamic range exponentially, slowing each contraction pass and requiring more iterations."
         }
       ],
       visibleControls: ["iterations", "tau"],
-      visibleLayers: ["coupling", "matrix"],
-      whyExplanation: "Your experiment refutes the fast-cold hypothesis: shrinking $\\tau$ at `2` steps makes `Row Error` *worse*, because the kernel cross-ratio scales as $\\kappa \\sim \\exp(\\Delta C / \\tau)$ and drives Hilbert's contraction factor $\\lambda(K) = (\\sqrt{\\kappa}-1)/(\\sqrt{\\kappa}+1)$ close to `1`. Achieving both near-permutation sharpness ($\\tau \\le 0.10$) and tight doubly stochastic balance (`Row Error < 0.01`) therefore demands pairing low $\\tau$ with at least `20` log-domain iterations (the exact stiffness tradeoff mitigated by epsilon-scaling in production).",
+      visibleLayers: ["coupling", "matrix", "gauges", "error"],
+      whyExplanation: "Your experiment refutes the fast-cold hypothesis. Shrinking $\\tau$ at `2` steps makes `Row Error` *worse*, because the kernel entry ratio scales as $\\kappa \\sim \\exp(\\Delta C / \\tau)$ and pushes Hilbert's contraction factor $\\lambda(K) = (\\sqrt{\\kappa}-1)/(\\sqrt{\\kappa}+1)$ close to `1`.\n\nAchieving both near-permutation sharpness ($\\tau \\le 0.10$) and tight doubly stochastic balance (`Row Error < 0.01`) therefore demands pairing low $\\tau$ with at least `20` log-domain passes. Production solvers manage this exact stiffness tradeoff using warm-started epsilon-scaling.",
       takeaway: "Sharp, low-temperature Sinkhorn plans suffer exponential kernel stiffness and require substantially more balancing iterations to remain doubly stochastic.",
       goal: {
         prompt: "Reach a sharp near-permutation coupling that remains tightly balanced on the Birkhoff polytope (`Row Error < 0.01`, all gauges green).",
@@ -642,7 +659,7 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
   diveDeeper: [
     {
       id: "dd-intro-1",
-      slideId: "intro-1",
+      slideIds: ["intro-0-overview", "intro-1"],
       title: "The Linear Assignment Problem and Permutation Matrices",
       category: "theory",
       markdown: "Matching $N$ sources to $N$ targets at minimum squared distance solves $\\min_{\\Pi \\in \\mathcal{P}_N} \\langle \\Pi, C \\rangle$, where $\\mathcal{P}_N$ is the finite group of $N!$ binary permutation matrices. Classical primal-dual methods like the Hungarian (Kuhn-Munkres) algorithm solve this exactly in $O(N^3)$ time [@carion2020detr], yet because $\\mathcal{P}_N$ is discrete, $\\partial \\Pi^* / \\partial C = 0$ almost everywhere and no gradient flows back into learned feature coordinates or cost predictors; moreover, serial augmenting-path updates parallelize poorly across GPU batches compared to dense tensor kernels [@mena2018sinkhorn].",
@@ -755,9 +772,25 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
   draw: (ctx: CanvasRenderingContext2D, safe: SafeRect, state: LabRenderState<LabD6Sim>) => {
     syncSimWithParams(state.sim, state.params);
     const sim = state.sim;
+    const layers = state.visibleLayers;
+    const isExactOnly = Boolean(layers && layers.includes("exact") && !layers.includes("coupling"));
+    const showCoupling = !layers || layers.includes("coupling");
+    const showGauges = !layers || layers.includes("gauges");
+    const showOtBreakdown = Boolean(layers && layers.includes("ot") && !layers.includes("error"));
+    const showErrorChart = !layers || layers.includes("error");
+    const hasBottomChart = showErrorChart || showOtBreakdown;
+
     const panels = computeResponsiveTwoPanels(safe, true, true);
-    const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, "Bipartite Transport Coupling", undefined, PALETTE.blue);
-    const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, "Matrix P & Error Decay", undefined, PALETTE.purple);
+    const leftTitle = isExactOnly ? "Exact One-to-One Matching" : "Bipartite Transport Coupling";
+    const rightTitle = isExactOnly
+      ? "Permutation Matrix Π*"
+      : showOtBreakdown
+        ? "Matrix P & Entropic OT Cost"
+        : showErrorChart
+          ? "Matrix P & Error Decay"
+          : "Coupling Matrix P & Sums";
+    const left = drawPanelFrame(ctx, panels.left.x, panels.left.y, panels.left.w, panels.left.h, leftTitle, undefined, PALETTE.blue);
+    const right = drawPanelFrame(ctx, panels.right.x, panels.right.y, panels.right.w, panels.right.h, rightTitle, undefined, PALETTE.purple);
 
     const pointSetB = buildPointSetB(sim.b0x, sim.b0y);
     const res = computeSinkhornKnopp({
@@ -779,9 +812,9 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
     // Compact legend above plot
     const legY = left.y + (isLeftCompact ? 7 : 9);
     let legX = plot.px;
-    const drawLegendItem = (color: string, label: string, dashed = false) => {
-      if (legX + 46 > left.x + left.w) return;
-      if (dashed) {
+    const drawLegendItem = (color: string, label: string, kind: "dot" | "dashed" | "line" = "dot") => {
+      if (legX + 42 > left.x + left.w) return;
+      if (kind === "dashed") {
         ctx.strokeStyle = color;
         ctx.lineWidth = 1.8;
         ctx.setLineDash([3, 2]);
@@ -790,6 +823,14 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
         ctx.lineTo(legX + 11, legY);
         ctx.stroke();
         ctx.setLineDash([]);
+        legX += 14;
+      } else if (kind === "line") {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(legX, legY);
+        ctx.lineTo(legX + 11, legY);
+        ctx.stroke();
         legX += 14;
       } else {
         ctx.fillStyle = color;
@@ -803,13 +844,16 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
       ctx.fillText(label, legX, legY);
-      legX += ctx.measureText(label).width + (isLeftCompact ? 8 : 12);
+      legX += ctx.measureText(label).width + (isLeftCompact ? 7 : 10);
     };
-    drawLegendItem(PALETTE.blue, "Source A");
-    drawLegendItem(PALETTE.purple, "Target B");
+    drawLegendItem(PALETTE.blue, "Drone A");
+    drawLegendItem(PALETTE.purple, "Pad B");
     drawLegendItem(PALETTE.orange, "B0 Drag");
     if (!isLeftCompact) {
-      drawLegendItem(PALETTE.green, "Opt Match", true);
+      drawLegendItem(PALETTE.green, "Opt Match", "dashed");
+      if (showCoupling) {
+        drawLegendItem("rgba(42, 120, 214, 0.78)", "Soft P", "line");
+      }
     }
 
     ctx.fillStyle = "#fafbfc";
@@ -822,21 +866,23 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
     ctx.rect(plot.px, plot.py, plot.pw, plot.ph);
     ctx.clip();
 
-    // Soft transport couplings
-    for (let i = 0; i < 5; i++) {
-      for (let j = 0; j < 5; j++) {
-        const pVal = res.P[i][j];
-        if (pVal > 0.03) {
-          const ax = plot.px + res.pointSetA[i][0] * plot.pw;
-          const ay = plot.py + res.pointSetA[i][1] * plot.ph;
-          const bx = plot.px + res.pointSetB[j][0] * plot.pw;
-          const by = plot.py + res.pointSetB[j][1] * plot.ph;
-          ctx.strokeStyle = `rgba(42, 120, 214, ${clamp(pVal * 0.85, 0.08, 0.85)})`;
-          ctx.lineWidth = Math.max(1, pVal * 5.2);
-          ctx.beginPath();
-          ctx.moveTo(ax, ay);
-          ctx.lineTo(bx, by);
-          ctx.stroke();
+    // Soft transport couplings (filtered so faint noise links do not clutter the plot)
+    if (showCoupling) {
+      for (let i = 0; i < 5; i++) {
+        for (let j = 0; j < 5; j++) {
+          const pVal = res.P[i][j];
+          if (pVal > 0.08) {
+            const ax = plot.px + res.pointSetA[i][0] * plot.pw;
+            const ay = plot.py + res.pointSetA[i][1] * plot.ph;
+            const bx = plot.px + res.pointSetB[j][0] * plot.pw;
+            const by = plot.py + res.pointSetB[j][1] * plot.ph;
+            ctx.strokeStyle = `rgba(42, 120, 214, ${clamp(Math.pow(pVal, 0.85) * 0.85, 0.12, 0.85)})`;
+            ctx.lineWidth = 1.2 + pVal * 4.5;
+            ctx.beginPath();
+            ctx.moveTo(ax, ay);
+            ctx.lineTo(bx, by);
+            ctx.stroke();
+          }
         }
       }
     }
@@ -849,7 +895,7 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
       const bx = plot.px + res.pointSetB[j][0] * plot.pw;
       const by = plot.py + res.pointSetB[j][1] * plot.ph;
       ctx.strokeStyle = PALETTE.green;
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 2.0;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
       ctx.moveTo(ax, ay);
@@ -898,22 +944,29 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
     ctx.restore();
     ctx.restore();
 
-    // Right panel: top 5x5 heatmap + row/col marginal gauges, bottom log-error curve
+    // Right panel: labeled 5x5 matrix (+ optional row/col sum gauges and log-error curve)
     ctx.save();
     ctx.beginPath();
     ctx.rect(right.x, right.y, right.w, right.h);
     ctx.clip();
 
     const isCompact = right.w < 260 || right.h < 180;
-    const rX = right.x + 10;
-    const rW = Math.max(80, right.w - 20);
-    const rowGaugeW = isCompact ? 18 : 26;
-    const colGaugeH = isCompact ? 10 : 13;
-    const matW = Math.max(60, rW - rowGaugeW - 6);
-    const heatTop = right.y + (isCompact ? 13 : 16);
-    const availRightH = Math.max(70, right.h - (isCompact ? 16 : 20));
-    const heatTotalH = Math.max(46, availRightH * 0.56);
-    const heatH = Math.max(36, heatTotalH - colGaugeH - 4);
+    const rX = right.x + 8;
+    const rW = Math.max(80, right.w - 16);
+    const rowLabelW = isCompact ? 18 : 24;
+    const colLabelH = isCompact ? 11 : 13;
+    const rowGaugeW = showGauges ? (isCompact ? 22 : 30) : 0;
+    const colGaugeH = showGauges ? (isCompact ? 12 : 16) : 0;
+    const matX = rX + rowLabelW;
+    const matW = Math.max(60, rW - rowLabelW - (showGauges ? rowGaugeW + 6 : 0));
+    const headerY = right.y + (isCompact ? 11 : 13);
+    const colLabelY = headerY + (isCompact ? 10 : 12);
+    const heatTop = colLabelY + (isCompact ? 4 : 5);
+    const availRightH = Math.max(64, right.y + right.h - heatTop - 6);
+    const heatTotalH = hasBottomChart
+      ? Math.max(46, availRightH * 0.56)
+      : Math.min(availRightH, matW * 0.92 + colGaugeH + 6);
+    const heatH = Math.max(36, heatTotalH - (showGauges ? colGaugeH + 5 : 2));
     const curveLabelY = heatTop + heatTotalH + (isCompact ? 11 : 14);
     const curveTop = curveLabelY + 5;
     const curveH = Math.max(26, right.y + right.h - curveTop - 4);
@@ -922,24 +975,58 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
     ctx.font = isCompact ? "bold 9.5px sans-serif" : "bold 10.5px sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
-    ctx.fillText("Matrix P (5x5)", rX, heatTop - 3);
-    ctx.fillStyle = PALETTE.sub;
-    ctx.font = isCompact ? "8px sans-serif" : "9px sans-serif";
-    ctx.textAlign = "right";
-    ctx.fillText("Row/Col=1", rX + rW, heatTop - 3);
+    ctx.fillText(
+      isExactOnly ? "Permutation Π* (Rows A → Cols B)" : "Matrix P (Rows A → Cols B)",
+      rX,
+      headerY
+    );
+    if (showGauges) {
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = isCompact ? "7.5px sans-serif" : "8.5px sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText("Green = 1.0", rX + rW, headerY);
+    }
 
     const cellW = matW / 5;
     const cellH = heatH / 5;
     const showNumbers = cellW >= 24 && cellH >= 13;
 
+    // Column headers (B0..B4)
+    ctx.font = isCompact ? "bold 8px sans-serif" : "bold 9px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    for (let j = 0; j < 5; j++) {
+      ctx.fillStyle = j === 0 ? PALETTE.orange : PALETTE.purple;
+      ctx.fillText(`B${j}`, matX + j * cellW + cellW * 0.5, colLabelY);
+    }
+    if (showGauges) {
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = isCompact ? "bold 7.5px sans-serif" : "bold 8.5px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Row Σ", matX + matW + 5 + rowGaugeW * 0.5, colLabelY);
+    }
+
+    const displayMat: number[][] = isExactOnly
+      ? Array.from({ length: 5 }, (_, i) =>
+          Array.from({ length: 5 }, (_, j) => (res.optPerm[i] === j ? 1 : 0))
+        )
+      : res.P;
+
     const rowSums = Array(5).fill(0);
     const colSums = Array(5).fill(0);
     for (let i = 0; i < 5; i++) {
+      // Row label (A0..A4)
+      ctx.fillStyle = PALETTE.blue;
+      ctx.font = isCompact ? "bold 8px sans-serif" : "bold 9px sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`A${i}`, matX - 4, heatTop + i * cellH + cellH * 0.5);
+
       for (let j = 0; j < 5; j++) {
-        const val = clamp(res.P[i][j], 0, 1);
+        const val = clamp(displayMat[i][j], 0, 1);
         rowSums[i] += val;
         colSums[j] += val;
-        const cx = rX + j * cellW;
+        const cx = matX + j * cellW;
         const cy = heatTop + i * cellH;
         const r = Math.round(255 - val * 213);
         const g = Math.round(255 - val * 135);
@@ -960,167 +1047,274 @@ export const labD6SinkhornBirkhoffOt: LabDefinition<LabD6Sim> = {
       }
     }
 
-    // Row-sum marginal gauges to the right of Matrix P
-    const rgX = rX + matW + 5;
-    const maxSumScale = Math.max(1.25, ...rowSums, ...colSums);
-    const targetTickX = rgX + (1.0 / maxSumScale) * rowGaugeW;
-    for (let i = 0; i < 5; i++) {
-      const gy = heatTop + i * cellH + 1;
-      const gh = Math.max(3, cellH - 3);
-      const frac = clamp(rowSums[i] / maxSumScale, 0, 1);
-      const ok = Math.abs(rowSums[i] - 1.0) < 0.02;
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(rgX, gy, rowGaugeW, gh);
-      ctx.fillStyle = ok ? PALETTE.green : PALETTE.orange;
-      ctx.fillRect(rgX, gy, rowGaugeW * frac, gh);
-    }
-    ctx.strokeStyle = PALETTE.ink;
-    ctx.lineWidth = 1;
-    ctx.setLineDash([2, 2]);
-    ctx.beginPath();
-    ctx.moveTo(targetTickX, heatTop);
-    ctx.lineTo(targetTickX, heatTop + heatH);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Col-sum marginal gauges below Matrix P
-    const cgY = heatTop + heatH + 3;
-    const targetTickY = cgY + colGaugeH - (1.0 / maxSumScale) * colGaugeH;
-    for (let j = 0; j < 5; j++) {
-      const gx = rX + j * cellW + 1;
-      const gw = Math.max(3, cellW - 3);
-      const frac = clamp(colSums[j] / maxSumScale, 0, 1);
-      const ok = Math.abs(colSums[j] - 1.0) < 0.02;
-      const bh = colGaugeH * frac;
-      ctx.fillStyle = PALETTE.soft;
-      ctx.fillRect(gx, cgY, gw, colGaugeH);
-      ctx.fillStyle = ok ? PALETTE.green : PALETTE.purple;
-      ctx.fillRect(gx, cgY + colGaugeH - bh, gw, bh);
-    }
-    ctx.strokeStyle = PALETTE.ink;
-    ctx.lineWidth = 1;
-    ctx.setLineDash([2, 2]);
-    ctx.beginPath();
-    ctx.moveTo(rX, targetTickY);
-    ctx.lineTo(rX + matW, targetTickY);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Log10 Marginal Error Chart
-    const history = res.marginalErrorHistory;
-    const latestErr = history.length > 0 ? history[history.length - 1] : 1;
-    const latestLog = Math.log10(Math.max(1e-6, latestErr));
-
-    ctx.fillStyle = PALETTE.ink;
-    ctx.font = isCompact ? "bold 9.5px sans-serif" : "bold 10.5px sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "alphabetic";
-    ctx.fillText("Log10 Marginal Error", rX, curveLabelY);
-    ctx.fillStyle = PALETTE.purple;
-    ctx.font = isCompact ? "8.5px sans-serif" : "9.5px sans-serif";
-    ctx.textAlign = "right";
-    ctx.fillText(`t=${history.length}: ${latestLog.toFixed(2)}`, rX + rW, curveLabelY);
-
-    const yAxisW = isCompact ? 20 : 24;
-    const xAxisH = isCompact ? 11 : 13;
-    const plotX = rX + yAxisW;
-    const plotW = Math.max(40, rW - yAxisW);
-    const plotH = Math.max(16, curveH - xAxisH);
-
-    ctx.fillStyle = "#fafbfc";
-    ctx.fillRect(plotX, curveTop, plotW, plotH);
-    ctx.strokeStyle = PALETTE.line;
-    ctx.strokeRect(plotX, curveTop, plotW, plotH);
-
-    const logVals = history.map((e) => Math.log10(Math.max(1e-6, e)));
-    const minLog = Math.min(-4, ...logVals);
-    const maxLog = Math.max(0, ...logVals);
-    const span = Math.max(1, maxLog - minLog);
-    const yForLog = (lv: number) =>
-      curveTop + plotH - clamp((lv - minLog) / span, 0, 1) * Math.max(6, plotH - 8) - 4;
-
-    // Y ticks & dashed gridlines
-    ctx.font = "8px ui-monospace, monospace";
-    ctx.textAlign = "right";
-    ctx.textBaseline = "middle";
-    const botTick = minLog < -4.05 ? Number(minLog.toFixed(1)) : -4;
-    const yTicks = plotH < 38 ? [0, botTick] : [0, -2, botTick];
-    let lastTickY = -Infinity;
-    for (const tick of yTicks) {
-      if (tick < minLog - 0.1 || tick > maxLog + 0.1) continue;
-      const ty = yForLog(tick);
-      if (ty - lastTickY < 18) continue;
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.moveTo(plotX, ty);
-      ctx.lineTo(plotX + plotW, ty);
-      ctx.stroke();
-      ctx.fillStyle = PALETTE.sub;
-      ctx.fillText(String(tick), plotX - 3, ty);
-      lastTickY = ty;
-    }
-
-    // X ticks
-    ctx.fillStyle = PALETTE.sub;
-    ctx.font = "8px sans-serif";
-    ctx.textBaseline = "top";
-    ctx.textAlign = "left";
-    ctx.fillText("t=1", plotX, curveTop + plotH + 2);
-    if (history.length > 1) {
-      ctx.textAlign = "right";
-      ctx.fillText(`t=${history.length}`, plotX + plotW, curveTop + plotH + 2);
-    }
-
-    // Curve + explicit point markers
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(plotX, curveTop, plotW, plotH);
-    ctx.clip();
-
-    if (logVals.length > 0) {
-      const pts = logVals.map((lv, idx) => {
-        const px =
-          logVals.length === 1
-            ? plotX + plotW * 0.22
-            : plotX + 6 + (idx / (logVals.length - 1)) * Math.max(8, plotW - 12);
-        const py = yForLog(lv);
-        return { px, py, lv };
-      });
-
-      if (pts.length >= 2) {
-        ctx.strokeStyle = PALETTE.purple;
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        pts.forEach((p, idx) => {
-          if (idx === 0) ctx.moveTo(p.px, p.py);
-          else ctx.lineTo(p.px, p.py);
-        });
-        ctx.stroke();
+    if (showGauges) {
+      // Row-sum marginal bars to the right of Matrix P
+      const rgX = matX + matW + 5;
+      const maxSumScale = Math.max(1.25, ...rowSums, ...colSums);
+      const targetTickX = rgX + (1.0 / maxSumScale) * rowGaugeW;
+      for (let i = 0; i < 5; i++) {
+        const gy = heatTop + i * cellH + 1;
+        const gh = Math.max(3, cellH - 3);
+        const frac = clamp(rowSums[i] / maxSumScale, 0, 1);
+        const ok = Math.abs(rowSums[i] - 1.0) < 0.02;
+        ctx.fillStyle = PALETTE.soft;
+        ctx.fillRect(rgX, gy, rowGaugeW, gh);
+        ctx.fillStyle = ok ? PALETTE.green : PALETTE.orange;
+        ctx.fillRect(rgX, gy, rowGaugeW * frac, gh);
       }
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 2]);
+      ctx.beginPath();
+      ctx.moveTo(targetTickX, heatTop);
+      ctx.lineTo(targetTickX, heatTop + heatH);
+      ctx.stroke();
+      ctx.setLineDash([]);
 
-      const stride = pts.length > 16 ? 2 : 1;
-      pts.forEach((p, idx) => {
-        if (idx % stride !== 0 && idx !== pts.length - 1) return;
-        const r = pts.length === 1 ? 4.2 : idx === pts.length - 1 ? 3.4 : 2.3;
-        ctx.fillStyle = PALETTE.purple;
-        ctx.beginPath();
-        ctx.arc(p.px, p.py, r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      });
+      // Col-sum marginal bars below Matrix P
+      const cgY = heatTop + heatH + 4;
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = isCompact ? "bold 7px sans-serif" : "bold 8px sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Col Σ", matX - 4, cgY + colGaugeH * 0.5);
 
-      if (pts.length === 1) {
-        ctx.fillStyle = PALETTE.purple;
-        ctx.font = "bold 8.5px sans-serif";
+      const targetTickY = cgY + colGaugeH - (1.0 / maxSumScale) * colGaugeH;
+      for (let j = 0; j < 5; j++) {
+        const gx = matX + j * cellW + 1;
+        const gw = Math.max(3, cellW - 3);
+        const frac = clamp(colSums[j] / maxSumScale, 0, 1);
+        const ok = Math.abs(colSums[j] - 1.0) < 0.02;
+        const bh = colGaugeH * frac;
+        ctx.fillStyle = PALETTE.soft;
+        ctx.fillRect(gx, cgY, gw, colGaugeH);
+        ctx.fillStyle = ok ? PALETTE.green : PALETTE.purple;
+        ctx.fillRect(gx, cgY + colGaugeH - bh, gw, bh);
+      }
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 2]);
+      ctx.beginPath();
+      ctx.moveTo(matX, targetTickY);
+      ctx.lineTo(matX + matW, targetTickY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Label the dashed 1.0 reference line next to the column bars
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = "7.5px ui-monospace, monospace";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText("1.0", rgX, targetTickY);
+    }
+
+    if (showOtBreakdown) {
+      // Entropic OT Breakdown: Exact Cost <Π*, C>, Soft Cost <P, C> + Cost Gap, Entropy Bonus τH(P)
+      let entropyP = 0;
+      for (let i = 0; i < 5; i++) {
+        for (let j = 0; j < 5; j++) {
+          const p = res.P[i][j];
+          if (p > 1e-12) entropyP -= p * Math.log(p);
+        }
+      }
+      const tauH = sim.tau * entropyP;
+      const optC = Math.max(0, res.optCost);
+      const softC = Math.max(optC, res.entropicCost);
+      const gapC = Math.max(0, res.costGap);
+      const maxVal = Math.max(softC, tauH, 0.5) * 1.15;
+
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = isCompact ? "bold 9.5px sans-serif" : "bold 10.5px sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(`Entropic OT Breakdown (τ=${sim.tau.toFixed(2)})`, rX, curveLabelY);
+      ctx.fillStyle = PALETTE.orange;
+      ctx.font = isCompact ? "bold 8.5px sans-serif" : "bold 9.5px sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(`Gap +${gapC.toFixed(2)}`, rX + rW, curveLabelY);
+
+      const labelW = isCompact ? 62 : 78;
+      const valW = isCompact ? 34 : 44;
+      const barX = rX + labelW;
+      const barW = Math.max(36, rW - labelW - valW - 4);
+      const rowStep = Math.max(11, Math.min(20, (curveH - 4) / 3));
+      const barH = Math.max(6, rowStep - 5);
+
+      const rows: {
+        label: string;
+        valueText: string;
+        drawBar: (y: number) => void;
+      }[] = [
+        {
+          label: "Exact ⟨Π*,C⟩",
+          valueText: optC.toFixed(2),
+          drawBar: (y) => {
+            ctx.fillStyle = PALETTE.soft;
+            ctx.fillRect(barX, y, barW, barH);
+            ctx.fillStyle = PALETTE.green;
+            ctx.fillRect(barX, y, barW * clamp(optC / maxVal, 0, 1), barH);
+          }
+        },
+        {
+          label: "Soft ⟨P,C⟩",
+          valueText: softC.toFixed(2),
+          drawBar: (y) => {
+            const baseW = barW * clamp(optC / maxVal, 0, 1);
+            const gapW = barW * clamp(gapC / maxVal, 0, 1 - optC / maxVal);
+            ctx.fillStyle = PALETTE.soft;
+            ctx.fillRect(barX, y, barW, barH);
+            ctx.fillStyle = PALETTE.blue;
+            ctx.fillRect(barX, y, baseW, barH);
+            ctx.fillStyle = PALETTE.orange;
+            ctx.fillRect(barX + baseW, y, gapW, barH);
+          }
+        },
+        {
+          label: "Bonus τH(P)",
+          valueText: tauH.toFixed(2),
+          drawBar: (y) => {
+            ctx.fillStyle = PALETTE.soft;
+            ctx.fillRect(barX, y, barW, barH);
+            ctx.fillStyle = PALETTE.purple;
+            ctx.fillRect(barX, y, barW * clamp(tauH / maxVal, 0, 1), barH);
+          }
+        }
+      ];
+
+      rows.forEach((row, idx) => {
+        const y = curveTop + 2 + idx * rowStep;
+        ctx.fillStyle = PALETTE.sub;
+        ctx.font = isCompact ? "8px sans-serif" : "9px sans-serif";
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
-        ctx.fillText(`start: ${pts[0].lv.toFixed(2)}`, pts[0].px + 8, pts[0].py);
-      }
+        ctx.fillText(row.label, rX, y + barH * 0.5);
+
+        row.drawBar(y);
+
+        ctx.fillStyle = idx === 1 ? PALETTE.orange : PALETTE.ink;
+        ctx.font = isCompact ? "8px ui-monospace, monospace" : "9px ui-monospace, monospace";
+        ctx.textAlign = "right";
+        ctx.fillText(row.valueText, rX + rW, y + barH * 0.5);
+      });
     }
-    ctx.restore();
+
+    if (showErrorChart) {
+      // Log10 Marginal Error Chart
+      const history = res.marginalErrorHistory;
+      const latestErr = history.length > 0 ? history[history.length - 1] : 1;
+      const latestLog = Math.log10(Math.max(1e-6, latestErr));
+
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = isCompact ? "bold 9.5px sans-serif" : "bold 10.5px sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText("Log10 Marginal Error", rX, curveLabelY);
+      ctx.fillStyle = PALETTE.purple;
+      ctx.font = isCompact ? "8.5px sans-serif" : "9.5px sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(`t=${history.length}: ${latestLog.toFixed(2)}`, rX + rW, curveLabelY);
+
+      const yAxisW = isCompact ? 20 : 24;
+      const xAxisH = isCompact ? 11 : 13;
+      const plotX = rX + yAxisW;
+      const plotW = Math.max(40, rW - yAxisW);
+      const plotH = Math.max(16, curveH - xAxisH);
+
+      ctx.fillStyle = "#fafbfc";
+      ctx.fillRect(plotX, curveTop, plotW, plotH);
+      ctx.strokeStyle = PALETTE.line;
+      ctx.strokeRect(plotX, curveTop, plotW, plotH);
+
+      const logVals = history.map((e) => Math.log10(Math.max(1e-6, e)));
+      const minLog = Math.min(-4, ...logVals);
+      const maxLog = Math.max(0, ...logVals);
+      const span = Math.max(1, maxLog - minLog);
+      const yForLog = (lv: number) =>
+        curveTop + plotH - clamp((lv - minLog) / span, 0, 1) * Math.max(6, plotH - 8) - 4;
+
+      // Y ticks & dashed gridlines
+      ctx.font = "8px ui-monospace, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      const botTick = minLog < -4.05 ? Number(minLog.toFixed(1)) : -4;
+      const yTicks = plotH < 38 ? [0, botTick] : [0, -2, botTick];
+      let lastTickY = -Infinity;
+      for (const tick of yTicks) {
+        if (tick < minLog - 0.1 || tick > maxLog + 0.1) continue;
+        const ty = yForLog(tick);
+        if (ty - lastTickY < 18) continue;
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(plotX, ty);
+        ctx.lineTo(plotX + plotW, ty);
+        ctx.stroke();
+        ctx.fillStyle = PALETTE.sub;
+        ctx.fillText(String(tick), plotX - 3, ty);
+        lastTickY = ty;
+      }
+
+      // X ticks
+      ctx.fillStyle = PALETTE.sub;
+      ctx.font = "8px sans-serif";
+      ctx.textBaseline = "top";
+      ctx.textAlign = "left";
+      ctx.fillText("t=1", plotX, curveTop + plotH + 2);
+      if (history.length > 1) {
+        ctx.textAlign = "right";
+        ctx.fillText(`t=${history.length}`, plotX + plotW, curveTop + plotH + 2);
+      }
+
+      // Curve + explicit point markers
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(plotX, curveTop, plotW, plotH);
+      ctx.clip();
+
+      if (logVals.length > 0) {
+        const pts = logVals.map((lv, idx) => {
+          const px =
+            logVals.length === 1
+              ? plotX + plotW * 0.22
+              : plotX + 6 + (idx / (logVals.length - 1)) * Math.max(8, plotW - 12);
+          const py = yForLog(lv);
+          return { px, py, lv };
+        });
+
+        if (pts.length >= 2) {
+          ctx.strokeStyle = PALETTE.purple;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          pts.forEach((p, idx) => {
+            if (idx === 0) ctx.moveTo(p.px, p.py);
+            else ctx.lineTo(p.px, p.py);
+          });
+          ctx.stroke();
+        }
+
+        const stride = pts.length > 16 ? 2 : 1;
+        pts.forEach((p, idx) => {
+          if (idx % stride !== 0 && idx !== pts.length - 1) return;
+          const r = pts.length === 1 ? 4.2 : idx === pts.length - 1 ? 3.4 : 2.3;
+          ctx.fillStyle = PALETTE.purple;
+          ctx.beginPath();
+          ctx.arc(p.px, p.py, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        });
+
+        if (pts.length === 1) {
+          ctx.fillStyle = PALETTE.purple;
+          ctx.font = "bold 8.5px sans-serif";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(`start: ${pts[0].lv.toFixed(2)}`, pts[0].px + 8, pts[0].py);
+        }
+      }
+      ctx.restore();
+    }
     ctx.restore();
 
     const handles = labD6SinkhornBirkhoffOt.getHandles
