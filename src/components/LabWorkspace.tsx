@@ -33,6 +33,8 @@ export interface LabWorkspaceProps {
   onBackToMap: () => void;
   initialProgress?: LabProgress;
   onProgressChange?: (slug: string, progress: LabProgress) => void;
+  requestedSlideId?: string | null;
+  onSlideChange?: (slug: string, slideId: string, replace?: boolean) => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
 }
@@ -178,6 +180,8 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
   onBackToMap,
   initialProgress,
   onProgressChange,
+  requestedSlideId,
+  onSlideChange,
   theme,
   onToggleTheme
 }) => {
@@ -187,6 +191,9 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
   const onProgressChangeRef = useRef(onProgressChange);
   onProgressChangeRef.current = onProgressChange;
 
+  const onSlideChangeRef = useRef(onSlideChange);
+  onSlideChangeRef.current = onSlideChange;
+
   const lessonPages = useMemo(() => buildLessonPages(lab), [lab]);
   const quizPages = useMemo(
     () => lessonPages.filter((p) => p.kind === "quiz"),
@@ -194,7 +201,13 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
   );
   const hasAnimatedSim = lab.hasTransport !== false && Boolean(lab.stepSim);
 
-  const initPageIdx = clampIdx(initialProgress?.currentStepIndex, lessonPages.length);
+  const requestedIdx = requestedSlideId
+    ? lessonPages.findIndex((p) => p.id === requestedSlideId)
+    : -1;
+  const initPageIdx =
+    requestedIdx >= 0
+      ? requestedIdx
+      : clampIdx(initialProgress?.currentStepIndex, lessonPages.length);
   const initMode: WorkspaceMode = initialProgress?.mode ?? "guided";
   const initPage = lessonPages[initPageIdx];
 
@@ -457,7 +470,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
   );
 
   const goToPage = useCallback(
-    (idx: number) => {
+    (idx: number, opts?: { skipUrlSync?: boolean; replaceUrl?: boolean }) => {
       const clamped = clampIdx(idx, lessonPages.length);
       const targetPage = lessonPages[clamped];
       if (!targetPage) return;
@@ -466,6 +479,13 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
         targetPage.kind === "quiz" && targetPage.preserveSimFromPrev;
 
       setPageIndex(clamped);
+      if (!opts?.skipUrlSync) {
+        onSlideChangeRef.current?.(
+          lab.slug,
+          targetPage.id,
+          Boolean(opts?.replaceUrl)
+        );
+      }
       setDeepDiveOpen(false);
       setWhyOpen(false);
       setPromptCollapsed(false);
@@ -507,6 +527,24 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
     },
     [lab, lessonPages, bump]
   );
+
+  // Sync the active slide into the URL on initial mount (replaceState)
+  useEffect(() => {
+    const initial = lessonPages[initPageIdx];
+    if (initial) {
+      onSlideChangeRef.current?.(lab.slug, initial.id, true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lab.slug]);
+
+  // Respond to browser Back/Forward or direct URL slide changes
+  useEffect(() => {
+    if (!requestedSlideId) return;
+    const idx = lessonPages.findIndex((p) => p.id === requestedSlideId);
+    if (idx >= 0 && idx !== pageIndex) {
+      goToPage(idx, { skipUrlSync: true });
+    }
+  }, [requestedSlideId, lessonPages, pageIndex, goToPage]);
 
   const handleContinue = useCallback(() => {
     if (activePage?.kind === "intro") {
@@ -1263,7 +1301,9 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
         >
           <section
             ref={promptCardRef}
-            className={`pe-prompt-card ${promptCollapsed ? "is-collapsed" : ""}`}
+            className={`pe-prompt-card ${promptCollapsed ? "is-collapsed" : ""} ${
+              isIntroPage && activePage.intro.manimVideo ? "has-manim-video" : ""
+            }`}
             aria-live="polite"
           >
             {isIntroPage && (
@@ -1295,7 +1335,30 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                 </div>
                 <h1 className="pe-prompt-title">{activePage.intro.title}</h1>
                 {!promptCollapsed && (
-                  <Rich text={activePage.intro.body} className="pe-prompt-story" />
+                  <>
+                    <Rich text={activePage.intro.body} className="pe-prompt-story" />
+                    {activePage.intro.manimVideo && (
+                      <figure className="pe-manim-card">
+                        <div className="pe-manim-video-wrap">
+                          <video
+                            key={activePage.intro.manimVideo.src}
+                            className="pe-manim-video"
+                            src={`${((import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/")}${activePage.intro.manimVideo.src.replace(/^\/+/, "")}`}
+                            autoPlay
+                            loop
+                            muted
+                            playsInline
+                            controls
+                          />
+                        </div>
+                        {activePage.intro.manimVideo.caption && (
+                          <figcaption className="pe-manim-caption">
+                            {activePage.intro.manimVideo.caption}
+                          </figcaption>
+                        )}
+                      </figure>
+                    )}
+                  </>
                 )}
               </>
             )}

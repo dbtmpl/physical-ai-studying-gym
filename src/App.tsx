@@ -12,11 +12,40 @@ import type { LabProgress } from "./types/lab";
 const PROGRESS_STORAGE_KEY = "physical-ai-studying-gym:progress:v1";
 const LEGACY_PROGRESS_STORAGE_KEY = "physical-ai-explorer:progress:v3";
 
-function readSlugFromHash(): string | null {
-  if (typeof window === "undefined") return null;
+function readRouteFromLocation(): { slug: string | null; slideId: string | null } {
+  if (typeof window === "undefined") return { slug: null, slideId: null };
+
   const h = window.location.hash;
-  const m = /^#(?:\/?lab\/|lab=)([a-zA-Z0-9_-]+)$/.exec(h);
-  return m ? m[1] : null;
+  if (h) {
+    const hashMatch =
+      /^#(?:\/?lab\/([a-zA-Z0-9_-]+)(?:\/([a-zA-Z0-9_-]+))?|lab=([a-zA-Z0-9_-]+)(?:&slide=([a-zA-Z0-9_-]+))?)$/.exec(
+        h
+      );
+    if (hashMatch) {
+      return {
+        slug: hashMatch[1] ?? hashMatch[3] ?? null,
+        slideId: hashMatch[2] ?? hashMatch[4] ?? null
+      };
+    }
+    if (h === "#/" || h === "#") {
+      return { slug: null, slideId: null };
+    }
+  }
+
+  const sp = new URLSearchParams(window.location.search);
+  const slug = sp.get("lab");
+  const slideId = sp.get("slide");
+  return {
+    slug: slug && /^[a-zA-Z0-9_-]+$/.test(slug) ? slug : null,
+    slideId: slideId && /^[a-zA-Z0-9_-]+$/.test(slideId) ? slideId : null
+  };
+}
+
+function buildLabUrl(slug: string, slideId?: string | null): string {
+  const sp = new URLSearchParams();
+  sp.set("lab", slug);
+  if (slideId) sp.set("slide", slideId);
+  return `${window.location.pathname}?${sp.toString()}`;
 }
 
 function loadProgressMap(): Record<string, LabProgress> {
@@ -71,10 +100,15 @@ export const App: React.FC = () => {
     setTheme(next);
   }, [theme]);
 
-  const [activeSlug, setActiveSlug] = useState<string | null>(() => {
-    const slug = readSlugFromHash();
-    return slug && getLabBySlug(slug) ? slug : null;
-  });
+  const [route, setRoute] = useState<{ slug: string | null; slideId: string | null }>(
+    () => {
+      const initial = readRouteFromLocation();
+      return initial.slug && getLabBySlug(initial.slug)
+        ? initial
+        : { slug: null, slideId: null };
+    }
+  );
+  const activeSlug = route.slug;
 
   const [progressBySlug, setProgressBySlug] = useState<
     Record<string, LabProgress>
@@ -112,33 +146,61 @@ export const App: React.FC = () => {
   const openLab = useCallback((slug: string) => {
     const target = getLabBySlug(slug);
     if (!target) return;
-    setActiveSlug(slug);
-    if (
-      window.location.hash !== `#lab=${slug}` &&
-      window.location.hash !== `#/lab/${slug}`
-    ) {
-      window.location.hash = `#lab=${slug}`;
+    setRoute({ slug, slideId: null });
+    const nextUrl = buildLabUrl(slug);
+    const currentUrl =
+      window.location.pathname + window.location.search + window.location.hash;
+    if (currentUrl !== nextUrl) {
+      window.history.pushState(null, "", nextUrl);
     }
   }, []);
 
+  const handleSlideChange = useCallback(
+    (slug: string, slideId: string, replace = false) => {
+      setRoute((prev) =>
+        prev.slug === slug && prev.slideId === slideId
+          ? prev
+          : { slug, slideId }
+      );
+      const nextUrl = buildLabUrl(slug, slideId);
+      const currentUrl =
+        window.location.pathname + window.location.search + window.location.hash;
+      if (currentUrl !== nextUrl) {
+        if (replace) {
+          window.history.replaceState(null, "", nextUrl);
+        } else {
+          window.history.pushState(null, "", nextUrl);
+        }
+      }
+    },
+    []
+  );
+
   const backToMap = useCallback(() => {
-    setActiveSlug(null);
-    if (window.location.hash) {
-      window.location.hash = "#/";
+    setRoute({ slug: null, slideId: null });
+    const nextUrl = window.location.pathname;
+    const currentUrl =
+      window.location.pathname + window.location.search + window.location.hash;
+    if (currentUrl !== nextUrl) {
+      window.history.pushState(null, "", nextUrl);
     }
   }, []);
 
   useEffect(() => {
-    const onHashChange = () => {
-      const slug = readSlugFromHash();
-      if (slug && getLabBySlug(slug)) {
-        setActiveSlug(slug);
+    const syncFromLocation = () => {
+      const next = readRouteFromLocation();
+      if (next.slug && getLabBySlug(next.slug)) {
+        setRoute(next);
       } else {
-        setActiveSlug(null);
+        setRoute({ slug: null, slideId: null });
       }
     };
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+    window.addEventListener("hashchange", syncFromLocation);
+    window.addEventListener("popstate", syncFromLocation);
+    return () => {
+      window.removeEventListener("hashchange", syncFromLocation);
+      window.removeEventListener("popstate", syncFromLocation);
+    };
   }, []);
 
   const activeLab = activeSlug ? getLabBySlug(activeSlug) : undefined;
@@ -153,6 +215,8 @@ export const App: React.FC = () => {
         onBackToMap={backToMap}
         initialProgress={progressBySlug[activeLab.slug]}
         onProgressChange={handleProgressChange}
+        requestedSlideId={route.slideId}
+        onSlideChange={handleSlideChange}
         theme={theme}
         onToggleTheme={toggleTheme}
       />

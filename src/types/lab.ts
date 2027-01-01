@@ -97,12 +97,20 @@ export interface LabCameraFocus {
   allowBleed?: boolean;
 }
 
+export interface LabManimVideo {
+  /** Path relative to public/, e.g. "manim/labD6_entropic_ot_3d.mp4". */
+  src: string;
+  /** Short caption explaining what the 2D/3D animation shows. */
+  caption?: string;
+}
+
 export interface LabIntroPage {
   id: string;
   kicker?: string;
   title: string;
   body: string;
   callout: string;
+  manimVideo?: LabManimVideo;
   presetPatch?: Record<string, number | string | boolean>;
   visibleLayers?: string[];
   canvasStage?: string | number;
