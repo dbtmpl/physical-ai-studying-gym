@@ -23,3 +23,7 @@ CLAUDE.local.md
 
 # Python conformance virtual environment
 conformance/.venv/
+
+# Python bytecode
+__pycache__/
+*.pyc
